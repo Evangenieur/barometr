@@ -45,17 +45,18 @@ const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue,
       <button
         onClick={() => onCountrySelect(geoCode)}
         className={cn(
-          'flex-1 min-w-0 h-[32px] flex items-center gap-2 ps-4 pe-1 text-start text-sm transition-colors duration-100',
+          'flex-1 min-w-0 h-[32px] flex items-center gap-2 ps-2.5 pe-1 text-start text-sm transition-colors duration-100',
           isActive ? 'bg-accent-blue-dim/40 text-text-primary' : 'text-text-secondary hover:bg-elevated hover:text-text-primary',
         )}
         aria-current={isActive ? 'true' : undefined}
       >
-        <span className="text-xs text-text-muted tabular-nums w-[22px] text-end flex-shrink-0">{rank ?? '–'}</span>
-        <Flag code={geoCode} />
-        <span className="flex-1 min-w-0 flex items-center gap-1.5">
-          <span className="truncate">{name}</span>
+        {/* As wide as a mark and three digits: the figures line up from one row to the next */}
+        <span className="w-[43px] flex items-center justify-end gap-1 text-xs text-text-muted tabular-nums flex-shrink-0">
           {place !== null && <PlaceIcon place={place} size={17} locale={locale} />}
+          {rank ?? '–'}
         </span>
+        <Flag code={geoCode} />
+        <span className="flex-1 min-w-0 truncate">{name}</span>
         {rank === null ? (
           <span className="text-xs text-text-muted flex-shrink-0">{ui('noData', locale)}</span>
         ) : (
