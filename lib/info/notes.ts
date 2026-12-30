@@ -62,9 +62,9 @@ export const INDICATOR_NOTES: Record<string, Text> = {
     es: 'Media de tres años de encuestas. Cada persona valora su vida en conjunto, no su estado de ánimo del día.',
   },
   working_hours: {
-    fr: 'Le temps partiel fait baisser la moyenne. Les heures non déclarées sont mal connues.',
-    en: 'Part-time work lowers the average. Undeclared hours are poorly known.',
-    es: 'El trabajo a tiempo parcial reduce la media. Las horas no declaradas se conocen mal.',
+    fr: 'Temps partiel et temps plein sont comptés ensemble. Les sources diffèrent selon les pays : comparez surtout un pays à son passé.',
+    en: 'Part-time and full-time work are counted together. Sources differ between countries: compare a country with its own past above all.',
+    es: 'El tiempo parcial y el completo se cuentan juntos. Las fuentes difieren según el país: compare sobre todo un país con su pasado.',
   },
   social_support: {
     fr: 'L’estimation est refaite à chaque édition : elle ne se compare pas d’une année à l’autre.',
@@ -87,9 +87,9 @@ export const INDICATOR_NOTES: Record<string, Text> = {
     es: 'Mide el dinero gastado, público y privado, no los descubrimientos. Algunos países publican poco: su cifra puede tener diez años.',
   },
   literacy_rate: {
-    fr: 'Beaucoup de pays riches ne publient plus ce chiffre : ils restent sans couleur sur la carte.',
-    en: 'Many rich countries no longer publish this figure: they stay without colour on the map.',
-    es: 'Muchos países ricos ya no publican esta cifra: quedan sin color en el mapa.',
+    fr: 'Beaucoup de pays riches suivent moins ce chiffre, car presque tout le monde y sait lire : ils restent souvent sans couleur sur la carte.',
+    en: 'Many rich countries track this figure less, as almost everyone there can read: they often stay without colour on the map.',
+    es: 'Muchos países ricos siguen menos esta cifra, porque casi todo el mundo sabe leer: a menudo quedan sin color en el mapa.',
   },
   fertility_rate: {
     fr: 'La note maximale commence à 2,1 enfants par femme, à peu près le seuil qui maintient une population. Une fécondité très élevée n’est pas pénalisée.',
@@ -152,9 +152,9 @@ export const INDICATOR_NOTES: Record<string, Text> = {
     es: 'Reúne la mortalidad materna, los embarazos adolescentes, los escaños en el parlamento, los estudios y el empleo.',
   },
   egov_index: {
-    fr: 'Il réunit les services en ligne, les réseaux et le niveau d’éducation. Il dit ce qui est possible, pas ce que les habitants utilisent.',
-    en: 'It brings together online services, networks and education levels. It tells what is possible, not what people use.',
-    es: 'Reúne los servicios en línea, las redes y el nivel educativo. Indica lo que es posible, no lo que la gente utiliza.',
+    fr: 'Il réunit les services en ligne, les réseaux et le niveau d’éducation. Il compare les pays entre eux : une note inchangée ne veut pas dire que rien n’a progressé.',
+    en: 'It brings together online services, networks and education levels. It compares countries with each other: an unchanged score does not mean that nothing has improved.',
+    es: 'Reúne los servicios en línea, las redes y el nivel educativo. Compara los países entre sí: una puntuación sin cambios no significa que nada haya mejorado.',
   },
   digital_skills: {
     fr: 'Déduit de ce que les gens disent avoir fait en ligne, pas d’un test.',
@@ -177,9 +177,9 @@ export const INDICATOR_NOTES: Record<string, Text> = {
     es: 'Se descuenta la subida de precios. Un repunte tras una crisis puede dar una cifra muy alta.',
   },
   housing_cost_ratio: {
-    fr: 'C’est la valeur du milieu : la moitié des habitants y consacre une part plus grande. Les propriétaires sans crédit font baisser le chiffre.',
-    en: 'This is the middle value: half of the people spend a larger share. Owners without a mortgage lower the figure.',
-    es: 'Es el valor central: la mitad de la población dedica una parte mayor. Los propietarios sin hipoteca reducen la cifra.',
+    fr: 'C’est la valeur du milieu : la moitié des habitants y consacre une part plus grande. Pour les propriétaires, elle compte les charges et les intérêts de l’emprunt.',
+    en: 'This is the middle value: half of the people spend a larger share. For owners, it counts the charges and the interest on the mortgage.',
+    es: 'Es el valor central: la mitad de la población dedica una parte mayor. Para los propietarios, cuenta los gastos y los intereses de la hipoteca.',
   },
   gini_coefficient: {
     fr: 'Selon les pays, l’enquête porte sur les revenus ou sur les dépenses, où les écarts paraissent plus faibles.',
@@ -222,9 +222,9 @@ export const INDICATOR_NOTES: Record<string, Text> = {
     es: 'Es una media, que no dice nada del reparto. Las multinacionales la inflan en algunos países, como Irlanda.',
   },
   unemployment_rate: {
-    fr: 'Ceux qui ne cherchent plus ne sont pas comptés. Un chiffre bas peut cacher beaucoup d’emplois précaires.',
-    en: 'People who have stopped looking are not counted. A low figure can hide many insecure jobs.',
-    es: 'Quienes han dejado de buscar no se cuentan. Una cifra baja puede ocultar muchos empleos precarios.',
+    fr: 'Ceux qui ne cherchent pas d’emploi ne sont pas comptés. Un chiffre bas ne dit rien des revenus ni du niveau de vie.',
+    en: 'People who are not looking for a job are not counted. A low figure says nothing about income or living standards.',
+    es: 'Quienes no buscan empleo no se cuentan. Una cifra baja no dice nada de los ingresos ni del nivel de vida.',
   },
   services_share: {
     fr: 'Barometr note mieux une économie tournée vers les services : c’est un choix, pas un jugement de la source.',
@@ -252,14 +252,14 @@ export const INDICATOR_NOTES: Record<string, Text> = {
     es: 'Una reserva es lo que hoy resulta rentable extraer: cambia con los precios y los descubrimientos.',
   },
   commodity_export_ratio: {
-    fr: 'Barometr note mieux les pays qui en exportent beaucoup : c’est un choix, car en dépendre rend aussi fragile.',
-    en: 'Barometr scores countries that export a lot of them higher: this is a choice, as depending on them is also a weakness.',
-    es: 'Barometr puntúa mejor a los países que exportan muchas: es una elección, porque depender de ellas también es una debilidad.',
+    fr: 'Barometr note mieux les pays qui en exportent beaucoup : c’est un choix, pas un jugement de la source.',
+    en: 'Barometr scores countries that export a lot of them higher: this is a choice, not a judgement by the source.',
+    es: 'Barometr puntúa mejor a los países que exportan muchas: es una elección, no un juicio de la fuente.',
   },
   epu_index: {
-    fr: 'Calculé sur les journaux de chaque pays : là où la presse est peu libre, le chiffre peut tromper.',
-    en: 'Calculated from each country’s newspapers: where the press is not very free, the figure can mislead.',
-    es: 'Se calcula con los periódicos de cada país: donde la prensa es poco libre, la cifra puede engañar.',
+    fr: 'Il compte des articles de presse : il dit ce que les journaux écrivent, pas l’état réel de l’économie.',
+    en: 'It counts press articles: it tells what newspapers write, not the real state of the economy.',
+    es: 'Cuenta artículos de prensa: indica lo que escriben los periódicos, no el estado real de la economía.',
   },
   wui_index: {
     fr: 'Tous les rapports viennent d’un seul éditeur, et le mot compte autant quelle que soit la cause.',
@@ -274,9 +274,9 @@ export const INDICATOR_NOTES: Record<string, Text> = {
     es: 'La cifra del año en curso es una estimación, que se revisará. Hasta el 2 %, la puntuación es máxima, incluso cuando los precios bajan.',
   },
   food_inflation: {
-    fr: 'Quand ce chiffre baisse, les prix ne reculent pas : ils montent moins vite.',
-    en: 'When this figure falls, prices do not go down: they rise more slowly.',
-    es: 'Cuando esta cifra baja, los precios no retroceden: suben más despacio.',
+    fr: 'Quand ce chiffre baisse mais reste au-dessus de zéro, les prix ne reculent pas : ils montent moins vite.',
+    en: 'When this figure falls but stays above zero, prices do not go down: they rise more slowly.',
+    es: 'Cuando esta cifra baja pero sigue por encima de cero, los precios no retroceden: suben más despacio.',
   },
   cpi_score: {
     fr: 'Il mesure l’avis d’experts et de dirigeants d’entreprise, pas le nombre d’affaires de corruption.',
@@ -331,9 +331,9 @@ export const INDICATOR_NOTES: Record<string, Text> = {
     es: 'Solo abarca la electricidad, no el transporte ni la calefacción. La energía nuclear no se cuenta como renovable.',
   },
   forest_coverage: {
-    fr: 'Il dépend d’abord du climat : un pays désertique part perdant.',
-    en: 'It depends first on the climate: a desert country starts at a disadvantage.',
-    es: 'Depende ante todo del clima: un país desértico parte con desventaja.',
+    fr: 'Les plantations d’arbres pour le bois sont comptées, pas les vergers ni les parcs des villes.',
+    en: 'Trees planted for timber are counted, but not orchards or city parks.',
+    es: 'Se cuentan los árboles plantados para madera, pero no los huertos frutales ni los parques urbanos.',
   },
   pm25_exposure: {
     fr: 'Ce sont des estimations, plus précises là où il y a des capteurs. Le sable du désert compte aussi.',
@@ -346,14 +346,14 @@ export const INDICATOR_NOTES: Record<string, Text> = {
     es: 'Es más exigente que el simple acceso: el agua debe estar en casa, disponible cuando se necesita y sin contaminación.',
   },
   water_stress: {
-    fr: 'Au-delà de 100 %, un pays consomme plus que ce qui se renouvelle : il vide ses nappes ou dessale l’eau de mer.',
-    en: 'Above 100%, a country uses more than what is renewed: it drains its groundwater or desalinates seawater.',
-    es: 'Por encima del 100 %, un país consume más de lo que se renueva: vacía sus acuíferos o desala agua de mar.',
+    fr: 'Au-delà de 100 %, un pays prélève plus que ce qui se renouvelle : il vide ses nappes ou réutilise une eau déjà prélevée.',
+    en: 'Above 100%, a country withdraws more than what is renewed: it drains its groundwater or reuses water already withdrawn.',
+    es: 'Por encima del 100 %, un país extrae más de lo que se renueva: vacía sus acuíferos o reutiliza agua ya extraída.',
   },
   red_list_index: {
-    fr: 'Il ne suit que quelques groupes bien étudiés, comme les oiseaux, les mammifères et les amphibiens.',
-    en: 'It only follows a few well-studied groups, such as birds, mammals and amphibians.',
-    es: 'Solo sigue a unos pocos grupos bien estudiados, como las aves, los mamíferos y los anfibios.',
+    fr: 'Il ne suit que les groupes dont toutes les espèces ont été évaluées au moins deux fois, comme les oiseaux, les mammifères et les amphibiens.',
+    en: 'It only follows groups in which every species has been assessed at least twice, such as birds, mammals and amphibians.',
+    es: 'Solo sigue a los grupos en los que todas las especies se han evaluado al menos dos veces, como las aves, los mamíferos y los anfibios.',
   },
   protected_areas: {
     fr: 'Il dit ce que la loi protège, pas si la protection est réelle sur le terrain.',
@@ -384,9 +384,9 @@ const GROWTH: Text = {
   es: 'Variación en un año de lo que produce el país, descontada la subida de precios.',
 };
 const GROWTH_NOTE: Text = {
-  fr: 'Un pays pauvre croît souvent plus vite, parce qu’il part de plus bas.',
-  en: 'A poor country often grows faster, because it starts from a lower level.',
-  es: 'Un país pobre suele crecer más rápido, porque parte de más abajo.',
+  fr: 'C’est la production de tout le pays : si la population augmente aussi, la part de chacun peut stagner.',
+  en: 'This is the output of the whole country: if the population grows too, each person’s share can stand still.',
+  es: 'Es la producción de todo el país: si la población también crece, la parte de cada persona puede estancarse.',
 };
 export const OUTLOOK_TEXTS = [GROWTH, GROWTH_NOTE];
 

@@ -9,6 +9,7 @@ import { AGGREGATE_DATA } from '@/lib/aggregate';
 import { BANDS, BAND_COLORS, WEATHER_CONFIG } from '@/lib/scoring';
 import { ABOUT_TEXT, CREDITS } from '@/lib/about';
 import { useNavigation } from '@/lib/context/NavigationContext';
+import { navSearch } from '@/lib/mapMemory';
 import { fill, t, ui } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
 
@@ -54,7 +55,7 @@ export default educationModule;`;
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function AboutPage() {
-  const { locale } = useNavigation();
+  const { nav, locale } = useNavigation();
 
   const allDomains = getAllDomains();
   const domainsByGroup = getDomainsByGroup();
@@ -75,7 +76,7 @@ export default function AboutPage() {
       <header className="bg-surface border-b border-border-subtle sticky top-0 z-10">
         <div className="max-w-4xl mx-auto px-6 py-3 flex items-center justify-between">
           <Link
-            href={locale === 'fr' ? '/' : `/?lang=${locale}`}
+            href={`/${navSearch(nav, locale)}`}
             className="text-sm text-text-secondary hover:text-text-primary transition-colors flex items-center gap-1.5"
           >
             {ui('backToMap', locale)}
@@ -290,7 +291,7 @@ export default function AboutPage() {
         {/* ── Back to map ────────────────────────────────────────────────────── */}
         <div className="text-center py-8 border-t border-border-subtle">
           <Link
-            href={locale === 'fr' ? '/' : `/?lang=${locale}`}
+            href={`/${navSearch(nav, locale)}`}
             className="inline-flex items-center gap-2 px-6 py-3 bg-surface border border-border-default rounded-lg text-sm text-text-secondary hover:text-text-primary hover:bg-elevated hover:border-border-strong transition-colors"
           >
             {ui('backToMap', locale)}

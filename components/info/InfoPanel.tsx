@@ -7,11 +7,12 @@ import { InfoMap } from '@/components/info/InfoMap';
 import { InfoMore } from '@/components/info/InfoMore';
 import { hasInfoCatalog, loadInfoCatalog } from '@/lib/i18n/catalog';
 import { infoText } from '@/lib/info/infoText';
+import { INFO_TABS, type InfoMemory } from '@/lib/mapMemory';
 import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
 
-const TABS = ['tabMap', 'tabHow', 'tabMore'] as const;
+const TABS = INFO_TABS;
 
 interface InfoPanelProps {
   /** What the map shows */
@@ -22,12 +23,14 @@ interface InfoPanelProps {
   onDomainSelect: (domainId: string) => void;
   onIndicatorSelect: (indicatorId: string) => void;
   onClose: () => void;
+  /** Read when the panel opens, then kept up to date */
+  memory: InfoMemory;
   locale: Locale;
 }
 
 /** What the "i" opens: the map in view first, then how Barometr works, then the way to more */
-export default function InfoPanel({ view, domainId, indicatorId, countryCode, onDomainSelect, onIndicatorSelect, onClose, locale }: InfoPanelProps) {
-  const [tab, setTab] = useState<(typeof TABS)[number]>('tabMap');
+export default function InfoPanel({ view, domainId, indicatorId, countryCode, onDomainSelect, onIndicatorSelect, onClose, memory, locale }: InfoPanelProps) {
+  const [tab, setTab] = useState<(typeof TABS)[number]>(memory.tab);
   const [, setLoaded] = useState<Locale | null>(null);
   const content = useRef<HTMLDivElement>(null);
   const tx = infoText(locale);
@@ -40,8 +43,17 @@ export default function InfoPanel({ view, domainId, indicatorId, countryCode, on
     return () => { isCurrent = false; };
   }, [locale]);
 
-  // Each text is read from its start
-  useEffect(() => { content.current?.scrollTo(0, 0); }, [tab, domainId, indicatorId]);
+  // Each text is read from its start, except the one the visitor comes back to
+  const isShown = hasInfoCatalog(locale) || failed === locale;
+  const text = `${tab}/${domainId}/${indicatorId}`;
+  const shownText = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isShown || shownText.current === text) return;
+    const top = shownText.current === null ? memory.scroll : 0;
+    shownText.current = text;
+    memory.tab = tab;
+    content.current?.scrollTo(0, top);
+  }, [isShown, text, tab, memory]);
 
   const moveTab = (e: KeyboardEvent) => {
     const forward = document.documentElement.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
@@ -52,7 +64,7 @@ export default function InfoPanel({ view, domainId, indicatorId, countryCode, on
     document.getElementById(`info-${next}`)?.focus();
   };
 
-  if (!hasInfoCatalog(locale) && failed !== locale) return null;
+  if (!isShown) return null;
 
   return (
     <>
@@ -84,7 +96,7 @@ export default function InfoPanel({ view, domainId, indicatorId, countryCode, on
           <X size={18} aria-hidden="true" />
         </button>
       </div>
-      <div ref={content} id="info-content" role="tabpanel" aria-labelledby={`info-${tab}`} tabIndex={0} className="flex-1 overflow-y-auto px-4 pt-2 pb-5 !outline-none">
+      <div ref={content} onScroll={(e) => { memory.scroll = e.currentTarget.scrollTop; }} id="info-content" role="tabpanel" aria-labelledby={`info-${tab}`} tabIndex={0} className="flex-1 overflow-y-auto px-4 pt-2 pb-5 !outline-none">
         {tab === 'tabMap' && <InfoMap domainId={domainId} indicatorId={indicatorId} onDomainSelect={onDomainSelect} onIndicatorSelect={onIndicatorSelect} locale={locale} />}
         {tab === 'tabHow' && <InfoHow domainId={domainId} indicatorId={indicatorId} countryCode={countryCode} locale={locale} />}
         {tab === 'tabMore' && <InfoMore view={view} locale={locale} />}

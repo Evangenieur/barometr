@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { loadCatalog } from '@/lib/i18n/catalog';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
+import { navSearch, readNav, recallMap } from '@/lib/mapMemory';
 import { ui } from '@/lib/utils/i18n';
 import type { NavState, Locale } from '@/lib/domains/types';
 
@@ -26,6 +27,9 @@ export function useNavigation(): NavigationContextValue {
   if (!ctx) throw new Error('useNavigation must be used inside NavigationProvider');
   return ctx;
 }
+
+/** The About page keeps the view of the map to go back to, but not in its own address */
+const isAbout = () => /\/about\/?$/.test(window.location.pathname);
 
 interface NavigationProviderProps {
   children: React.ReactNode;
@@ -58,15 +62,9 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
   // Read the state from the URL: when the page opens, and when Back or Forward changes the address
   useEffect(() => {
     const read = () => {
-      const params = new URLSearchParams(window.location.search);
-      const year = params.get('year') ?? '';
-      setNav({
-        domainId:    params.get('domain'),
-        indicatorId: params.get('indicator'),
-        countryCode: params.get('country'),
-        year: /^\d{4}$/.test(year) ? Number(year) : null,
-      });
-      return setLocale(readLocale(params.get('lang')) ?? 'fr');
+      const left = isAbout() ? recallMap()?.nav : readNav(window.location.search);
+      if (left) setNav(left);
+      return setLocale(readLocale(new URLSearchParams(window.location.search).get('lang')) ?? 'fr');
     };
     void read().then(() => setReady(true));
     window.addEventListener('popstate', read);
@@ -83,14 +81,7 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
   // Sync state → URL
   useEffect(() => {
     if (!isReady) return;
-    const params = new URLSearchParams();
-    if (nav.domainId    !== null) params.set('domain',    nav.domainId);
-    if (nav.indicatorId !== null) params.set('indicator', nav.indicatorId);
-    if (nav.countryCode !== null) params.set('country',   nav.countryCode);
-    if (nav.year        !== null) params.set('year',      String(nav.year));
-    if (locale !== 'fr')          params.set('lang',      locale);
-    const search = params.toString();
-    const newUrl = window.location.pathname + (search ? '?' + search : '') + window.location.hash;
+    const newUrl = window.location.pathname + navSearch(isAbout() ? null : nav, locale) + window.location.hash;
     if (shouldPushRef.current) {
       window.history.pushState(null, '', newUrl);
       shouldPushRef.current = false;

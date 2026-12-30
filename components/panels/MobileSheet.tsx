@@ -13,13 +13,17 @@ interface MobileSheetProps {
   label: string;
   /** Share of the map covered at first */
   share?: number;
+  /** Opens enlarged */
+  startsLarge?: boolean;
+  onResize?: (isLarge: boolean) => void;
   children: ReactNode;
   locale: Locale;
 }
 
 /** Floats over the bottom of the map: the year dial and part of the map stay in view and in use */
-export function MobileSheet({ label, share = SHEET_SHARE, children, locale }: MobileSheetProps) {
-  const [isLarge, setLarge] = useState(false);
+export function MobileSheet({ label, share = SHEET_SHARE, startsLarge = false, onResize, children, locale }: MobileSheetProps) {
+  const [isLarge, setLarge] = useState(startsLarge);
+  useEffect(() => { onResize?.(isLarge); }, [isLarge, onResize]);
   const ref = useRef<HTMLElement>(null);
   const dragStart = useRef<number | null>(null);
   useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);

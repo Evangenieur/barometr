@@ -32,7 +32,9 @@ import { Trophy } from 'lucide-react';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { cn } from '@/lib/utils/cn';
 import { countryName } from '@/lib/utils/countries';
+import { forgetMap, freshInfo, isSameNav, keepMap, readNav, recallMap } from '@/lib/mapMemory';
 import { t, ui } from '@/lib/utils/i18n';
+import type { Camera } from '@/lib/mapMemory';
 
 // Its texts are long and few visitors need them at once
 const InfoPanel = dynamic(() => import('@/components/info/InfoPanel'), { ssr: false });
@@ -42,18 +44,30 @@ const INFO_SHARE = 0.56;
 // ─── Inner app (uses NavigationContext) ───────────────────────────────────────
 
 function MapAppInner() {
-  const { nav, setDomain, setIndicator, setCountry, setYear, locale } = useNavigation();
+  const { nav, setDomain, setIndicator, setCountry, setYear, locale, isReady } = useNavigation();
+
+  // Back from the About page: everything as it was left, unless the address asks for another view
+  const [left] = useState(() => {
+    const memory = recallMap();
+    return memory && isSameNav(memory.nav, isReady ? nav : readNav(window.location.search)) ? memory : null;
+  });
+  useEffect(forgetMap, []);
   const [isMobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const menuRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const [isMobileStatsOpen, setMobileStatsOpen] = useState(false);
+  const [isMobileStatsOpen, setMobileStatsOpen] = useState(left?.isStatsOpen ?? false);
   /** Takes the place of the other panel, which comes back once it is closed */
-  const [isInfoOpen, setInfoOpen] = useState(false);
+  const [isInfoOpen, setInfoOpen] = useState(!!left?.info);
+  const infoMemory = useRef(left?.info ?? freshInfo());
+  // Closed by the visitor, it opens again on its first tab
+  useEffect(() => { if (!isInfoOpen) infoMemory.current = freshInfo(); }, [isInfoOpen]);
+  const rememberInfoSize = useCallback((isLarge: boolean) => { infoMemory.current.isLarge = isLarge; }, []);
+  const camera = useRef<Camera | null>(left?.camera ?? null);
 
   // Track which right panel is active: 'stats' or 'country'
   type RightPanel = 'stats' | 'country' | null;
   const [rightPanel, setRightPanel] = useState<RightPanel>(
-    nav.countryCode ? 'country' : 'stats'
+    left ? left.rightPanel : nav.countryCode ? 'country' : 'stats'
   );
 
   // Switch to country panel when a country is selected
@@ -110,7 +124,8 @@ function MapAppInner() {
     : null;
 
   // Past years: played when a map opens, once the menu no longer covers it
-  const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isMobileSidebarOpen, { year: nav.year, setYear });
+  const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isMobileSidebarOpen, { year: nav.year, setYear },
+    left && left.year !== null ? { view: `${left.nav.domainId ?? ''}/${left.nav.indicatorId ?? ''}`, year: left.year, isPlaying: left.isPlaying } : null);
   const latestFrame = timeline?.frames[timeline.frames.length - 1];
   const pastFrame = timeline && timeline.mapFrame !== latestFrame ? timeline.mapFrame : null;
   const panelPast = timeline && timeline.panelFrame !== latestFrame ? timeline.panelFrame : null;
@@ -120,7 +135,7 @@ function MapAppInner() {
   const panelFrame = deferredFrame && timeline?.frames.includes(deferredFrame) ? deferredFrame : null;
 
   // One set of panels at a time: beside the map, or in a sheet over it (Tailwind's lg)
-  const [isDesktop, setDesktop] = useState(true);
+  const [isDesktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   useEffect(() => {
     const query = window.matchMedia('(min-width: 1024px)');
     const update = () => setDesktop(query.matches);
@@ -231,6 +246,19 @@ function MapAppInner() {
     setDomain(domainId);
     setRightPanel('stats');
   }, [setDomain]);
+
+  // Leaving for the About page: what to find again on the way back
+  const latest = useRef<() => void>(() => {});
+  latest.current = () => keepMap({
+    nav,
+    camera: camera.current,
+    rightPanel,
+    isStatsOpen: isMobileStatsOpen,
+    info: isInfoOpen ? infoMemory.current : null,
+    year: timeline?.frames[timeline.index]?.year ?? null,
+    isPlaying: timeline?.isPlaying ?? false,
+  });
+  useEffect(() => () => latest.current(), []);
 
   // Safari ignores touch-action for some pinches: refuse the page zoom there too
   useEffect(() => {
@@ -353,6 +381,7 @@ function MapAppInner() {
       onDomainSelect={setDomain}
       onIndicatorSelect={setIndicator}
       onClose={() => setInfoOpen(false)}
+      memory={infoMemory.current}
       locale={locale}
     />
   );
@@ -392,6 +421,8 @@ function MapAppInner() {
             yearOf={pastFrame ? (code) => pastFrame.valueYears[code] ?? pastFrame.year : undefined}
             onCountryClick={handleCountryClick}
             selectedCode={nav.countryCode}
+            startsAt={left?.camera ?? null}
+            onMove={(next) => { camera.current = next; }}
             locale={locale}
             {...(rawValueMap !== undefined ? { rawValueMap: pastFrame?.rawValues ?? rawValueMap } : {})}
             {...(activeIndicator ? { indicator: activeIndicator } : {})}
@@ -445,7 +476,7 @@ function MapAppInner() {
 
           {/* Below the desktop width, the panels open over part of the map: the year dial stays in reach */}
           {sheet === 'info' && (
-            <MobileSheet key="info" label={ui('about', locale)} share={INFO_SHARE} locale={locale}>
+            <MobileSheet key="info" label={ui('about', locale)} share={INFO_SHARE} startsLarge={infoMemory.current.isLarge} onResize={rememberInfoSize} locale={locale}>
               {infoPanel}
             </MobileSheet>
           )}

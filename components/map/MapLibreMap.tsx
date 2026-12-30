@@ -8,6 +8,7 @@ import countryCenters from '@/lib/data/country-centers.json';
 import { BAND_COLORS, MAP_COLOR_STOPS } from '@/lib/scoring';
 import { countryName } from '@/lib/utils/countries';
 import { ui } from '@/lib/utils/i18n';
+import type { Camera } from '@/lib/mapMemory';
 import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
@@ -80,6 +81,9 @@ export interface MapLibreMapProps {
   /** Set when the map shows a past year: that year, or the one of each country's figure */
   yearOf?: ((geoCode: string) => number) | undefined;
   indicator?: IndicatorDefinition;
+  /** Where the map opens; without it, on the whole world */
+  startsAt?: Camera | null;
+  onMove?: (camera: Camera) => void;
   locale: Locale;
 }
 
@@ -93,6 +97,8 @@ export function MapLibreMap({
   rawValueMap,
   yearOf,
   indicator,
+  startsAt = null,
+  onMove,
   locale,
 }: MapLibreMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -164,8 +170,8 @@ export function MapLibreMap({
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: MAP_STYLE,
-      center: [15, 29],
-      zoom: initialZoom(containerRef.current.clientWidth),
+      center: startsAt?.center ?? [15, 29],
+      zoom: startsAt?.zoom ?? initialZoom(containerRef.current.clientWidth),
       minZoom: 0.6,
       maxZoom: 7,
       dragRotate: false,
@@ -175,7 +181,13 @@ export function MapLibreMap({
     });
 
     mapRef.current = map;
-    map.setPadding({ top: 0, bottom: hiddenBelow(containerRef.current), left: 0, right: 0 });
+    if (startsAt) map.jumpTo(startsAt);
+    else map.setPadding({ top: 0, bottom: hiddenBelow(containerRef.current), left: 0, right: 0 });
+    map.on('move', () => {
+      const { lng, lat } = map.getCenter();
+      const { top = 0, bottom = 0, left = 0, right = 0 } = map.getPadding();
+      onMove?.({ center: [lng, lat], zoom: map.getZoom(), padding: { top, bottom, left, right } });
+    });
 
     map.on('load', () => {
       // Add countries source with promoteId for feature state
@@ -307,9 +319,16 @@ export function MapLibreMap({
 
   // Keep the selected country in the part of the map that the sheet leaves free
   const wasCovered = useRef(false);
+  const isBack = useRef(startsAt !== null);
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    if (isBack.current) {
+      // Already placed around its panel, as the visitor left it
+      isBack.current = false;
+      wasCovered.current = coveredShare > 0;
+      return;
+    }
     const container = map.getContainer();
     const below = hiddenBelow(container);
     if (coveredShare > 0) {

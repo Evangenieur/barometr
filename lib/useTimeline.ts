@@ -79,7 +79,9 @@ export function useTimeline(
   domainId: string | null,
   indicatorId: string | null,
   hidden: boolean,
-  address: { year: number | null; setYear: (year: number | null) => void }
+  address: { year: number | null; setYear: (year: number | null) => void },
+  /** Takes the dial up again where the visitor left it, instead of playing from the start */
+  left: { view: string; year: number; isPlaying: boolean } | null = null
 ): TimelineState {
   const view = `${domainId ?? ''}/${indicatorId ?? ''}`;
   const available = hasHistory(domainId, indicatorId);
@@ -91,6 +93,7 @@ export function useTimeline(
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   const { year: askedYear, setYear } = address;
+  const leftRef = useRef(left);
   const askedRef = useRef(askedYear);
   askedRef.current = askedYear;
 
@@ -100,8 +103,10 @@ export function useTimeline(
     loadFrames(domainId, indicatorId).then(
       (frames) => {
         if (stale) return;
-        const asked = frames.findIndex((f) => f.year === askedRef.current);
-        const autoplay = asked === -1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const back = leftRef.current?.view === view ? leftRef.current : null;
+        leftRef.current = null;
+        const asked = frames.findIndex((f) => f.year === (back?.year ?? askedRef.current));
+        const autoplay = (back?.isPlaying ?? asked === -1) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         setLoaded({ view, frames });
         setPosition(settled(asked !== -1 ? asked : autoplay ? 0 : frames.length - 1));
         setPlaying(autoplay && frames.length > 1);
