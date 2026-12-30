@@ -21,19 +21,29 @@ const CUP = (
 );
 
 /** Cap with a donkey's ears */
-const DONKEY = (
+const DONKEY_CAP = (
   <>
-    <path fillOpacity=".3" d="M7.200 13.600C3.600 12 1.200 8.200 1.400 3.200c4.200.6 7.700 3.600 8.800 7.600M16.800 13.600c3.600-1.600 6-5.400 5.800-10.400-4.200.6-7.700 3.600-8.800 7.600" />
-    <path fillOpacity=".3" d="M5.500 18.500c0-5 2.700-8 6.500-8s6.500 3 6.500 8z" />
-    <path d="M4 18.500h16v3H4z" />
+    <path strokeWidth="1.2" d="M8 8.500C4.500 7.700 2 4.900 1.600.900c4 .3 7 2.400 8.200 5.600zM16 8.500c3.500-.8 6-3.600 6.400-7.600-4 .3-7 2.400-8.200 5.600z" />
+    <path d="M5.500 12.500C5.500 8.500 8 6 12 6s6.500 2.500 6.500 6.500z" />
   </>
 );
+const DONKEY = <g transform="translate(0 7)">{DONKEY_CAP}<path d="M4.500 12.500h15v2.600h-15z" /></g>;
 const DUNCE_CAP = (
   <>
     <path fillOpacity=".3" d="M12 1.800 18.200 19H5.800z" />
     <path fill="none" d="M3 19c3 2.700 15 2.700 18 0M10.300 10.500V16h1.200a2.750 2.750 0 0 0 0-5.500z" />
   </>
 );
+/** The sorry pupil under the cap: alone and small in a list, the cap would not be recognised */
+const PUPIL = (
+  <>
+    <path fillOpacity=".12" d="M5.800 13v3c0 3.700 2.700 6.200 6.200 6.200s6.200-2.500 6.200-6.200v-3" />
+    <path fill="none" strokeWidth="1.9" d="M9.500 15.700v.01M14.500 15.700v.01" />
+    <path fill="none" strokeWidth="1.3" d="M10 19.500c1.200-1 2.800-1 4 0" />
+  </>
+);
+const DONKEY_PUPIL = <>{DONKEY_CAP}{PUPIL}</>;
+const DUNCE_PUPIL = <><path d="M12 1 17 12H7zM4.500 12h15v1.200h-15z" />{PUPIL}</>;
 const ROOSTER = (
   <>
     <path fillOpacity=".3" d="M8 8.500C8 6 9.200 4.800 11 4.800s3 1.300 3.200 3.400c.3 2.400 1.500 3.300 3 2.700 1.300-.5 1.700-2 1.200-4.100 2.700 1.300 3.800 4 3 7-1 3.600-4 5.400-7.400 5.400-4 0-6.600-2.300-6.800-6z" />
@@ -71,6 +81,9 @@ const LAST: Record<Locale, ReactNode> = {
   zh: SNAIL,
 };
 
+/** In a list, where the mark stays */
+const LAST_IN_LIST: Record<Locale, ReactNode> = { ...LAST, fr: DONKEY_PUPIL, es: DONKEY_PUPIL, pt: DONKEY_PUPIL, ar: DONKEY_PUPIL, en: DUNCE_PUPIL };
+
 const STROKES = { fill: 'currentColor', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
 
 interface PlaceIconProps {
@@ -101,6 +114,15 @@ export function PlaceIcon({ place, size, className, locale }: PlaceIconProps) {
 }
 
 export const isCup = (place: Place | null): place is 1 | 2 | 3 => place !== null && place !== 'last';
+
+/** The last one in a list: it stays, as the cups do, since a passing animation would be missed while scrolling */
+export function LastIcon({ size, locale }: { size: number; locale: Locale }) {
+  return (
+    <span className="place-in inline-block flex-shrink-0" style={{ color: LAST_COLOR }} role="img" aria-label={ui('lastPlace', locale)} title={ui('lastPlace', locale)}>
+      <svg viewBox="0 0 24 24" width={size} height={size} {...STROKES}>{LAST_IN_LIST[locale]}</svg>
+    </span>
+  );
+}
 
 const SPARKS = 'M7 3 2.5 1M6 8H1M7 13l-4.5 2';
 
