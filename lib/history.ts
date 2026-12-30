@@ -79,15 +79,44 @@ export function hasHistory(domainId: string | null, indicatorId: string | null):
   return indicators.length > 0 && indicators.every((i) => INDEX[i.id] !== undefined);
 }
 
+/** Years of the figures on the current map */
+export function getCurrentYears(domainId: string | null, indicatorId: string | null): { from: number; to: number } | null {
+  const ids = indicatorId !== null ? [indicatorId] : domainId !== null ? scoredIndicators(domainId).map((i) => i.id) : null;
+  let from = Infinity;
+  let to = -Infinity;
+  for (const { rawYears } of AGGREGATE_DATA) {
+    for (const year of ids ? ids.map((id) => rawYears[id]) : Object.values(rawYears)) {
+      if (year === undefined) continue;
+      from = Math.min(from, year);
+      to = Math.max(to, year);
+    }
+  }
+  return to === -Infinity ? null : { from, to };
+}
+
 const files = new Map<string, Promise<SeriesFile>>();
+
+/** A phone on the move loses a request now and then: two more tries, and none waits forever */
+async function download(id: string, triesLeft = 2): Promise<SeriesFile> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 10000);
+  try {
+    const res = await fetch(`${BASE_PATH}/history/${id}.json`, { signal: abort.signal });
+    if (!res.ok) throw new Error(`${res.status} history/${id}.json`);
+    return await (res.json() as Promise<SeriesFile>);
+  } catch (error) {
+    if (triesLeft === 0) throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  return download(id, triesLeft - 1);
+}
 
 function loadSeries(id: string): Promise<SeriesFile> {
   let file = files.get(id);
   if (!file) {
-    file = fetch(`${BASE_PATH}/history/${id}.json`).then((res) => {
-      if (!res.ok) throw new Error(`${res.status} history/${id}.json`);
-      return res.json() as Promise<SeriesFile>;
-    });
+    file = download(id);
     // A failed download is tried again the next time the map opens
     file.catch(() => files.delete(id));
     files.set(id, file);

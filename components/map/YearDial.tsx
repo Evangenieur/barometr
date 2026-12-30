@@ -106,7 +106,16 @@ export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, chi
     if (!canvas) return;
     const observer = new ResizeObserver(draw);
     observer.observe(canvas);
-    return () => { observer.disconnect(); cancelAnimationFrame(frameRef.current); };
+    // Safari can drop the drawing of a page left in the background
+    const redraw = () => { if (!document.hidden) draw(); };
+    document.addEventListener('visibilitychange', redraw);
+    window.addEventListener('pageshow', redraw);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', redraw);
+      window.removeEventListener('pageshow', redraw);
+      cancelAnimationFrame(frameRef.current);
+    };
   }, [draw]);
 
   const nearest = (target: number) =>
@@ -162,7 +171,7 @@ export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, chi
             <span
               key={place}
               ref={(el) => { wheelsRef.current[i] = el; }}
-              className="block will-change-transform"
+              className="block"
               style={{ transform: `translateY(${-wheelPosition(position.current, place) * DIGIT_EM}em)` }}
             >
               {DIGITS.map((digit, k) => <span key={k} className="block">{digit}</span>)}

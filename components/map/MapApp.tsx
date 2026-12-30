@@ -11,7 +11,7 @@ import { GlobalStatsPanel } from '@/components/panels/GlobalStatsPanel';
 import { MapLibreMap } from '@/components/map/MapLibreMap';
 import { MapLegend } from '@/components/map/MapLegend';
 import { MapSource } from '@/components/map/MapSource';
-import { MapTimeline } from '@/components/map/MapTimeline';
+import { MapTimeline, MapYear } from '@/components/map/MapTimeline';
 import {
   computeScoreMap,
   computeRawValueMap,
@@ -23,7 +23,7 @@ import {
 import { OutlookYearFilter } from '@/components/ui/OutlookYearFilter';
 import { getDomain } from '@/lib/domains/registry';
 import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
-import { getSeriesInfo } from '@/lib/history';
+import { getCurrentYears, getSeriesInfo } from '@/lib/history';
 import { useTimeline } from '@/lib/useTimeline';
 import type { OutlookYear } from '@/lib/outlook';
 import { Trophy } from 'lucide-react';
@@ -99,7 +99,7 @@ function MapAppInner() {
     : null;
 
   // Past years: played when a map opens, once the menu no longer covers it
-  const { status: historyStatus, timeline } = useTimeline(nav.domainId, nav.indicatorId, isMobileSidebarOpen);
+  const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isMobileSidebarOpen);
   const pastFrame = timeline && !timeline.isLatest ? timeline.frame : null;
   // The panels follow the dial without holding back the map: a slow phone skips some of their years.
   // Until they catch up with a new view, a frame of the one before must not be read as its own.
@@ -175,10 +175,7 @@ function MapAppInner() {
     return () => query.removeEventListener('change', update);
   }, []);
   const seriesInfo = timeline ? getSeriesInfo(nav.indicatorId) : undefined;
-  const historyNote = outlookYear !== null ? undefined
-    : historyStatus === 'none' ? ui('noHistory', locale)
-    : historyStatus === 'error' ? ui('historyError', locale)
-    : undefined;
+  const currentYears = useMemo(() => getCurrentYears(nav.domainId, nav.indicatorId), [nav.domainId, nav.indicatorId]);
 
   const handleCountryClick = useCallback((code: string, name: string) => {
     setCountry(code, name);
@@ -218,11 +215,23 @@ function MapAppInner() {
     return () => events.forEach((name) => document.removeEventListener(name, refuse));
   }, []);
 
-  // The keyboard moves the page up to show the search field: Safari does not always bring it back
+  // The map goes on below the page, behind Safari's bar: nothing may scroll the page down to it,
+  // which would push the year out of sight. Only the keyboard moves it, while a field has the focus.
   useEffect(() => {
-    const restore = () => window.scrollTo(0, 0);
-    document.addEventListener('focusout', restore);
-    return () => document.removeEventListener('focusout', restore);
+    const isTyping = () => document.activeElement?.matches('input, select, textarea') ?? false;
+    const restore = () => { if (window.scrollY !== 0 && !isTyping()) window.scrollTo(0, 0); };
+    const hold = (e: TouchEvent) => {
+      if (e.cancelable && !(e.target as Element).closest('.overflow-y-auto')) e.preventDefault();
+    };
+    const afterFocus = () => setTimeout(restore, 100);
+    window.addEventListener('scroll', restore);
+    document.addEventListener('focusout', afterFocus);
+    document.addEventListener('touchmove', hold, { passive: false });
+    return () => {
+      window.removeEventListener('scroll', restore);
+      document.removeEventListener('focusout', afterFocus);
+      document.removeEventListener('touchmove', hold);
+    };
   }, []);
 
   // The menu sits after the map in the page: take the focus there, and back to the logo
@@ -344,8 +353,10 @@ function MapAppInner() {
           />
 
           {/* On mobile its shade also carries the header */}
-          <div className={cn('map-overlay map-overlay-top', !timeline && !yearFilter && 'md:hidden')}>
+          <div className={cn('map-overlay map-overlay-top', rightPanel === 'stats' && yearFilter && 'lg:hidden')}>
             {timeline && <MapTimeline timeline={timeline} reducedMotion={reducedMotion} locale={locale} />}
+            {/* The year never leaves its place, whether or not there are others to turn to */}
+            {!timeline && outlookYear === null && currentYears && <MapYear status={historyStatus} years={currentYears} onRetry={retry} locale={locale} />}
             {/* The stats panel has its own */}
             {yearFilter && <div className={cn('pointer-events-auto w-[264px]', rightPanel === 'stats' && 'lg:hidden')}>{yearFilter}</div>}
           </div>
@@ -355,7 +366,6 @@ function MapAppInner() {
               <div className="flex items-end justify-between gap-2.5">
                 <div className="map-legend-shade">
                   <MapLegend
-                    note={historyNote}
                     title={viewTitle ?? ui('globalScore', locale)}
                     locale={locale}
                     {...(activeIndicator ? { indicator: activeIndicator } : {})}

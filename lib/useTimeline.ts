@@ -36,6 +36,8 @@ export interface TimelineState {
   /** none: this view has no comparable past */
   status: 'none' | 'loading' | 'ready' | 'error';
   timeline: Timeline | null;
+  /** Downloads the past years again after an error */
+  retry: () => void;
 }
 
 /**
@@ -48,6 +50,8 @@ export function useTimeline(domainId: string | null, indicatorId: string | null,
   const [loaded, setLoaded] = useState<{ view: string; frames: HistoryFrame[] | null }>({ view: '', frames: null });
   const [index, setIndex] = useState(0);
   const [isPlaying, setPlaying] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   useEffect(() => {
     if (!available) return;
@@ -67,7 +71,7 @@ export function useTimeline(domainId: string | null, indicatorId: string | null,
       setPlaying(false);
       setLoaded({ view: '', frames: null });
     };
-  }, [view, available, domainId, indicatorId]);
+  }, [view, available, domainId, indicatorId, attempt]);
 
   const frames = loaded.view === view ? loaded.frames : null;
   const last = (frames?.length ?? 0) - 1;
@@ -98,11 +102,11 @@ export function useTimeline(domainId: string | null, indicatorId: string | null,
     setPlaying(!isPlaying);
   }, [isPlaying, index, last]);
 
-  if (!available) return { status: 'none', timeline: null };
-  if (loaded.view !== view) return { status: 'loading', timeline: null };
-  if (!frames) return { status: 'error', timeline: null };
+  if (!available) return { status: 'none', timeline: null, retry };
+  if (loaded.view !== view) return { status: 'loading', timeline: null, retry };
+  if (!frames) return { status: 'error', timeline: null, retry };
   const frame = frames[Math.min(index, last)];
-  if (last < 1 || !frame) return { status: 'none', timeline: null };
+  if (last < 1 || !frame) return { status: 'none', timeline: null, retry };
   const fadeMs = isPlaying && index > 0 ? Math.min(MAX_FADE_MS, stepMs(last)) : JUMP_FADE_MS;
-  return { status: 'ready', timeline: { frames, index, frame, isLatest: index >= last, isPlaying, fadeMs, seek, toggle } };
+  return { status: 'ready', retry, timeline: { frames, index, frame, isLatest: index >= last, isPlaying, fadeMs, seek, toggle } };
 }
