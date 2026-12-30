@@ -25,6 +25,8 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   worldAvg:         { fr: 'Moyenne mondiale',        en: 'World average',          es: 'Promedio mundial'        },
   domainAvg:        { fr: 'Moyenne domaine',         en: 'Domain average',         es: 'Promedio del dominio'    },
   indicatorAvg:     { fr: 'Moyenne indicateur',      en: 'Indicator average',      es: 'Promedio del indicador'  },
+  firstPlace:       { fr: 'Premier du classement',   en: 'First in the ranking',   es: 'Primero de la clasificación' },
+  lastPlace:        { fr: 'Dernier du classement',   en: 'Last in the ranking',    es: 'Último de la clasificación'  },
   best:             { fr: 'Meilleur',                en: 'Best',                   es: 'Mejor'                   },
   worst:            { fr: 'Pire',                    en: 'Worst',                  es: 'Peor'                    },
   distribution:     { fr: 'Distribution',            en: 'Distribution',           es: 'Distribución'            },

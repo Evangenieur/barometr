@@ -26,6 +26,7 @@ import { OutlookYearFilter } from '@/components/ui/OutlookYearFilter';
 import { getDomain } from '@/lib/domains/registry';
 import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
 import { getCurrentYears, getSeriesInfo, GLOBAL_PAST } from '@/lib/history';
+import { MotionContext } from '@/lib/motion';
 import { useTimeline } from '@/lib/useTimeline';
 import type { OutlookYear } from '@/lib/outlook';
 import { Trophy } from 'lucide-react';
@@ -128,11 +129,11 @@ function MapAppInner() {
     left && left.year !== null ? { view: `${left.nav.domainId ?? ''}/${left.nav.indicatorId ?? ''}`, year: left.year, isPlaying: left.isPlaying } : null);
   const latestFrame = timeline?.frames[timeline.frames.length - 1];
   const pastFrame = timeline && timeline.mapFrame !== latestFrame ? timeline.mapFrame : null;
-  const panelPast = timeline && timeline.panelFrame !== latestFrame ? timeline.panelFrame : null;
   // The panels follow the dial without holding back the map: a slow phone skips some of their years.
   // Until they catch up with a new view, a frame of the one before must not be read as its own.
-  const deferredFrame = useDeferredValue(panelPast);
-  const panelFrame = deferredFrame && timeline?.frames.includes(deferredFrame) ? deferredFrame : null;
+  const deferredStep = useDeferredValue(timeline?.panel ?? null);
+  const panelStep = deferredStep && timeline?.frames.includes(deferredStep.frame) ? deferredStep : null;
+  const panelFrame = panelStep && panelStep.frame !== latestFrame ? panelStep.frame : null;
 
   // One set of panels at a time: beside the map, or in a sheet over it (Tailwind's lg)
   const [isDesktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
@@ -167,9 +168,6 @@ function MapAppInner() {
   );
   /** For the country under the pointer */
   const rankOf = (code: string) => getCountryRank(code, nav.domainId, nav.indicatorId, pastFrame ?? undefined);
-
-  // While it plays, longer than the panels wait between two years: the needle never stops in between
-  const glide = timeline?.isPlaying ? '360ms linear' : '300ms ease-out';
 
   // Said in the ranking, next to the number of countries
   const shownFrame = panelFrame ?? latestFrame;
@@ -212,6 +210,13 @@ function MapAppInner() {
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
+  const [firstYear, lastYear] = [timeline?.frames[0]?.year ?? null, latestFrame?.year ?? null];
+  const dialYears = useMemo(() => [firstYear, lastYear] as const, [firstYear, lastYear]);
+  // The figures of a panel turn with the dial
+  const motion = useMemo(
+    () => ({ ms: reducedMotion ? 0 : panelStep?.ms ?? 300, playing: panelStep?.playing ?? false }),
+    [reducedMotion, panelStep]
+  );
   const seriesInfo = timeline ? getSeriesInfo(nav.indicatorId) : undefined;
   const currentYears = useMemo(() => getCurrentYears(nav.domainId, nav.indicatorId), [nav.domainId, nav.indicatorId]);
 
@@ -345,7 +350,6 @@ function MapAppInner() {
           onCountrySelect={handleCountrySelect}
           pastYears={pastYears}
           rankingNote={rankingNote}
-          glide={glide}
           activeDomainId={nav.domainId}
           activeIndicatorId={nav.indicatorId}
           {...(activeIndicator ? { rawUnit: t(activeIndicator.unitLabel, locale) } : {})}
@@ -362,10 +366,10 @@ function MapAppInner() {
       activeDomainId={nav.domainId}
       activeIndicatorId={nav.indicatorId}
       year={latestFrame ? panelFrame?.year ?? latestFrame.year : null}
+      years={dialYears}
       isLatest={panelFrame === null}
       pastGlobal={nav.domainId === null ? panelFrame : null}
       globalNote={timeline ? globalNote(panelFrame !== null) : null}
-      glide={glide}
       onClose={closeCountryPanel}
       onIndicatorSelect={openIndicator}
       onDomainSelect={openDomain}
@@ -388,6 +392,7 @@ function MapAppInner() {
   const sheet = isDesktop ? null : infoPanel ? 'info' : isMobileStatsOpen ? 'stats' : countryPanel ? 'country' : null;
 
   return (
+    <MotionContext.Provider value={motion}>
     <div className="app-shell h-app relative flex flex-col overflow-x-clip bg-void">
       <AppHeader
         ref={menuButtonRef}
@@ -521,6 +526,7 @@ function MapAppInner() {
         )}
       </div>
     </div>
+    </MotionContext.Provider>
   );
 }
 

@@ -7,7 +7,7 @@ import type { Locale } from '@/lib/domains/types';
 interface PanelHeaderProps {
   title: string;
   /** Small line above the title, e.g. the domain of an indicator */
-  context?: string | undefined;
+  context?: ReactNode;
   icon?: ReactNode;
   /** Button placed before the close button */
   action?: ReactNode;

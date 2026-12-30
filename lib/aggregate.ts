@@ -2,6 +2,7 @@
  * Aggregate computation — runs once at module load time (build time).
  * Produces AGGREGATE_DATA: CountryAggregate[] for the entire app.
  */
+import type { Position } from '@/lib/standing';
 import { computeScore } from '@/lib/scoring';
 import { OUTLOOK_MODULES } from '@/lib/outlook-domains';
 import { DOMAIN_REGISTRY, getDomainForIndicator } from '@/lib/domains/registry';
@@ -262,6 +263,18 @@ export function computeScoreMap(
   return map;
 }
 
+const wholeSeries = new Map<string, boolean>();
+
+/** The figures of this indicator have no decimals */
+export function isWholeSeries(indicatorId: string): boolean {
+  let isWhole = wholeSeries.get(indicatorId);
+  if (isWhole === undefined) {
+    isWhole = AGGREGATE_DATA.every((a) => Number.isInteger(a.rawValues[indicatorId] ?? 0));
+    wholeSeries.set(indicatorId, isWhole);
+  }
+  return isWhole;
+}
+
 export function computeRawValueMap(indicatorId: string): Record<string, number> {
   const map: Record<string, number> = {};
   for (const agg of AGGREGATE_DATA) {
@@ -434,14 +447,28 @@ export function getRankedCountries(
   });
 }
 
+/** Kept for each year and view: the panels ask for some fifty of them at a time while the years play */
+const positions = new WeakMap<object, Map<string, Map<string, Position>>>();
+const LATEST = {};
+
 /** Position of a country among those that have a figure; no ids: global score */
 export function getCountryRank(
   countryCode: string,
   domainId: string | null = null,
   indicatorId: string | null = null,
   past?: YearFigures
-): { rank: number; total: number } | null {
-  const ranked = getRankedCountries(domainId, indicatorId, past);
-  const entry = ranked.find((e) => e.geoCode === countryCode);
-  return entry ? { rank: entry.rank, total: ranked.length } : null;
+): Position | null {
+  const year = past ?? LATEST;
+  let views = positions.get(year);
+  if (!views) positions.set(year, (views = new Map()));
+  const key = `${domainId}/${indicatorId}`;
+  let view = views.get(key);
+  if (!view) {
+    const ranked = getRankedCountries(domainId, indicatorId, past);
+    const ties = new Map<number, number>();
+    for (const { rank } of ranked) ties.set(rank, (ties.get(rank) ?? 0) + 1);
+    view = new Map(ranked.map(({ geoCode, rank }) => [geoCode, { rank, total: ranked.length, ties: ties.get(rank)! }]));
+    views.set(key, view);
+  }
+  return view.get(countryCode) ?? null;
 }

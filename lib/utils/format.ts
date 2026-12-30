@@ -8,6 +8,24 @@ export function formatValue(value: number, locale: Locale): string {
   return value.toLocaleString(localeInfo(locale).tag, { maximumFractionDigits });
 }
 
+const turning = new Map<string, Intl.NumberFormat>();
+
+/**
+ * A value on the way to `target`: as many decimals as the target may have, even zeros, for a steady width.
+ * `isWhole`: the figures of this series never have any.
+ */
+export function formatTurning(value: number, target: number, isWhole: boolean, locale: Locale, isHeadline = false): string {
+  const abs = Math.abs(target);
+  const digits = isWhole ? 0 : abs >= 100 ? (isHeadline ? 1 : 0) : abs >= 10 ? 1 : abs >= 1 ? 2 : 3;
+  const key = `${locale}${digits}`;
+  let format = turning.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(localeInfo(locale).tag, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    turning.set(key, format);
+  }
+  return format.format(value);
+}
+
 /** '2026' → 2026, '2026-12' → déc. 2026 */
 export function formatPeriod(period: string, locale: Locale): string {
   const [year, month] = period.split('-');

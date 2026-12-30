@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { hasHistory, loadFrames } from '@/lib/history';
 import type { HistoryFrame } from '@/lib/history';
+import type { Motion } from '@/lib/motion';
 
 /** The whole animation lasts about this long, however many years it covers */
 const DURATION_MS = 8000;
@@ -36,13 +37,18 @@ interface Position {
   index: number;
   /** Year whose colours are being blended in: the next one while playing, otherwise the same */
   toward: number;
-  /** Year in the panels, now and then a little behind */
-  panel: number;
+  /** Year the panels turn to. The same object until the next one, so that they are not drawn again for nothing. */
+  panel: { index: number } & Motion;
   fadeMs: number;
 }
 
 function settled(index: number): Position {
-  return { index, toward: index, panel: index, fadeMs: JUMP_FADE_MS };
+  return { index, toward: index, panel: { index, ms: JUMP_FADE_MS, playing: false }, fadeMs: JUMP_FADE_MS };
+}
+
+/** Figures the panels turn to while the dial goes there: both arrive together */
+export interface PanelStep extends Motion {
+  frame: HistoryFrame;
 }
 
 export interface Timeline {
@@ -50,8 +56,8 @@ export interface Timeline {
   index: number;
   /** What the map turns to */
   mapFrame: HistoryFrame;
-  /** What the panels show */
-  panelFrame: HistoryFrame;
+  /** What the panels turn to, and how */
+  panel: PanelStep;
   isLatest: boolean;
   isPlaying: boolean;
   /** Time for the colours to reach this year: they are blended on the way, the figures never are */
@@ -138,8 +144,9 @@ export function useTimeline(
       from,
       yearMs: Math.min(MAX_YEAR_MS, Math.max(MIN_YEAR_MS, DURATION_MS / span)),
     };
+    const dueAt = (i: number) => running.startedAt + (frames[i]!.year - from) * running.yearMs;
     let timer: ReturnType<typeof setTimeout>;
-    let panelAt = -Infinity;
+    let panelDue = -Infinity;
     const advance = () => {
       const now = performance.now();
       const reached = yearAt(running, now) + 0.02;
@@ -150,10 +157,16 @@ export function useTimeline(
         setPlaying(false);
         return;
       }
-      const due = running.startedAt + (frames[next + 1]!.year - from) * running.yearMs;
-      const showInPanels = now - panelAt >= PANEL_MS;
-      if (showInPanels) panelAt = now;
-      setPosition((p) => ({ index: next, toward: next + 1, panel: showInPanels ? next : p.panel, fadeMs: due - now }));
+      const due = dueAt(next + 1);
+      let panel: Position['panel'] | null = null;
+      if (now >= panelDue - 8) {
+        // The first year far enough ahead: the figures set off for it now, and get there with the dial
+        let ahead = next + 1;
+        while (ahead < last && dueAt(ahead) - now < PANEL_MS) ahead++;
+        panelDue = dueAt(ahead);
+        panel = { index: ahead, ms: panelDue - now, playing: true };
+      }
+      setPosition((p) => ({ index: next, toward: next + 1, panel: panel ?? p.panel, fadeMs: due - now }));
       timer = setTimeout(advance, due - now);
     };
     setClock(running);
@@ -198,15 +211,21 @@ export function useTimeline(
     if (asked !== -1 && asked !== indexRef.current) seek(asked);
   }, [askedYear, frames, seek]);
 
+  const panelFrame = frames?.[Math.min(position.panel.index, last)];
+  const panel = useMemo(
+    () => (panelFrame ? { frame: panelFrame, ms: position.panel.ms, playing: position.panel.playing } : null),
+    [panelFrame, position.panel]
+  );
+
   if (!available) return { status: 'none', timeline: null, retry };
   if (loaded.view !== view) return { status: 'loading', timeline: null, retry };
   if (!frames) return { status: 'error', timeline: null, retry };
   const at = (i: number) => frames[Math.min(i, last)];
-  const [mapFrame, panelFrame] = [at(position.toward), at(position.panel)];
-  if (last < 1 || !mapFrame || !panelFrame) return { status: 'none', timeline: null, retry };
+  const mapFrame = at(position.toward);
+  if (last < 1 || !mapFrame || !panel) return { status: 'none', timeline: null, retry };
   return {
     status: 'ready',
     retry,
-    timeline: { frames, index: Math.min(index, last), mapFrame, panelFrame, isLatest: index >= last, isPlaying, fadeMs: position.fadeMs, clock, seek, toggle },
+    timeline: { frames, index: Math.min(index, last), mapFrame, panel, isLatest: index >= last, isPlaying, fadeMs: position.fadeMs, clock, seek, toggle },
   };
 }

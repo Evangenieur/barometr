@@ -10,7 +10,7 @@
  * the two are never presented as one series.
  */
 import historyIndex from '@/lib/data/history-index.json';
-import { AGGREGATE_DATA } from '@/lib/aggregate';
+import { AGGREGATE_DATA, getCountryRank } from '@/lib/aggregate';
 import { computeScore } from '@/lib/scoring';
 import { getAllDomains, getDomain, getDomainForIndicator } from '@/lib/domains/registry';
 import { t } from '@/lib/utils/i18n';
@@ -317,6 +317,8 @@ export interface Archive {
   /** null: no figures for that year. The year of each value is in valueYears. */
   indicator: (id: string, year: number) => HistoryFrame | null;
   domain: (id: string, year: number) => HistoryFrame | null;
+  /** Works out the domains of these years a little at a time, between two screen refreshes. Returns how to stop. */
+  prepare: (years: number[]) => () => void;
 }
 
 let archive: Promise<Archive> | null = null;
@@ -332,7 +334,7 @@ export function loadArchive(): Promise<Archive> {
     };
     const definitions = new Map(getAllDomains().flatMap((m) => m.definition.indicators.map((i) => [i.id, i] as const)));
 
-    return {
+    const read: Omit<Archive, 'prepare'> = {
       indicator: (id, year) => cached(`i/${id}/${year}`, () => {
         const info = INDEX[id];
         const definition = definitions.get(id);
@@ -347,6 +349,26 @@ export function loadArchive(): Promise<Archive> {
         const frame = pastDomainFrame(id, (i) => series.get(i)!, year);
         return isWideEnough(frame, id) ? frame : null;
       }),
+    };
+    return {
+      ...read,
+      prepare: (years) => {
+        const ids = getAllDomains().map((m) => m.definition.id).filter((id) => hasHistory(id, null));
+        const tasks = years.flatMap((year) => ids.map((id) => [id, year] as const));
+        let next = 0;
+        let timer: ReturnType<typeof setTimeout>;
+        const work = () => {
+          const until = performance.now() + 4;
+          while (next < tasks.length && performance.now() < until) {
+            const [id, year] = tasks[next++]!;
+            const frame = read.domain(id, year);
+            if (frame) getCountryRank('', id, null, frame);
+          }
+          if (next < tasks.length) timer = setTimeout(work, 12);
+        };
+        work();
+        return () => clearTimeout(timer);
+      },
     };
   });
   archive.catch(() => { archive = null; });

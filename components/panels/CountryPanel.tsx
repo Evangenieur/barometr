@@ -1,24 +1,29 @@
 'use client';
 
-import { memo, useEffect, useState } from 'react';
+import { memo, useContext, useEffect, useState } from 'react';
 import { DomainIcon } from '@/components/ui/DomainIcon';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { Flag } from '@/components/ui/Flag';
+import { PlaceIcon } from '@/components/ui/PlaceIcon';
 import { RankText } from '@/components/ui/RankText';
+import { Rolling, RollingRank, wholeNumber, wholeYear } from '@/components/ui/Rolling';
 import { ScoreBar } from '@/components/ui/ScoreBar';
 import { ScoreDial } from '@/components/ui/ScoreDial';
 import { TrendBadge } from '@/components/ui/TrendBadge';
 import { OutlookSection } from '@/components/panels/OutlookSection';
 import { PanelHeader } from '@/components/panels/PanelHeader';
 import { DOMAIN_GROUPS, getDomain, getDomainsByGroup, getGroupLabel } from '@/lib/domains/registry';
-import { AGGREGATE_DATA, computeGlobalStats, getCountryRank } from '@/lib/aggregate';
+import { AGGREGATE_DATA, computeGlobalStats, getCountryRank, isWholeSeries } from '@/lib/aggregate';
 import { getOutlook, getOutlookRow, getOutlookYear, outlookDomainId, OUTLOOK_YEARS } from '@/lib/outlook';
 import { loadArchive } from '@/lib/history';
+import { MotionContext } from '@/lib/motion';
+import { placeOf, rankColor } from '@/lib/standing';
 import { getScoreColor } from '@/lib/scoring';
 import { t, ui } from '@/lib/utils/i18n';
-import { formatChange, formatHeadline, formatPeriod, formatValue, hasRaisedOrdinals, ordinalSuffix } from '@/lib/utils/format';
+import { formatChange, formatHeadline, formatPeriod, formatTurning, formatValue, hasRaisedOrdinals, ordinalSuffix } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
 import type { Archive, HistoryFrame } from '@/lib/history';
+import type { Position } from '@/lib/standing';
 import type { Locale } from '@/lib/domains/types';
 
 type DisplayMode = 'rank' | 'value';
@@ -26,18 +31,25 @@ const DISPLAY_MODES: DisplayMode[] = ['rank', 'value'];
 const DISPLAY_KEY = 'barometr.display';
 
 interface RankProps {
-  position: { rank: number; total: number };
+  position: Position | null;
   locale: Locale;
 }
 
-/** '25e/170' */
-function Rank({ position: { rank, total }, locale }: RankProps) {
+const COLOR_GLIDE = 'transition-colors duration-300 motion-reduce:transition-none';
+/** Appears and leaves without moving anything around it */
+const FADE = 'transition-[opacity,visibility] duration-300 motion-reduce:transition-none';
+const whenShown = (isShown: boolean) => cn(FADE, !isShown && 'opacity-0 invisible');
+
+/** '25e/170', in the colour of its place. null: the last one stays, for the time it takes to fade. */
+function Rank({ position, locale }: RankProps) {
   return (
     <span dir="ltr">
-      <span className="font-semibold text-text-primary">{rank}{hasRaisedOrdinals(locale) && <sup>{ordinalSuffix(rank, locale)}</sup>}</span>
+      <span className={cn('font-semibold text-text-primary', COLOR_GLIDE)} style={{ color: rankColor(position) }}>
+        <RollingRank rank={position?.rank ?? null} bare locale={locale} />
+      </span>
       {/* Fixed width: the slashes line up from one row to the next */}
       <span className="inline-block w-[26px] text-start text-2xs font-normal text-text-secondary">
-        <span aria-hidden="true">/</span><span className="sr-only"> {ui('of', locale)} </span>{total}
+        <span aria-hidden="true">/</span><span className="sr-only"> {ui('of', locale)} </span><Rolling value={position?.total ?? null} format={wholeNumber} />
       </span>
     </span>
   );
@@ -50,14 +62,14 @@ interface CountryPanelProps {
   activeIndicatorId: string | null;
   /** Year on the map's dial; null: this view has none */
   year: number | null;
+  /** First and latest years of the dial. The same array from one year to the next. */
+  years: readonly [number | null, number | null];
   /** The dial stands on the latest year: every figure is then the latest published */
   isLatest: boolean;
   /** Global scores of a past year, when the map shows them */
   pastGlobal: HistoryFrame | null;
   /** What the global score of that year rests on */
   globalNote: string | null;
-  /** Movement of the score needle between two years */
-  glide: string;
   onClose: () => void;
   onIndicatorSelect?: (domainId: string, indicatorId: string) => void;
   onDomainSelect: (domainId: string) => void;
@@ -70,10 +82,10 @@ export const CountryPanel = memo(function CountryPanel({
   activeDomainId,
   activeIndicatorId,
   year,
+  years,
   isLatest,
   pastGlobal,
   globalNote,
-  glide,
   onClose,
   onIndicatorSelect,
   onDomainSelect,
@@ -94,6 +106,14 @@ export const CountryPanel = memo(function CountryPanel({
     return () => { stale = true; };
   }, [hasDial]);
   const pastYear = isLatest ? null : year;
+  const { playing } = useContext(MotionContext);
+
+  // The years to come, worked out before the dial gets there
+  const [firstYear, latestYear] = years;
+  useEffect(() => {
+    if (!archive || firstYear === null || latestYear === null) return;
+    return archive.prepare(Array.from({ length: latestYear - firstYear + 1 }, (_, i) => firstYear + i));
+  }, [archive, firstYear, latestYear]);
   const shownGlobal = pastGlobal ? pastGlobal.scores[countryCode] ?? -1 : aggregate?.globalScore ?? -1;
   const globalPosition = pastGlobal ? getCountryRank(countryCode, null, null, pastGlobal) : position;
 
@@ -127,7 +147,9 @@ export const CountryPanel = memo(function CountryPanel({
   const header = (
     <PanelHeader
       title={countryName}
-      context={pastYear !== null ? String(pastYear) : hasDial ? ui('latestFigures', locale) : undefined}
+      context={!hasDial ? undefined
+        : pastYear !== null || playing ? <Rolling value={year} format={wholeYear} className="tabular-nums" />
+        : ui('latestFigures', locale)}
       icon={<Flag code={countryCode} className="w-[30px] h-[21px] rounded-[3px]" />}
       action={<FavoriteButton geoCode={countryCode} geoName={countryName} locale={locale} size={18} className="w-[28px] h-[28px] rounded-md hover:bg-elevated" />}
       onClose={onClose}
@@ -146,12 +168,14 @@ export const CountryPanel = memo(function CountryPanel({
     );
   }
 
-  const years = Object.values(aggregate.rawYears);
+  const dataYears = Object.values(aggregate.rawYears);
   const domainsByGroup = getDomainsByGroup();
 
   /** Figures of the year on the dial: undefined for the latest ones, null when there are none */
   const pastDomain = (id: string) => (pastYear === null ? undefined : archive?.domain(id, pastYear) ?? null);
   const pastIndicator = (id: string) => (pastYear === null ? undefined : archive?.indicator(id, pastYear) ?? null);
+  /** With a dial, a year without a figure leaves its place empty: nothing moves when the years play */
+  const keepsPlace = hasDial;
   const missing = archive ? ui('noFigureIn', locale, { year: pastYear ?? '' }) : ui(failed ? 'historyError' : 'loading', locale);
 
   // The panel opens on what the map shows, for the year it shows; the global score comes after it
@@ -195,9 +219,11 @@ export const CountryPanel = memo(function CountryPanel({
     return {
       title: t((indicator ?? definition).label, locale),
       score,
-      value: value !== undefined ? formatHeadline(value, locale) : null,
+      value: value ?? null,
+      isWhole: indicator !== undefined && isWholeSeries(indicator.id),
       unit: indicator ? t(indicator.unitLabel, locale) : null,
       position: past === null ? null : getCountryRank(countryCode, definition.id, indicator?.id ?? null, past),
+      valueYear: valueYear ?? null,
       period: period && `${formatPeriod(period, locale)}${isProvisional ? ` · ${ui('provisional', locale)}` : ''}`,
       change: before && current !== undefined
         ? ui(change ? 'changeFrom' : 'unchangedFrom', locale, { change: change ?? '', period: formatPeriod(before.period, locale) })
@@ -219,27 +245,47 @@ export const CountryPanel = memo(function CountryPanel({
             <div aria-live={hasDial ? undefined : 'polite'}>
               <p className="text-xs font-medium text-text-secondary mb-1.5">{activeView.title}</p>
               <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0 text-xs text-text-secondary tabular-nums space-y-0.5">
-                  {activeView.empty && <p className="text-sm">{activeView.empty}</p>}
-                  {activeView.value && (
-                    <p className="pb-0.5">
-                      <span className="text-[32px] leading-none font-bold text-text-primary">{activeView.value}</span>{' '}
+                <div className="relative min-w-0 text-xs text-text-secondary tabular-nums space-y-0.5">
+                  {activeView.empty && <p className={cn('text-sm', keepsPlace && 'absolute inset-x-0 top-0')}>{playing ? '–' : activeView.empty}</p>}
+                  {activeView.unit !== null && (keepsPlace || activeView.value !== null) && (
+                    <p className={cn('pb-0.5', whenShown(activeView.value !== null))}>
+                      <Rolling
+                        value={activeView.value}
+                        format={(v, isSettled) => (isSettled ? formatHeadline(v, locale) : formatTurning(v, activeView.value ?? v, activeView.isWhole, locale, true))}
+                        className="text-[32px] leading-none font-bold text-text-primary"
+                      />{' '}
                       <span className="text-sm">{activeView.unit}</span>
                     </p>
                   )}
-                  {activeView.position && (
-                    <p className="text-sm">
-                      <RankText {...activeView.position} rankClassName="font-semibold text-text-primary" locale={locale} />
+                  {(keepsPlace || activeView.position) && (
+                    <p className={cn('text-sm', whenShown(activeView.position !== null))}>
+                      <RankText
+                        rank={activeView.position?.rank ?? null}
+                        total={activeView.position?.total ?? null}
+                        rankClassName={cn('font-semibold text-text-primary', COLOR_GLIDE)}
+                        rankStyle={{ color: rankColor(activeView.position) }}
+                        locale={locale}
+                      />
+                      <PlaceIcon place={placeOf(activeView.position)} size={15} className="ms-1.5 align-[-2px]" locale={locale} />
                     </p>
                   )}
-                  {activeView.change && <p>{activeView.change}</p>}
-                  {activeView.period && <p className="text-text-muted">{ui('dataYears', locale, { years: activeView.period })}</p>}
+                  {/* The change from the year before means nothing at this pace: it comes back once the dial stops */}
+                  {(keepsPlace || activeView.change) && <p className={cn('min-h-[1.45em]', whenShown(activeView.change !== null && !playing))}>{playing ? null : activeView.change}</p>}
+                  {activeView.unit !== null && (keepsPlace || activeView.period) && (
+                    <p className={cn('min-h-[1.45em] text-text-muted', whenShown(activeView.period !== null))}>
+                      {playing
+                        ? <Rolling value={activeView.valueYear} format={(v) => ui('dataYears', locale, { years: wholeYear(v) })} />
+                        : activeView.period && ui('dataYears', locale, { years: activeView.period })}
+                    </p>
+                  )}
                 </div>
-                {activeView.score !== -1 && <div className="flex-shrink-0"><ScoreDial score={activeView.score} locale={locale} compact glide={glide} /></div>}
+                {(keepsPlace || activeView.score !== -1) && (
+                  <div className={cn('flex-shrink-0', whenShown(activeView.score !== -1))}><ScoreDial score={activeView.score} locale={locale} compact /></div>
+                )}
               </div>
               {/* Does not depend on the view nor on its year: said as such */}
               <p className="flex items-baseline justify-between gap-2 mt-3 pt-2.5 border-t border-border-subtle text-xs text-text-muted tabular-nums">
-                <span>{ui('globalScore', locale)}{pastYear !== null && ` · ${ui('latestFigures', locale)}`}</span>
+                <span>{ui('globalScore', locale)}{hasDial && ` · ${ui('latestFigures', locale)}`}</span>
                 <span className="flex-shrink-0">
                   <span dir="ltr"><span className="font-semibold text-text-secondary">{aggregate.globalScore === -1 ? '–' : aggregate.globalScore}</span>/100</span>
                   {position && (hasRaisedOrdinals(locale)
@@ -253,12 +299,21 @@ export const CountryPanel = memo(function CountryPanel({
               <ScoreDial
                 score={shownGlobal}
                 locale={locale}
-                glide={glide}
                 reference={{ score: computeGlobalStats(pastGlobal ?? undefined).worldAvgScore, label: ui('worldAvg', locale) }}
               />
-              {globalPosition && (
-                <p className="text-center text-xs text-text-muted mt-1 tabular-nums">
-                  <RankText {...globalPosition} label="rankOfRanked" locale={locale} />
+              {(keepsPlace || globalPosition) && (
+                <p className={cn('text-center text-xs text-text-muted mt-1 tabular-nums', whenShown(globalPosition !== null))}>
+                  <span className="relative">
+                    <RankText
+                      rank={globalPosition?.rank ?? null}
+                      total={globalPosition?.total ?? null}
+                      label="rankOfRanked"
+                      rankClassName={cn('font-semibold', COLOR_GLIDE)}
+                      rankStyle={{ color: rankColor(globalPosition) }}
+                      locale={locale}
+                    />
+                    <span className="absolute top-0 start-full ps-1.5 h-full flex items-center"><PlaceIcon place={placeOf(globalPosition)} size={14} locale={locale} /></span>
+                  </span>
                 </p>
               )}
               {globalNote && <p className="text-center text-2xs text-text-muted mt-1">{globalNote}</p>}
@@ -302,10 +357,12 @@ export const CountryPanel = memo(function CountryPanel({
                 const domainScore = past === undefined ? aggregate.domainScores[definition.id] : pastScore === -1 ? undefined : pastScore;
                 const isActive = activeDomainId === definition.id;
                 const isExpanded = expandedDomains.has(definition.id);
-                const domainPosition = display === 'rank' && past !== null ? getCountryRank(countryCode, definition.id, null, past) : null;
+                const domainPosition = past !== null ? getCountryRank(countryCode, definition.id, null, past) : null;
+                const domainPlace = placeOf(domainPosition);
 
                 return (
-                  <div key={definition.id} className={cn(isExpanded && 'bg-base')}>
+                  // Rows out of sight are not laid out: their figures turn too while the years play
+                  <div key={definition.id} className={cn('[content-visibility:auto] [contain-intrinsic-height:auto_34px]', isExpanded && 'bg-base')}>
                     <button
                       onClick={() => toggleDomain(definition.id)}
                       className={cn(
@@ -316,18 +373,25 @@ export const CountryPanel = memo(function CountryPanel({
                     >
                       <DomainIcon definition={definition} size={15} className="text-text-muted flex-shrink-0" />
                       <span className={cn('flex-1 min-w-0 truncate', isActive && 'font-medium')}>{t(definition.label, locale)}</span>
-                      {domainScore === undefined ? (
+                      {aggregate.domainScores[definition.id] === undefined ? (
                         // Too few figures for a score: the ones we have stay readable below
                         <span className="text-2xs text-text-muted flex-shrink-0">{pastYear !== null ? '–' : ui('partialData', locale)}</span>
                       ) : (
-                        <>
-                          <ScoreBar score={domainScore} className={cn('flex-shrink-0', domainPosition ? 'w-[28px]' : 'w-[48px]')} />
-                          <span className={cn('text-end font-semibold text-text-primary tabular-nums flex-shrink-0', domainPosition ? 'w-[62px]' : 'w-[24px]')}>
-                            {domainPosition ? <Rank position={domainPosition} locale={locale} /> : domainScore}
+                        <span className="relative flex items-center gap-2 flex-shrink-0">
+                          <span className={cn('absolute end-0 text-2xs text-text-muted', whenShown(domainScore === undefined))} aria-hidden={domainScore !== undefined}>–</span>
+                          {/* A first or last place says it all: its mark takes the place of the bar */}
+                          <span className={cn('relative flex items-center', display === 'rank' ? 'w-[28px]' : 'w-[48px]')}>
+                            <ScoreBar score={domainScore ?? 0} className={cn('w-full', whenShown(domainScore !== undefined && domainPlace === null))} />
+                            <PlaceIcon place={domainPlace} size={15} className="!absolute end-0" locale={locale} />
                           </span>
-                        </>
+                          <span className={cn('text-end font-semibold text-text-primary tabular-nums', display === 'rank' ? 'w-[62px]' : 'w-[24px]', whenShown(domainScore !== undefined))}>
+                            {display === 'rank'
+                              ? <Rank position={domainPosition} locale={locale} />
+                              : <Rolling value={domainScore ?? null} format={wholeNumber} />}
+                          </span>
+                        </span>
                       )}
-                      <TrendBadge trend={(pastYear === null && aggregate.domainTrends[definition.id]) || 'nodata'} locale={locale} />
+                      <TrendBadge trend={(pastYear === null && !playing && aggregate.domainTrends[definition.id]) || 'nodata'} locale={locale} />
                     </button>
 
                     {isExpanded && (
@@ -341,7 +405,16 @@ export const CountryPanel = memo(function CountryPanel({
                           const period = (pastInd === undefined ? aggregate.rawMonths[ind.id] : undefined) ?? (rawYear !== undefined ? String(rawYear) : null);
                           const previous = aggregate.previous[ind.id];
                           const isIndActive = activeIndicatorId === ind.id;
-                          const indPosition = display === 'rank' && rawValue !== undefined ? getCountryRank(countryCode, definition.id, ind.id, pastInd ?? undefined) : null;
+                          const indPosition = rawValue !== undefined ? getCountryRank(countryCode, definition.id, ind.id, pastInd ?? undefined) : null;
+                          const indPlace = placeOf(indPosition);
+                          const isWhole = isWholeSeries(ind.id);
+                          const value = (
+                            <Rolling
+                              value={rawValue ?? null}
+                              format={(v, isSettled) => (isSettled ? formatValue(v, locale) : formatTurning(v, rawValue ?? v, isWhole, locale))}
+                            />
+                          );
+                          const hasFigure = rawValue !== undefined;
 
                           return (
                             <button
@@ -352,34 +425,40 @@ export const CountryPanel = memo(function CountryPanel({
                               )}
                               onClick={() => onIndicatorSelect?.(definition.id, ind.id)}
                             >
-                              <span className="w-[15px] flex justify-center pt-[5px] flex-shrink-0" aria-hidden="true">
-                                <span className="w-[7px] h-[7px] rounded-[2px]" style={{ backgroundColor: getScoreColor(indScore) }} />
+                              <span className="relative w-[15px] flex justify-center pt-[5px] flex-shrink-0">
+                                <span className={cn('w-[7px] h-[7px] rounded-[2px] transition duration-300 motion-reduce:transition-none', indPlace && 'opacity-0')} style={{ backgroundColor: getScoreColor(indScore) }} aria-hidden="true" />
+                                <PlaceIcon place={indPlace} size={14} className="!absolute top-[1px]" locale={locale} />
                               </span>
                               <span className="flex-1 min-w-0 text-text-secondary">
                                 {t(ind.label, locale)}
                                 {(ind.weight === 0 || definition.inGlobalScore === false) && <span className="text-2xs text-text-muted"> · {ui('notScored', locale)}</span>}
                               </span>
-                              <span className="text-end flex-shrink-0 max-w-[45%] tabular-nums">
-                                {rawValue === undefined ? (
-                                  <span className="text-2xs text-text-muted">{missing}</span>
-                                ) : indPosition ? (
-                                  <Rank position={indPosition} locale={locale} />
-                                ) : (
-                                  <>
-                                    <span className="font-semibold text-text-primary">{formatValue(rawValue, locale)}</span>
-                                    {' '}<span className="text-text-secondary">{t(ind.unitLabel, locale)}</span>
-                                  </>
+                              <span className={cn('relative text-end flex-shrink-0 tabular-nums', keepsPlace ? 'w-[45%]' : 'max-w-[45%]')}>
+                                {!hasFigure && (
+                                  <span className={cn('text-2xs text-text-muted', keepsPlace && 'absolute end-0 top-0')}>{keepsPlace ? '–' : missing}</span>
                                 )}
-                                {period !== null && rawValue !== undefined && (
-                                  <span className="block text-2xs text-text-muted">
-                                    {indPosition && `${formatValue(rawValue, locale)} ${t(ind.unitLabel, locale)} · `}
-                                    {formatPeriod(period, locale)}
-                                    {pastYear === null && aggregate.provisional.includes(ind.id) && ` · ${ui('provisional', locale)}`}
+                                {(keepsPlace || hasFigure) && (
+                                  <span className={cn('block', whenShown(hasFigure))} title={hasFigure ? undefined : missing}>
+                                    {display === 'rank' ? (
+                                      <Rank position={indPosition} locale={locale} />
+                                    ) : (
+                                      <>
+                                        <span className="font-semibold text-text-primary">{value}</span>
+                                        {' '}<span className="text-text-secondary">{t(ind.unitLabel, locale)}</span>
+                                      </>
+                                    )}
+                                    <span className="block text-2xs text-text-muted">
+                                      {display === 'rank' && <>{value} {t(ind.unitLabel, locale)} · </>}
+                                      {playing
+                                        ? <Rolling value={rawYear ?? null} format={wholeYear} />
+                                        : period !== null && formatPeriod(period, locale)}
+                                      {pastYear === null && !playing && aggregate.provisional.includes(ind.id) && ` · ${ui('provisional', locale)}`}
+                                    </span>
                                   </span>
                                 )}
                               </span>
                               <TrendBadge
-                                trend={(pastYear === null && aggregate.indicatorTrends[ind.id]) || 'nodata'}
+                                trend={(pastYear === null && !playing && aggregate.indicatorTrends[ind.id]) || 'nodata'}
                                 locale={locale}
                                 since={previous && `${formatValue(previous.value, locale)} (${formatPeriod(previous.period, locale)})`}
                               />
@@ -395,9 +474,9 @@ export const CountryPanel = memo(function CountryPanel({
           );
         })}
 
-        {pastYear === null && (
-          <p className="px-4 py-3 text-xs text-text-muted">
-            {ui('dataYears', locale, { years: `${Math.min(...years)}–${Math.max(...years)}` })}
+        {(keepsPlace || pastYear === null) && (
+          <p className={cn('px-4 py-3 text-xs text-text-muted', whenShown(pastYear === null))}>
+            {ui('dataYears', locale, { years: `${Math.min(...dataYears)}–${Math.max(...dataYears)}` })}
           </p>
         )}
       </div>

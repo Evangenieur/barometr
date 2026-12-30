@@ -174,6 +174,8 @@ export function MapLibreMap({
       zoom: startsAt?.zoom ?? initialZoom(containerRef.current.clientWidth),
       minZoom: 0.6,
       maxZoom: 7,
+      // Beyond two, a phone draws twice as many points for no visible gain, and drops frames when the years play
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       dragRotate: false,
       pitchWithRotate: false,
       // A base map brings its own credits; without one there is nothing to credit
