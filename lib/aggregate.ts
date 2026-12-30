@@ -229,21 +229,6 @@ export function computeScoreMap(
   return map;
 }
 
-export function computeRankMap(scoreMap: Record<string, number>): Record<string, number> {
-  const entries = Object.entries(scoreMap)
-    .filter(([, s]) => s !== -1)
-    .sort(([, a], [, b]) => b - a);
-
-  const rankMap: Record<string, number> = {};
-  // Equal scores share the same rank
-  let rank = 0;
-  entries.forEach(([code, score], i) => {
-    if (score !== entries[i - 1]?.[1]) rank = i + 1;
-    rankMap[code] = rank;
-  });
-  return rankMap;
-}
-
 export function computeRawValueMap(indicatorId: string): Record<string, number> {
   const map: Record<string, number> = {};
   for (const agg of AGGREGATE_DATA) {

@@ -140,6 +140,7 @@ export function GlobalStatsPanel({
             aria-expanded={showRanking}
           >
             {ui('fullRanking', locale)}
+            <span className="text-xs font-normal text-text-muted">{rankedCountries.length} {ui('countries', locale)}</span>
             <ChevronDown size={14} className={cn('text-text-muted transition-transform', !showRanking && '-rotate-90')} aria-hidden="true" />
             <span className="ml-auto text-xs font-normal text-text-muted">{rawUnit ?? ui('score100', locale)}</span>
           </button>

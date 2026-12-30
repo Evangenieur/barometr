@@ -22,15 +22,22 @@ const DISPLAY_KEY = 'barometr.display';
 
 interface RankProps {
   position: { rank: number; total: number };
-  showTotal?: boolean;
+  /** '25e/170' instead of '25e sur 170' */
+  compact?: boolean;
   locale: Locale;
 }
 
-function Rank({ position: { rank, total }, showTotal, locale }: RankProps) {
+function Rank({ position: { rank, total }, compact, locale }: RankProps) {
   return (
     <>
       <span className="font-semibold text-text-primary">{rank}<sup>{ordinalSuffix(rank, locale)}</sup></span>
-      {showTotal && <span className="text-text-secondary"> {ui('of', locale)} {total}</span>}
+      {compact ? (
+        <span className="text-2xs font-normal text-text-secondary">
+          <span aria-hidden="true">/</span><span className="sr-only"> {ui('of', locale)} </span>{total}
+        </span>
+      ) : (
+        <span className="text-text-secondary"> {ui('of', locale)} {total}</span>
+      )}
     </>
   );
 }
@@ -173,9 +180,9 @@ export function CountryPanel({
                     >
                       <DomainIcon definition={definition} size={15} className="text-text-muted flex-shrink-0" />
                       <span className={cn('flex-1 min-w-0 truncate', isActive && 'font-medium')}>{t(definition.label, locale)}</span>
-                      <ScoreBar score={domainScore} className="w-[48px] flex-shrink-0" />
-                      <span className="w-[34px] text-right font-semibold text-text-primary tabular-nums flex-shrink-0">
-                        {domainPosition ? <Rank position={domainPosition} locale={locale} /> : domainScore}
+                      <ScoreBar score={domainScore} className={cn('flex-shrink-0', domainPosition ? 'w-[28px]' : 'w-[48px]')} />
+                      <span className={cn('text-right font-semibold text-text-primary tabular-nums flex-shrink-0', domainPosition ? 'w-[58px]' : 'w-[24px]')}>
+                        {domainPosition ? <Rank position={domainPosition} compact locale={locale} /> : domainScore}
                       </span>
                       <TrendBadge trend={aggregate.domainTrends[definition.id] ?? 'nodata'} locale={locale} />
                     </button>
@@ -207,7 +214,7 @@ export function CountryPanel({
                               <span className="flex-1 min-w-0 text-text-secondary">{t(ind.label, locale)}</span>
                               <span className="text-right flex-shrink-0 max-w-[45%] tabular-nums">
                                 {indPosition ? (
-                                  <Rank position={indPosition} showTotal locale={locale} />
+                                  <Rank position={indPosition} locale={locale} />
                                 ) : (
                                   <>
                                     <span className="font-semibold text-text-primary">{formatValue(rawValue, locale)}</span>

@@ -11,7 +11,6 @@ import { MapLibreMap } from '@/components/map/MapLibreMap';
 import { MapLegend } from '@/components/map/MapLegend';
 import {
   computeScoreMap,
-  computeRankMap,
   computeRawValueMap,
   computeGlobalStats,
   computeDomainStats,
@@ -71,7 +70,6 @@ function MapAppInner() {
 
   // Computed maps
   const scoreMap = computeScoreMap(nav.domainId, nav.indicatorId);
-  const rankMap = computeRankMap(scoreMap);
 
   const rawValueMap = nav.indicatorId !== null
     ? computeRawValueMap(nav.indicatorId)
@@ -103,6 +101,7 @@ function MapAppInner() {
     : 'global' as const;
 
   const rankedCountries = getRankedCountries(nav.domainId, nav.indicatorId);
+  const rankMap = Object.fromEntries(rankedCountries.map((c) => [c.geoCode, c.rank]));
 
   const handleCountryClick = useCallback((code: string, name: string) => {
     setCountry(code, name);
