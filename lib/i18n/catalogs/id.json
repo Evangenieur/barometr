@@ -438,5 +438,7 @@
   "Share of land territory protected by law (national parks, nature reserves), not counting marine areas": "Bagian wilayah daratan yang dilindungi hukum (taman nasional, cagar alam), tidak termasuk wilayah laut",
   "A country’s exposure to climate change, sensitivity to its effects and capacity to cope with them (ND-GAIN index)": "Paparan suatu negara terhadap perubahan iklim, kepekaan terhadap dampaknya, dan kemampuan menghadapinya (indeks ND-GAIN)",
   "Average of {n} figures": "Rata-rata dari {n} angka",
-  "Simple average of the chosen scores, for the countries that have them all.": "Rata-rata sederhana dari skor yang dipilih, untuk negara yang memiliki semuanya."
+  "Simple average of the chosen scores, for the countries that have them all.": "Rata-rata sederhana dari skor yang dipilih, untuk negara yang memiliki semuanya.",
+  "Erase the moves of {years}": "Hapus gerakan {years}",
+  "Undo erase": "Urungkan penghapusan"
 }

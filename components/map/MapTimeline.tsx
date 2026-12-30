@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Pause, Play, RotateCcw } from 'lucide-react';
+import { Pause, Play, RotateCcw, Trash2, Undo2 } from 'lucide-react';
 import { DIAL_ABOVE, YearDial } from '@/components/map/YearDial';
 import { recorder } from '@/lib/replay/recorder';
 import { cn } from '@/lib/utils/cn';
@@ -10,10 +10,13 @@ import type { Locale } from '@/lib/domains/types';
 const BUTTON = 'pointer-events-auto relative z-10 w-[44px] h-[44px] flex-shrink-0 rounded-full flex items-center justify-center text-text-primary bg-white/[0.06] hover:bg-white/15 active:bg-white/25 active:duration-0 transition-colors duration-500';
 /** What the visitor does is being recorded for the link they may share */
 const RECORDING = 'recording bg-[#E5334B] hover:bg-[#F0445A] active:bg-[#F0445A]';
+const ERASE = 'bg-[#E5334B] hover:bg-[#F0445A] active:bg-[#F0445A]';
 const ICON = 'drop-shadow-[0_0_3px_#0B1219]';
 
 interface MapTimelineProps {
   timeline: Timeline;
+  /** Erases what is selected on the dial, or puts it back */
+  onAmend: (what: 'erase' | 'undo') => void;
   /** Nothing turns by itself for visitors who asked for reduced motion */
   reducedMotion: boolean;
   /** What the figures of this year rest on, when it is not the same for all */
@@ -54,16 +57,32 @@ export function MapYear({ status, years, onRetry, locale }: MapYearProps) {
 }
 
 /** The year in large type and the dial that turns it, laid over the top of the map without a frame */
-export function MapTimeline({ timeline, reducedMotion, note, locale }: MapTimelineProps) {
+export function MapTimeline({ timeline, onAmend, reducedMotion, note, locale }: MapTimelineProps) {
   const { frames, index, isLatest, isPlaying, fadeMs, clock, seek, toggle } = timeline;
   const isRecording = useSyncExternalStore(recorder.subscribe, recorder.isRecording);
+  const selected = useSyncExternalStore(recorder.subscribe, recorder.selected);
+  const canUndo = useSyncExternalStore(recorder.subscribe, recorder.canUndo);
+  const [from, to] = [Math.round(selected?.from ?? 0), Math.round(selected?.to ?? 0)];
+  const years = from < to ? `${from}–${to}` : `${from}`;
+  const amendment = selected ? ui('eraseMoves', locale, { years }) : ui('undoErase', locale);
   const control = ui(isPlaying ? 'pause' : isLatest ? 'replay' : 'play', locale);
   const action = isRecording ? `${control} · ${ui('recording', locale)}` : control;
   const Icon = isPlaying ? Pause : isLatest ? RotateCcw : Play;
 
   return (
     <section className="max-w-[520px] low:max-w-[250px] mx-auto" aria-label={ui('timeline', locale)}>
-      <YearDial frames={frames} index={index} onSeek={seek} turnMs={reducedMotion ? 0 : fadeMs} clock={clock} locale={locale}>
+      <YearDial frames={frames} index={index} onSeek={seek} turnMs={reducedMotion ? 0 : fadeMs} clock={clock} locale={locale} side={!isPlaying && (selected || canUndo) && (
+        <button
+          onClick={() => onAmend(selected ? 'erase' : 'undo')}
+          data-amend
+          aria-label={amendment}
+          title={amendment}
+          className={cn(BUTTON, 'w-auto min-w-[44px] px-3 gap-1.5 text-xs font-semibold tabular-nums whitespace-nowrap', selected && ERASE)}
+        >
+          {selected ? <Trash2 size={18} className={ICON} aria-hidden="true" /> : <Undo2 size={20} className={ICON} aria-hidden="true" />}
+          {selected && years}
+        </button>
+      )}>
         <button
           onClick={toggle}
           data-play

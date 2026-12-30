@@ -3,6 +3,7 @@ import { OrientationContext, pointIn } from '@/lib/orientation';
 import { recorder } from '@/lib/replay/recorder';
 import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
+import type { Trace } from '@/lib/replay/edit';
 import type { HistoryFrame } from '@/lib/history';
 import type { Clock } from '@/lib/useTimeline';
 import type { Locale } from '@/lib/domains/types';
@@ -18,6 +19,8 @@ interface YearDialProps {
   locale: Locale;
   /** Sits to the left of the year */
   children: React.ReactNode;
+  /** And to its right */
+  side: React.ReactNode;
 }
 
 const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
@@ -25,9 +28,13 @@ const PLACES = [1000, 100, 10, 1];
 /** The graduations sit above the year; false puts them back below it */
 export const DIAL_ABOVE = true;
 const DIAL_HEIGHT = 30;
-/** Along the top of the dial, over the years the visitor recorded: the link will show them again */
-const RECORD_COLOR = '#F0445A';
-const RECORD_PX = 2;
+/** What the visitor did meanwhile, and the link will show again: on the free side of the graduations */
+const TRACE_COLOR = '#F0445A';
+const TRACE_PX = 4;
+/** A finger selects a trace this close, and has not moved further to count as a tap */
+const TRACE_REACH = 22;
+const TAP_PX = 6;
+const TRACE_Y = DIAL_ABOVE ? 24 : 6;
 /** The whole strip at the top of the map, behind the year and the header's buttons: nothing there reaches the countries.
     As wide as the screen on a phone, as the dial on a computer. It ends where the shade starts to fade. */
 export const TOP_STRIP = 'pointer-events-auto touch-none absolute -z-10 top-0 bottom-10 inset-x-0 md:mx-auto md:max-w-[552px]';
@@ -45,7 +52,7 @@ function wheelPosition(value: number, place: number): number {
  * A graduated wheel seen from the front, turning under a fixed needle, with the year in rolling digits.
  * One graduation per calendar year; the faint ones have no published figures.
  */
-export function YearDial({ frames, index, onSeek, turnMs, clock, locale, children }: YearDialProps) {
+export function YearDial({ frames, index, onSeek, turnMs, clock, locale, children, side }: YearDialProps) {
   const first = frames[0]!.year;
   const last = frames[frames.length - 1]!.year;
   const year = frames[index]!.year;
@@ -55,9 +62,20 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
   const wheelsRef = useRef<Array<HTMLSpanElement | null>>([]);
   /** Year under the needle, with its fraction while the dial turns */
   const position = useRef(year);
-  const drag = useRef<{ x: number; from: number; index: number } | null>(null);
+  const drag = useRef<{ x: number; from: number; index: number; isTap: boolean } | null>(null);
 
   const spacing = useCallback((width: number) => Math.min(22, Math.max(6, width / Math.max(1, last - first))), [first, last]);
+
+  /** Both ends of a trace across the dial, null when turned out of sight */
+  const placeOf = useCallback(({ from, to }: Trace, width: number): [number, number] | null => {
+    const radius = width / 2;
+    const edge = radius - TRACE_PX;
+    const [start, end] = [from, to].map((y) => {
+      const angle = ((Math.min(last, y) - position.current) * spacing(width)) / radius;
+      return radius + edge * Math.sin(Math.min(Math.PI / 2, Math.max(-Math.PI / 2, angle)));
+    }) as [number, number];
+    return end <= radius - edge || start >= radius + edge ? null : [start, end];
+  }, [last, spacing]);
 
   const draw = useCallback(() => {
     PLACES.forEach((place, i) => {
@@ -86,22 +104,29 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
       ctx.globalAlpha = Math.cos(angle) * (published.has(y) ? 0.9 : 0.3);
       ctx.fillRect(radius + radius * Math.sin(angle) - 0.75, DIAL_ABOVE ? 0 : DIAL_HEIGHT - height, 1.5, height);
     }
-    const { span } = recorder;
-    if (span) {
-      const placeOf = (y: number) => {
-        const angle = ((Math.min(last, y) - position.current) * spacing(width)) / radius;
-        return radius + radius * Math.sin(Math.min(Math.PI / 2, Math.max(-Math.PI / 2, angle)));
-      };
-      const start = placeOf(span.from);
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = RECORD_COLOR;
-      ctx.fillRect(start, 0, placeOf(span.to) - start, RECORD_PX);
-    }
+    // Round ends: a choice is a dot, a move of the map a line as long as it lasted
+    ctx.lineCap = 'round';
     ctx.globalAlpha = 1;
+    const selected = recorder.selected();
+    for (const trace of recorder.traces) {
+      const place = placeOf(trace, width);
+      if (!place) continue;
+      ctx.beginPath();
+      ctx.moveTo(place[0], TRACE_Y);
+      ctx.lineTo(place[1] + 0.01, TRACE_Y);
+      if (trace === selected) {
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = TRACE_PX + 6;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = TRACE_COLOR;
+      ctx.lineWidth = trace === selected ? TRACE_PX + 2 : TRACE_PX;
+      ctx.stroke();
+    }
     ctx.fillStyle = '#5CA4F5';
     // Longer than the graduations, on the side of the year
     ctx.fillRect(radius - 1.5, DIAL_ABOVE ? 0 : 2, 3, DIAL_HEIGHT - 2);
-  }, [frames, first, last, spacing]);
+  }, [frames, first, last, spacing, placeOf]);
 
   // Turn to the current year, unless a finger holds the dial
   const turnMsRef = useRef(turnMs);
@@ -168,21 +193,42 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     cancelAnimationFrame(frameRef.current);
-    drag.current = { x: pointIn(quarter, e).x, from: position.current, index };
+    drag.current = { x: pointIn(quarter, e).x, from: position.current, index, isTap: !clock };
     onSeek(nearest(position.current));
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const held = drag.current;
     if (!held) return;
-    const moved = (pointIn(quarter, e).x - held.x) / spacing(canvasRef.current?.clientWidth ?? 0);
+    const shift = pointIn(quarter, e).x - held.x;
+    if (Math.abs(shift) > TAP_PX) held.isTap = false;
+    // A finger that trembles still taps
+    if (held.isTap) return;
+    const moved = shift / spacing(canvasRef.current?.clientWidth ?? 0);
     position.current = Math.min(last, Math.max(first, held.from - moved));
     draw();
     const next = nearest(position.current);
     if (next !== held.index) { held.index = next; onSeek(next); }
   };
-  const onRelease = () => {
+  /** Selects the trace under the finger; where several meet, each tap goes on to the next */
+  const tap = (e: React.PointerEvent) => {
+    const box = canvasRef.current?.getBoundingClientRect();
+    if (!box) return;
+    recorder.settle();
+    const width = canvasRef.current!.clientWidth;
+    const middle = pointIn(quarter, { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 });
+    const x = pointIn(quarter, e).x - middle.x + width / 2;
+    const near = recorder.traces.flatMap((trace) => {
+      const place = placeOf(trace, width);
+      const away = place ? Math.max(place[0] - x, x - place[1], 0) : Infinity;
+      return away <= TRACE_REACH ? [{ trace, away }] : [];
+    }).sort((a, b) => a.away - b.away || (a.trace.to - a.trace.from) - (b.trace.to - b.trace.from));
+    recorder.select(near[near.findIndex(({ trace }) => trace === recorder.selected()) + 1]?.trace ?? null);
+  };
+  const onRelease = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!drag.current) return;
+    const { isTap } = drag.current;
     drag.current = null;
+    if (isTap && e.type === 'pointerup' && e.currentTarget.getAttribute('role') === 'slider') tap(e);
     turnTo(frames[nearest(position.current)]!.year);
   };
 
@@ -237,7 +283,7 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
             </span>
           ))}
         </span>
-        <span aria-hidden="true" />
+        <span className="flex ps-2.5">{side}</span>
       </div>
     </div>
   );

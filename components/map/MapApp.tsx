@@ -557,7 +557,7 @@ function MapAppInner() {
           <div ref={mapTopRef} data-turns className={cn('map-overlay map-overlay-top low:transition-[left,right] low:duration-[420ms]', rightPanel === 'stats' && yearFilter && 'lg:hidden')}
             // Between the logo and the panel beside the map
             style={isLow ? { [localeInfo(locale).dir === 'rtl' ? 'left' : 'right']: isBeside ? SIDE_SHEET : '0px' } : undefined}>
-            {dial && <MapTimeline timeline={dial} reducedMotion={reducedMotion} note={globalNote(!dial.isLatest)} locale={locale} />}
+            {dial && <MapTimeline timeline={dial} onAmend={replay.amend} reducedMotion={reducedMotion} note={globalNote(!dial.isLatest)} locale={locale} />}
             {!timeline && <div className={TOP_STRIP} />}
             {/* The year never leaves its place, whether or not there are others to turn to */}
             {!timeline && outlookYear === null && currentYears && <MapYear status={historyStatus} years={currentYears} onRetry={retry} locale={locale} />}

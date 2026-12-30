@@ -438,5 +438,7 @@
   "Share of land territory protected by law (national parks, nature reserves), not counting marine areas": "نسبة المساحة البرية المحمية بالقانون (حدائق وطنية ومحميات طبيعية)، دون احتساب المناطق البحرية",
   "A country’s exposure to climate change, sensitivity to its effects and capacity to cope with them (ND-GAIN index)": "تعرض البلد لتغير المناخ وحساسيته لآثاره وقدرته على مواجهتها (مؤشر ND-GAIN)",
   "Average of {n} figures": "متوسط {n} من الأرقام",
-  "Simple average of the chosen scores, for the countries that have them all.": "متوسط بسيط للدرجات المختارة، للبلدان التي تتوفر لديها جميعًا."
+  "Simple average of the chosen scores, for the countries that have them all.": "متوسط بسيط للدرجات المختارة، للبلدان التي تتوفر لديها جميعًا.",
+  "Erase the moves of {years}": "مسح حركات {years}",
+  "Undo erase": "التراجع عن المسح"
 }

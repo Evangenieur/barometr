@@ -43,6 +43,8 @@ const PATIENCE_MS = 1500;
 /** The map and the dial: a finger there takes over from the replay */
 const HELD = '.maplibregl-canvas-container, [data-year-strip], [role="slider"]';
 const LAID_BEARING = 60;
+/** Time the map takes to its new place once a move was erased */
+const GLIDE_MS = 600;
 
 /**
  * Plays again what a shared link recorded. The year on the dial sets the pace: the map and the panels
@@ -93,6 +95,45 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     setPilot(pilotOf(replay, at));
     setState('on');
     return true;
+  }, []);
+
+  /** Takes out of the recording what is selected on the dial, or puts it back; the page then shows how it ends */
+  const amend = useCallback((what: 'erase' | 'undo') => {
+    const { nav, timeline } = live.current;
+    const isPaused = recorder.isOn;
+    const shown = what === 'erase' ? recorder.erase(nav) : recorder.undo();
+    if (!shown || !timeline) return;
+    const { end } = recorder;
+    const last = timeline.frames.length - 1;
+    const index = isPaused ? timeline.index : end === null ? last : Math.max(0, timeline.frames.findLastIndex((f) => f.year <= end));
+    if (index !== timeline.index) timeline.seek(index);
+    if (shown.nav) {
+      const next = shown.nav;
+      const isOther = next.domainId !== nav.domainId || next.indicatorId !== nav.indicatorId;
+      handsRef.current.onNav(next);
+      // Without a year, another map would play from its first
+      handsRef.current.changeNav((now) => ({ ...next, year: isOther ? timeline.frames[index]!.year : now.year }));
+    }
+    const from = recorder.place;
+    const to = shown.place;
+    if (!from || !to) return;
+    const since = performance.now();
+    const isBrief = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const mix = (a: number, b: number) => {
+      const t = isBrief ? 1 : Math.min(1, (performance.now() - since) / GLIDE_MS);
+      return a + (b - a) * t * t * (3 - 2 * t);
+    };
+    const glide: Pilot = {
+      now: () => ({
+        pose: { x: mix(from.pose.x, to.pose.x), y: mix(from.pose.y, to.pose.y), zoom: mix(from.pose.zoom, to.pose.zoom), bearing: mix(from.pose.bearing, to.pose.bearing) },
+        frame: to.frame === from.frame ? from.frame : { width: mix(from.frame.width, to.frame.width), height: mix(from.frame.height, to.frame.height) },
+      }),
+      turns: Math.abs(to.pose.bearing) >= LAID_BEARING || Math.abs(from.pose.bearing) >= LAID_BEARING,
+      landing: null,
+    };
+    setPilot(glide);
+    // A little longer, for the panels to settle
+    setTimeout(() => setPilot((now) => (now === glide ? null : now)), GLIDE_MS + 500);
   }, []);
 
   useEffect(() => {
@@ -234,7 +275,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     };
   }, []);
 
-  return { replay, isOn, pilot, live, play };
+  return { replay, isOn, pilot, live, play, amend };
 }
 
 function pilotOf({ keys, stacks }: Replay, at: { current: number }): Pilot {

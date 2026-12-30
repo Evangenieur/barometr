@@ -438,5 +438,7 @@
   "Share of land territory protected by law (national parks, nature reserves), not counting marine areas": "Parcela do território terrestre protegida por lei (parques nacionais, reservas naturais), sem contar as áreas marinhas",
   "A country’s exposure to climate change, sensitivity to its effects and capacity to cope with them (ND-GAIN index)": "Exposição de um país às mudanças climáticas, sensibilidade aos seus efeitos e capacidade de enfrentá-los (índice ND-GAIN)",
   "Average of {n} figures": "Média de {n} números",
-  "Simple average of the chosen scores, for the countries that have them all.": "Média simples das pontuações escolhidas, para os países que têm todas."
+  "Simple average of the chosen scores, for the countries that have them all.": "Média simples das pontuações escolhidas, para os países que têm todas.",
+  "Erase the moves of {years}": "Apagar os gestos de {years}",
+  "Undo erase": "Desfazer a exclusão"
 }
