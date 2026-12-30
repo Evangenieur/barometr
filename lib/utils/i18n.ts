@@ -49,8 +49,6 @@ export const UI_LABELS: Record<string, Record<Locale, string>> = {
   trendDown1:       { fr: 'dégradation',              en: 'deterioration',          es: 'deterioro'               },
   trendDown2:       { fr: 'forte dégradation',        en: 'sharp deterioration',    es: 'fuerte deterioro'        },
   provisional:      { fr: 'estimation',               en: 'estimate',               es: 'estimación'              },
-  unverified:       { fr: 'non vérifié',              en: 'unverified',             es: 'sin verificar'           },
-  unverifiedShare:  { fr: 'valeurs non vérifiées',    en: 'unverified values',      es: 'valores sin verificar'   },
   growth:           { fr: 'Croissance du PIB (%)',    en: 'GDP growth (%)',         es: 'Crecimiento del PIB (%)' },
   inflation:        { fr: 'Inflation (%)',            en: 'Inflation (%)',          es: 'Inflación (%)'           },
   unemployment:     { fr: 'Chômage (%)',              en: 'Unemployment (%)',       es: 'Desempleo (%)'           },

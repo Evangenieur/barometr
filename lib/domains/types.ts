@@ -46,7 +46,7 @@ export interface CountrySeedData {
   months?: Record<string, string>;
   /** Indicators whose value is an estimate that will be revised (flash PMI, IMF estimate…) */
   provisional?: string[];
-  /** Indicators whose value could not be traced to a published source */
+  /** Indicators whose value could not be traced to a published source: left out of the site (see registry.ts) */
   unverified?: string[];
   values: Record<string, number>;
 }
@@ -80,8 +80,6 @@ export interface CountryAggregate {
   rawMonths: Record<string, string>;
   /** Indicators whose value is an estimate that will be revised */
   provisional: string[];
-  /** Indicators whose value could not be traced to a published source */
-  unverified: string[];
   /** Earlier published value behind each indicator trend */
   previous: Record<string, { value: number; period: string }>;
   dataYear: number;

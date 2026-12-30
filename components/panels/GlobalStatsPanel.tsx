@@ -77,20 +77,18 @@ export function GlobalStatsPanel({
   const about = (() => {
     if (mode === 'domain' && activeDomainId) {
       const mod = getDomain(activeDomainId);
-      return mod ? { description: t(mod.definition.description, locale), dataYear: null, unverified: null, sources: [] } : null;
+      return mod ? { description: t(mod.definition.description, locale), dataYear: null, sources: [] } : null;
     }
     if (mode !== 'indicator' || !activeIndicatorId) return null;
     const mod = getDomainForIndicator(activeIndicatorId);
     const ind = mod?.definition.indicators.find((i) => i.id === activeIndicatorId);
     if (!mod || !ind) return null;
     const rows = mod.seedData.filter((row) => row.values[ind.id] !== undefined);
-    const unverified = rows.filter((row) => row.unverified?.includes(ind.id)).length;
     const years = rows.map((row) => row.years?.[ind.id] ?? row.dataYear);
     const minYear = Math.min(...years);
     const maxYear = Math.max(...years);
     return {
       description: t(ind.description ?? mod.definition.description, locale),
-      unverified: unverified > 0 ? `${unverified}/${rows.length} ${ui('unverifiedShare', locale)}` : null,
       dataYear: years.length === 0 ? null : minYear === maxYear ? `${maxYear}` : `${minYear}–${maxYear}`,
       // One link per organisation: several datasets often come from the same one
       sources: [...new Map(mod.definition.seedSources.map((url) => [getSourceLabel(url), url]))],
@@ -105,7 +103,6 @@ export function GlobalStatsPanel({
           {(about.dataYear || about.sources.length > 0) && (
             <p className="mt-1.5 text-text-muted">
               {about.dataYear && `${ui('data', locale)} ${about.dataYear}`}
-              {about.unverified && ` · ${about.unverified}`}
               {about.sources.map(([label, url]) => (
                 <span key={url}>
                   {' · '}

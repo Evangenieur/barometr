@@ -157,7 +157,6 @@ export function CountryPanel({
                                   <span className="block text-2xs text-text-muted">
                                     {formatPeriod(period, locale)}
                                     {aggregate.provisional.includes(ind.id) && ` · ${ui('provisional', locale)}`}
-                                    {aggregate.unverified.includes(ind.id) && ` · ${ui('unverified', locale)}`}
                                   </span>
                                 )}
                               </span>

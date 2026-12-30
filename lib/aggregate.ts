@@ -37,7 +37,6 @@ interface MutableAggregate {
   rawYears: Record<string, number>;
   rawMonths: Record<string, string>;
   provisional: string[];
-  unverified: string[];
   dataYear: number;
 }
 
@@ -57,7 +56,7 @@ function buildAggregates(): CountryAggregate[] {
 
     // ── Current year ──
     for (const row of seedData) {
-      const { geoCode, geoName, values, dataYear, years, months, provisional, unverified } = row;
+      const { geoCode, geoName, values, dataYear, years, months, provisional } = row;
 
       if (!countryMap.has(geoCode)) {
         countryMap.set(geoCode, {
@@ -69,7 +68,6 @@ function buildAggregates(): CountryAggregate[] {
           rawYears: {},
           rawMonths: {},
           provisional: [],
-          unverified: [],
           dataYear,
         });
       }
@@ -96,7 +94,6 @@ function buildAggregates(): CountryAggregate[] {
         const month = months?.[indicator.id];
         if (month !== undefined) entry.rawMonths[indicator.id] = month;
         if (provisional?.includes(indicator.id)) entry.provisional.push(indicator.id);
-        if (unverified?.includes(indicator.id)) entry.unverified.push(indicator.id);
         weightedSum += score * indicator.weight;
         totalWeight += indicator.weight;
       }
@@ -199,7 +196,6 @@ function buildAggregates(): CountryAggregate[] {
       rawYears: entry.rawYears,
       rawMonths: entry.rawMonths,
       provisional: entry.provisional,
-      unverified: entry.unverified,
       previous: prev?.values ?? {},
       dataYear: entry.dataYear,
       globalTrend: classifyTrend(globalScore, prevGlobalScore),

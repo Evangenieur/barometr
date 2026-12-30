@@ -70,10 +70,28 @@ const ALL_DOMAIN_MODULES: DomainModule[] = [
   climateRiskModule,
 ];
 
+/**
+ * Leaves out the values listed in a row's `unverified`: they are neither scored nor shown.
+ * An indicator or a domain with no sourced value left disappears with them. To bring one
+ * back, give its values a source and take them off the `unverified` list.
+ */
+function keepSourced(mod: DomainModule): DomainModule {
+  const seedData = mod.seedData
+    .map(({ unverified = [], ...row }) => ({
+      ...row,
+      values: Object.fromEntries(Object.entries(row.values).filter(([id]) => !unverified.includes(id))),
+    }))
+    .filter((row) => Object.keys(row.values).length > 0);
+  const indicators = mod.definition.indicators.filter((ind) => seedData.some((row) => row.values[ind.id] !== undefined));
+  return { ...mod, seedData, definition: { ...mod.definition, indicators } };
+}
+
 /** Map<domainId, DomainModule> — includes seed data for aggregate computation */
 export const DOMAIN_REGISTRY: Map<string, DomainModule> = new Map(
   ALL_DOMAIN_MODULES
     .filter((m) => m.definition.active)
+    .map(keepSourced)
+    .filter((m) => m.definition.indicators.length > 0)
     .map((m) => [m.definition.id, m])
 );
 
