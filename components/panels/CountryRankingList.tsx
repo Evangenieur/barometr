@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { isCup, LastIcon, PlaceIcon } from '@/components/ui/PlaceIcon';
+import { PlaceIcon } from '@/components/ui/PlaceIcon';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { Flag } from '@/components/ui/Flag';
 import { ScoreBar } from '@/components/ui/ScoreBar';
@@ -54,8 +54,7 @@ const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue,
         <Flag code={geoCode} />
         <span className="flex-1 min-w-0 flex items-center gap-1.5">
           <span className="truncate">{name}</span>
-          {isCup(place) && <PlaceIcon place={place} size={17} locale={locale} />}
-          {place === 'last' && <LastIcon size={21} locale={locale} />}
+          {place !== null && <PlaceIcon place={place} size={17} locale={locale} />}
         </span>
         {rank === null ? (
           <span className="text-xs text-text-muted flex-shrink-0">{ui('noData', locale)}</span>

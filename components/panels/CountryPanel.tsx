@@ -5,7 +5,7 @@ import { DomainIcon } from '@/components/ui/DomainIcon';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { Flag } from '@/components/ui/Flag';
 import { Markable, MarksContext } from '@/components/ui/Markable';
-import { isCup, LastMark, PlaceIcon } from '@/components/ui/PlaceIcon';
+import { LastMark, PlaceIcon } from '@/components/ui/PlaceIcon';
 import { RankText } from '@/components/ui/RankText';
 import { Rolling, RollingRank, wholeNumber, wholeYear } from '@/components/ui/Rolling';
 import { ScoreBar } from '@/components/ui/ScoreBar';
@@ -366,7 +366,7 @@ export const CountryPanel = memo(function CountryPanel({
                         locale={locale}
                       />
                       </Markable>
-                      <PlaceIcon place={placeOf(activeView.position)} size={20} className="ms-1.5 align-[-4px]" locale={locale} />
+                      <PlaceIcon place={placeOf(activeView.position)} size={20} className="ms-4 align-[-4px]" locale={locale} />
                     </p>
                   )}
                   {/* The change from the year before means nothing at this pace: it comes back once the dial stops */}
@@ -435,7 +435,7 @@ export const CountryPanel = memo(function CountryPanel({
                       locale={locale}
                     />
                       </Markable>
-                    <span className="absolute top-0 start-full ps-1.5 h-full flex items-center"><PlaceIcon place={placeOf(globalPosition)} size={18} locale={locale} /></span>
+                    <span className="absolute top-0 start-full ps-4 h-full flex items-center"><PlaceIcon place={placeOf(globalPosition)} size={18} locale={locale} /></span>
                   </span>
                 </p>
               )}
@@ -521,9 +521,9 @@ export const CountryPanel = memo(function CountryPanel({
                           className="relative flex items-center gap-2 flex-shrink-0 h-full"
                         >
                           <span className={cn('absolute end-0 text-2xs text-text-muted', whenShown(domainScore === undefined))} aria-hidden={domainScore !== undefined}>–</span>
-                          {/* A cup says it all: it takes the place of the bar */}
+                          {/* A cup or a dunce's cap says it all: it takes the place of the bar */}
                           <span className={cn('relative flex items-center', display === 'rank' ? 'w-[28px]' : 'w-[48px]')}>
-                            <ScoreBar score={domainScore ?? 0} className={cn('w-full', whenShown(domainScore !== undefined && !isCup(domainPlace)))} />
+                            <ScoreBar score={domainScore ?? 0} className={cn('w-full', whenShown(domainScore !== undefined && domainPlace === null))} />
                             <PlaceIcon place={domainPlace} size={18} className="!absolute end-0" locale={locale} />
                           </span>
                           <span className={cn('text-end font-semibold text-text-primary tabular-nums', display === 'rank' ? 'w-[62px]' : 'w-[24px]', whenShown(domainScore !== undefined))}>
@@ -571,7 +571,7 @@ export const CountryPanel = memo(function CountryPanel({
                             >
                               <button onClick={() => onFigureSelect(definition.id, ind.id)} className="flex items-start gap-2 flex-1 min-w-0 ps-4 py-1.5 text-start">
                               <span className="relative w-[15px] flex justify-center pt-[5px] flex-shrink-0">
-                                <span className={cn('w-[7px] h-[7px] rounded-[2px] transition duration-300 motion-reduce:transition-none', isCup(indPlace) && 'opacity-0')} style={{ backgroundColor: getScoreColor(indScore) }} aria-hidden="true" />
+                                <span className={cn('w-[7px] h-[7px] rounded-[2px] transition duration-300 motion-reduce:transition-none', indPlace !== null && 'opacity-0')} style={{ backgroundColor: getScoreColor(indScore) }} aria-hidden="true" />
                                 <PlaceIcon place={indPlace} size={16} className="!absolute top-0" locale={locale} />
                               </span>
                               <span className="flex-1 min-w-0 text-text-secondary">
