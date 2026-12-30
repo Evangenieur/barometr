@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { ShareButton } from '@/components/ui/ShareButton';
 import { ui } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
 
@@ -21,6 +22,7 @@ export function PanelHeader({ title, context, icon, onClose, locale }: PanelHead
           {context && <p className="text-xs text-text-muted">{context}</p>}
           <h2 className="text-md font-semibold text-text-primary text-balance">{title}</h2>
         </div>
+        <ShareButton locale={locale} className="lg:hidden ml-auto" />
       </div>
       <button
         onClick={onClose}

@@ -17,25 +17,23 @@ const jetbrainsMono = JetBrains_Mono({
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://barometr.vercel.app';
+// A preview deployment draws its own images
+const siteUrl = process.env.VERCEL_ENV === 'preview'
+  ? `https://${process.env.VERCEL_URL}`
+  : process.env.NEXT_PUBLIC_SITE_URL ?? 'https://barometr.vercel.app';
+
+const title = 'Barometr — Observatoire mondial des équilibres socio-économiques';
+const description =
+  'Explorez et comparez les pays du monde sur des dimensions sociales, économiques et environnementales grâce à des scores météo lisibles.';
+// Links that hold a view have their own: app/view/page.server.tsx
+const images = [{ url: basePath ? `${siteUrl}/og-image.png` : '/og/', width: 1200, height: 630, alt: 'Barometr' }];
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: 'Barometr — Observatoire mondial des équilibres socio-économiques',
-  description:
-    'Explorez et comparez les pays du monde sur des dimensions sociales, économiques et environnementales grâce à des scores météo lisibles.',
-  openGraph: {
-    title: 'Barometr',
-    description: 'World socio-economic indicators visualized as weather scores',
-    type: 'website',
-    images: [{ url: `${siteUrl}${basePath}/og-image.png`, width: 1200, height: 630, alt: 'Barometr' }],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Barometr',
-    description: 'World socio-economic indicators visualized as weather scores',
-    images: [`${siteUrl}${basePath}/og-image.png`],
-  },
+  title,
+  description,
+  openGraph: { title, description, type: 'website', siteName: 'Barometr', locale: 'fr_FR', images },
+  twitter: { card: 'summary_large_image', title, description, images },
 };
 
 export default function RootLayout({ children }: { readonly children: React.ReactNode }) {

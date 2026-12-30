@@ -1,9 +1,10 @@
 'use client';
 
-import { forwardRef, useState } from 'react';
+import { forwardRef } from 'react';
 import Link from 'next/link';
 import { ChevronDown, Share2, Info } from 'lucide-react';
 import { Toast } from '@/components/ui/Toast';
+import { useShareLink } from '@/lib/useShareLink';
 import { cn } from '@/lib/utils/cn';
 import { useNavigation } from '@/lib/context/NavigationContext';
 import { ui } from '@/lib/utils/i18n';
@@ -44,15 +45,10 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
   menuButtonRef
 ) {
   const { locale, setLocale } = useNavigation();
-  const [showToast, setShowToast] = useState(false);
+  const { share, isCopied, dismiss } = useShareLink();
 
   const handleShare = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setShowToast(true);
-    } catch {
-      // fallback: select URL
-    }
+    await share();
     onShareClick?.();
   };
 
@@ -131,12 +127,12 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
         </nav>
       </header>
 
-      {showToast && (
+      {isCopied && (
         <Toast
           message={ui('linkCopied', locale)}
           type="success"
           duration={2000}
-          onDismiss={() => setShowToast(false)}
+          onDismiss={dismiss}
         />
       )}
     </>
