@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigation } from '@/lib/context/NavigationContext';
-import { AppHeader } from '@/components/layout/AppHeader';
+import { AppHeader, MENU_ID } from '@/components/layout/AppHeader';
 import { DomainSidebar } from '@/components/navigation/DomainSidebar';
 import { CountryPanel } from '@/components/panels/CountryPanel';
 import { PanelHeader } from '@/components/panels/PanelHeader';
@@ -21,7 +21,7 @@ import { OutlookYearFilter } from '@/components/ui/OutlookYearFilter';
 import { getDomain } from '@/lib/domains/registry';
 import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
 import type { OutlookYear } from '@/lib/outlook';
-import { Menu, Trophy } from 'lucide-react';
+import { Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { t, ui } from '@/lib/utils/i18n';
 
@@ -30,6 +30,8 @@ import { t, ui } from '@/lib/utils/i18n';
 function MapAppInner() {
   const { nav, setDomain, setIndicator, setCountry, locale } = useNavigation();
   const [isMobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const menuRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [isMobileStatsOpen, setMobileStatsOpen] = useState(false);
 
   // Track which right panel is active: 'stats' or 'country'
@@ -138,11 +140,21 @@ function MapAppInner() {
     return () => events.forEach((name) => document.removeEventListener(name, refuse));
   }, []);
 
+  // The menu sits after the map in the page: take the focus there, and back to the logo
+  const wasMenuOpen = useRef(false);
+  useEffect(() => {
+    if (isMobileSidebarOpen) menuRef.current?.focus();
+    else if (wasMenuOpen.current) menuButtonRef.current?.focus();
+    wasMenuOpen.current = isMobileSidebarOpen;
+  }, [isMobileSidebarOpen]);
+
   // Close panels on Escape
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (rightPanel === 'country') {
+        if (isMobileSidebarOpen) {
+          setMobileSidebarOpen(false);
+        } else if (rightPanel === 'country') {
           handleClose();
           setRightPanel(nav.domainId ? 'stats' : null);
         } else if (rightPanel === 'stats') {
@@ -154,7 +166,7 @@ function MapAppInner() {
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [rightPanel, nav.domainId, handleClose, setDomain]);
+  }, [isMobileSidebarOpen, rightPanel, nav.domainId, handleClose, setDomain]);
 
   const mapButton = 'bg-surface border border-border-default rounded-lg w-[44px] h-[44px] flex items-center justify-center shadow-md text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors';
 
@@ -186,7 +198,12 @@ function MapAppInner() {
 
   return (
     <div className="app-shell h-app flex flex-col overflow-hidden bg-void">
-      <AppHeader />
+      <AppHeader
+        ref={menuButtonRef}
+        view={viewTitle ?? ui('globalScore', locale)}
+        isMenuOpen={isMobileSidebarOpen}
+        onMenuToggle={() => setMobileSidebarOpen((v) => !v)}
+      />
 
       <div className="flex flex-1 overflow-hidden relative">
         {/* Left sidebar — hidden on mobile */}
@@ -234,14 +251,6 @@ function MapAppInner() {
               <Trophy size={20} aria-hidden="true" />
             </button>
           )}
-
-          <button
-            className={cn(mapButton, 'md:hidden absolute top-4 left-4 z-10')}
-            onClick={() => setMobileSidebarOpen((v) => !v)}
-            aria-label={ui('openNav', locale)}
-          >
-            <Menu size={20} aria-hidden="true" />
-          </button>
 
           <button
             className={cn(mapButton, 'lg:hidden absolute bottom-[calc(1rem+var(--bottom-clear))] right-4 z-10')}
@@ -314,10 +323,11 @@ function MapAppInner() {
           </div>
         )}
 
-        {/* Mobile left panel */}
+        {/* Mobile menu — under the header, so that the logo that opened it can close it */}
         {isMobileSidebarOpen && (
-          <div className="md:hidden fixed inset-y-0 left-0 z-40 w-[300px] max-w-[85vw] pb-[var(--bottom-clear)] bg-surface border-r border-border-default animate-slide-in-left flex flex-col">
-            <PanelHeader title={ui('domains', locale)} onClose={() => setMobileSidebarOpen(false)} locale={locale} />
+          <>
+          <div className="md:hidden absolute inset-0 z-30 bg-black/50" onClick={() => setMobileSidebarOpen(false)} aria-hidden="true" />
+          <nav id={MENU_ID} ref={menuRef} tabIndex={-1} aria-label={ui('domains', locale)} className="md:hidden outline-none absolute inset-y-0 left-0 z-40 w-[300px] max-w-[85vw] pb-[var(--bottom-clear)] bg-surface border-r border-border-default animate-slide-in-left flex flex-col">
             <DomainSidebar
               activeDomainId={nav.domainId}
               activeIndicatorId={nav.indicatorId}
@@ -326,7 +336,8 @@ function MapAppInner() {
               onCountrySelect={(code, name) => { handleCountrySelect(code, name); setMobileSidebarOpen(false); }}
               locale={locale}
             />
-          </div>
+          </nav>
+          </>
         )}
       </div>
     </div>

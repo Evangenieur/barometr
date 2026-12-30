@@ -37,7 +37,7 @@ export const UI_LABELS: Record<string, Record<Locale, string>> = {
   countriesCovered: { fr: 'pays couverts',            en: 'countries covered',     es: 'países cubiertos'        },
   worldStats:       { fr: 'Statistiques mondiales',   en: 'World statistics',      es: 'Estadísticas mundiales'  },
   domains:          { fr: 'Domaines',                 en: 'Domains',               es: 'Dominios'                },
-  openNav:          { fr: 'Ouvrir la navigation',     en: 'Open navigation',       es: 'Abrir navegación'        },
+  menu:             { fr: 'Menu',                     en: 'Menu',                  es: 'Menú'                    },
   observatory:      { fr: 'Observatoire mondial',     en: 'World observatory',     es: 'Observatorio mundial'    },
   data:             { fr: 'Données',                  en: 'Data',                  es: 'Datos'                   },
   noDataAvailable:  { fr: 'Aucune donnée disponible', en: 'No data available',     es: 'No hay datos disponibles'},
