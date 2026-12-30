@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { Flag } from '@/components/ui/Flag';
 import { ScoreBar } from '@/components/ui/ScoreBar';
@@ -22,39 +23,60 @@ interface CountryRankingListProps {
   locale: Locale;
 }
 
+type RankRowProps = Omit<RankEntry, 'rawValue'> & {
+  rawValue: number | undefined;
+  isActive: boolean;
+  onCountrySelect: CountryRankingListProps['onCountrySelect'];
+  locale: Locale;
+};
+
+/** Drawn again only when its own figures change, and laid out only when in view: there are some 170, for each year */
+const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue, isActive, onCountrySelect, locale }: RankRowProps) {
+  return (
+    <li className="flex items-stretch [content-visibility:auto] [contain-intrinsic-height:32px]">
+      <button
+        onClick={() => onCountrySelect(geoCode, geoName)}
+        className={cn(
+          'flex-1 min-w-0 h-[32px] flex items-center gap-2 pl-4 pr-1 text-left text-sm transition-colors duration-100',
+          isActive ? 'bg-accent-blue-dim/40 text-text-primary' : 'text-text-secondary hover:bg-elevated hover:text-text-primary',
+        )}
+        aria-current={isActive ? 'true' : undefined}
+      >
+        <span className="text-xs text-text-muted tabular-nums w-[22px] text-right flex-shrink-0">{rank ?? '–'}</span>
+        <Flag code={geoCode} />
+        <span className="flex-1 min-w-0 truncate">{geoName}</span>
+        {rank === null ? (
+          <span className="text-xs text-text-muted flex-shrink-0">{ui('noData', locale)}</span>
+        ) : (
+          <>
+            <ScoreBar score={score} className="w-[44px] flex-shrink-0" />
+            <span className="min-w-[30px] text-right font-semibold text-text-primary tabular-nums flex-shrink-0">
+              {rawValue !== undefined ? formatValue(rawValue, locale) : score}
+            </span>
+          </>
+        )}
+      </button>
+      <FavoriteButton geoCode={geoCode} geoName={geoName} locale={locale} className="w-[40px] hover:bg-elevated" />
+    </li>
+  );
+});
+
 export function CountryRankingList({ entries, activeCountryCode, onCountrySelect, locale }: CountryRankingListProps) {
   return (
     <ol>
-      {entries.map((entry) => {
-        const isActive = entry.geoCode === activeCountryCode;
-        return (
-          <li key={entry.geoCode} className="flex items-stretch">
-            <button
-              onClick={() => onCountrySelect(entry.geoCode, entry.geoName)}
-              className={cn(
-                'flex-1 min-w-0 h-[32px] flex items-center gap-2 pl-4 pr-1 text-left text-sm transition-colors duration-100',
-                isActive ? 'bg-accent-blue-dim/40 text-text-primary' : 'text-text-secondary hover:bg-elevated hover:text-text-primary',
-              )}
-              aria-current={isActive ? 'true' : undefined}
-            >
-              <span className="text-xs text-text-muted tabular-nums w-[22px] text-right flex-shrink-0">{entry.rank ?? '–'}</span>
-              <Flag code={entry.geoCode} />
-              <span className="flex-1 min-w-0 truncate">{entry.geoName}</span>
-              {entry.rank === null ? (
-                <span className="text-xs text-text-muted flex-shrink-0">{ui('noData', locale)}</span>
-              ) : (
-                <>
-                  <ScoreBar score={entry.score} className="w-[44px] flex-shrink-0" />
-                  <span className="min-w-[30px] text-right font-semibold text-text-primary tabular-nums flex-shrink-0">
-                    {entry.rawValue !== undefined ? formatValue(entry.rawValue, locale) : entry.score}
-                  </span>
-                </>
-              )}
-            </button>
-            <FavoriteButton geoCode={entry.geoCode} geoName={entry.geoName} locale={locale} className="w-[40px] hover:bg-elevated" />
-          </li>
-        );
-      })}
+      {entries.map(({ geoCode, geoName, score, rank, rawValue }) => (
+        <RankRow
+          key={geoCode}
+          geoCode={geoCode}
+          geoName={geoName}
+          score={score}
+          rank={rank}
+          rawValue={rawValue}
+          isActive={geoCode === activeCountryCode}
+          onCountrySelect={onCountrySelect}
+          locale={locale}
+        />
+      ))}
     </ol>
   );
 }

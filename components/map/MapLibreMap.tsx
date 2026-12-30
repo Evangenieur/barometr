@@ -69,7 +69,7 @@ export interface MapLibreMapProps {
   scoreMap: Record<string, number>;
   /** How long the colours take to reach a new scoreMap, in ms */
   fadeMs?: number;
-  rankMap: Record<string, number>;
+  rankOf: (geoCode: string) => { rank: number; total: number } | null;
   onCountryClick?: (geoCode: string, geoName: string) => void;
   selectedCode: string | null;
   /** Share of the map's height under a sheet: a country chosen meanwhile is brought above it */
@@ -84,7 +84,7 @@ export interface MapLibreMapProps {
 export function MapLibreMap({
   scoreMap,
   fadeMs = 0,
-  rankMap,
+  rankOf,
   onCountryClick,
   selectedCode,
   coveredShare = 0,
@@ -323,6 +323,8 @@ export function MapLibreMap({
     wasCovered.current = coveredShare > 0;
   }, [coveredShare, selectedCode]);
 
+  const tooltipRank = tooltip && rankOf(tooltip.countryCode);
+
   return (
     <>
       <div
@@ -335,8 +337,8 @@ export function MapLibreMap({
         <MapTooltip
           {...tooltip}
           score={scoreMap[tooltip.countryCode] ?? -1}
-          rank={rankMap[tooltip.countryCode] ?? 0}
-          totalRanked={Object.keys(rankMap).length}
+          rank={tooltipRank?.rank ?? 0}
+          totalRanked={tooltipRank?.total ?? 0}
           rawValue={rawValueMap?.[tooltip.countryCode]}
           year={yearOf?.(tooltip.countryCode)}
           indicator={indicator}

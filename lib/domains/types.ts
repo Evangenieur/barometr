@@ -141,6 +141,8 @@ export interface NavState {
   indicatorId: string | null;
   countryCode: string | null;
   countryName: string | null;
+  /** Past year on the dial; null on the latest one */
+  year: number | null;
 }
 
 // ─── Domain registry ──────────────────────────────────────────────────────────

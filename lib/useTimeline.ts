@@ -6,27 +6,58 @@ import type { HistoryFrame } from '@/lib/history';
 
 /** The whole animation lasts about this long, however many years it covers */
 const DURATION_MS = 8000;
-const MIN_FRAME_MS = 110;
-const MAX_FRAME_MS = 900;
+const MIN_YEAR_MS = 110;
+const MAX_YEAR_MS = 900;
 /** The first year stays a little longer, so that it can be read */
 const FIRST_FRAME_MS = 900;
-/** Longest colour fade: with few years to show, each one then stays still for a moment */
-const MAX_FADE_MS = 600;
 /** Fade when a view opens, starts again or follows the slider */
 const JUMP_FADE_MS = 300;
+/** Shortest time between two years in the panels: they cost more than the map, and nobody reads faster */
+const PANEL_MS = 240;
+/** The dial settles before the address changes: Safari refuses more than a hundred changes in 30 s */
+const ADDRESS_MS = 300;
 
-function stepMs(last: number): number {
-  return Math.min(MAX_FRAME_MS, Math.max(MIN_FRAME_MS, DURATION_MS / last));
+/**
+ * Years pass at a steady pace from this moment, whether or not they have figures. The dial reads it at each
+ * screen refresh, so that it neither waits for the panels nor stops at each edition of a series.
+ */
+export interface Clock {
+  startedAt: number;
+  from: number;
+  yearMs: number;
+}
+
+function yearAt({ startedAt, from, yearMs }: Clock, now: number): number {
+  return from + Math.max(0, now - startedAt) / yearMs;
+}
+
+interface Position {
+  /** Year reached: its figures are the ones on screen */
+  index: number;
+  /** Year whose colours are being blended in: the next one while playing, otherwise the same */
+  toward: number;
+  /** Year in the panels, now and then a little behind */
+  panel: number;
+  fadeMs: number;
+}
+
+function settled(index: number): Position {
+  return { index, toward: index, panel: index, fadeMs: JUMP_FADE_MS };
 }
 
 export interface Timeline {
   frames: HistoryFrame[];
   index: number;
-  frame: HistoryFrame;
+  /** What the map turns to */
+  mapFrame: HistoryFrame;
+  /** What the panels show */
+  panelFrame: HistoryFrame;
   isLatest: boolean;
   isPlaying: boolean;
   /** Time for the colours to reach this year: they are blended on the way, the figures never are */
   fadeMs: number;
+  /** Set while playing */
+  clock: Clock | null;
   seek: (index: number) => void;
   /** Pauses, resumes, or starts again from the first year */
   toggle: () => void;
@@ -41,17 +72,27 @@ export interface TimelineState {
 }
 
 /**
- * Plays the years of a view when it opens, from the first to the latest.
+ * Plays the years of a view when it opens, from the first to the latest, unless the address asks for one of them.
  * `hidden`: the map is covered by a panel, the animation waits.
  */
-export function useTimeline(domainId: string | null, indicatorId: string | null, hidden: boolean): TimelineState {
+export function useTimeline(
+  domainId: string | null,
+  indicatorId: string | null,
+  hidden: boolean,
+  address: { year: number | null; setYear: (year: number | null) => void }
+): TimelineState {
   const view = `${domainId ?? ''}/${indicatorId ?? ''}`;
   const available = hasHistory(domainId, indicatorId);
   const [loaded, setLoaded] = useState<{ view: string; frames: HistoryFrame[] | null }>({ view: '', frames: null });
-  const [index, setIndex] = useState(0);
+  const [position, setPosition] = useState<Position>(settled(0));
   const [isPlaying, setPlaying] = useState(false);
+  const [clock, setClock] = useState<Clock | null>(null);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
+
+  const { year: askedYear, setYear } = address;
+  const askedRef = useRef(askedYear);
+  askedRef.current = askedYear;
 
   useEffect(() => {
     if (!available) return;
@@ -59,9 +100,10 @@ export function useTimeline(domainId: string | null, indicatorId: string | null,
     loadFrames(domainId, indicatorId).then(
       (frames) => {
         if (stale) return;
-        const autoplay = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const asked = frames.findIndex((f) => f.year === askedRef.current);
+        const autoplay = asked === -1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         setLoaded({ view, frames });
-        setIndex(autoplay ? 0 : frames.length - 1);
+        setPosition(settled(asked !== -1 ? asked : autoplay ? 0 : frames.length - 1));
         setPlaying(autoplay && frames.length > 1);
       },
       () => { if (!stale) setLoaded({ view, frames: null }); }
@@ -75,38 +117,91 @@ export function useTimeline(domainId: string | null, indicatorId: string | null,
 
   const frames = loaded.view === view ? loaded.frames : null;
   const last = (frames?.length ?? 0) - 1;
+  const { index } = position;
+  const indexRef = useRef(index);
+  indexRef.current = index;
 
-  // When each year should appear, so that a slow phone skips years rather than play for longer
-  const startRef = useRef<{ time: number; index: number } | null>(null);
+  // A slow phone skips years rather than play for longer
   useEffect(() => {
-    if (!isPlaying || hidden || last < 1) { startRef.current = null; return; }
-    if (index >= last) { setPlaying(false); return; }
-    const step = stepMs(last);
-    const now = performance.now();
-    startRef.current ??= { time: now + (index === 0 ? Math.max(0, FIRST_FRAME_MS - step) : 0), index };
-    const { time, index: from } = startRef.current;
-    const timer = setTimeout(() => {
-      const due = from + Math.floor((performance.now() - time) / step + 0.05);
-      setIndex(Math.min(last, Math.max(index + 1, due)));
-    }, Math.max(0, time + (index + 1 - from) * step - now));
-    return () => clearTimeout(timer);
-  }, [isPlaying, hidden, index, last]);
+    if (!isPlaying || hidden || !frames || last < 1) return;
+    const start = indexRef.current;
+    if (start >= last) { setPlaying(false); return; }
+    const from = frames[start]!.year;
+    const span = frames[last]!.year - frames[0]!.year;
+    const running: Clock = {
+      startedAt: performance.now() + (start === 0 ? FIRST_FRAME_MS : 0),
+      from,
+      yearMs: Math.min(MAX_YEAR_MS, Math.max(MIN_YEAR_MS, DURATION_MS / span)),
+    };
+    let timer: ReturnType<typeof setTimeout>;
+    let panelAt = -Infinity;
+    const advance = () => {
+      const now = performance.now();
+      const reached = yearAt(running, now) + 0.02;
+      let next = start;
+      while (next < last && frames[next + 1]!.year <= reached) next++;
+      if (next === last) {
+        setPosition({ ...settled(last), fadeMs: 0 });
+        setPlaying(false);
+        return;
+      }
+      const due = running.startedAt + (frames[next + 1]!.year - from) * running.yearMs;
+      const showInPanels = now - panelAt >= PANEL_MS;
+      if (showInPanels) panelAt = now;
+      setPosition((p) => ({ index: next, toward: next + 1, panel: showInPanels ? next : p.panel, fadeMs: due - now }));
+      timer = setTimeout(advance, due - now);
+    };
+    setClock(running);
+    timer = setTimeout(advance, Math.max(0, running.startedAt - performance.now()));
+    return () => {
+      clearTimeout(timer);
+      setClock(null);
+    };
+  }, [isPlaying, hidden, frames, last]);
 
   const seek = useCallback((next: number) => {
     setPlaying(false);
-    setIndex(next);
+    setPosition(settled(next));
   }, []);
 
   const toggle = useCallback(() => {
-    if (!isPlaying && index >= last) setIndex(0);
+    if (isPlaying) {
+      // Stops on the nearest year with figures
+      const year = clock ? yearAt(clock, performance.now()) : -Infinity;
+      setPosition((p) => {
+        const [before, after] = [frames?.[p.index]?.year, frames?.[p.toward]?.year];
+        return settled(before !== undefined && after !== undefined && after - year < year - before ? p.toward : p.index);
+      });
+    } else if (index >= last) setPosition(settled(0));
     setPlaying(!isPlaying);
-  }, [isPlaying, index, last]);
+  }, [isPlaying, clock, frames, index, last]);
+
+  // The address carries the year the visitor stopped on, so that it can be shared; never the latest one,
+  // for the link to stay current
+  const shownYear = !frames || isPlaying || index >= last ? null : frames[index]!.year;
+  const isSettled = !available || frames !== null;
+  useEffect(() => {
+    if (!isSettled) return;
+    const timer = setTimeout(() => setYear(shownYear), ADDRESS_MS);
+    return () => clearTimeout(timer);
+  }, [isSettled, shownYear, setYear]);
+
+  // Back or Forward to the same view, on another year
+  useEffect(() => {
+    if (askedYear === null || !frames) return;
+    const asked = frames.findIndex((f) => f.year === askedYear);
+    if (asked !== -1 && asked !== indexRef.current) seek(asked);
+  }, [askedYear, frames, seek]);
 
   if (!available) return { status: 'none', timeline: null, retry };
   if (loaded.view !== view) return { status: 'loading', timeline: null, retry };
   if (!frames) return { status: 'error', timeline: null, retry };
-  const frame = frames[Math.min(index, last)];
-  if (last < 1 || !frame) return { status: 'none', timeline: null, retry };
-  const fadeMs = isPlaying && index > 0 ? Math.min(MAX_FADE_MS, stepMs(last)) : JUMP_FADE_MS;
-  return { status: 'ready', retry, timeline: { frames, index, frame, isLatest: index >= last, isPlaying, fadeMs, seek, toggle } };
+  const at = (i: number) => frames[Math.min(i, last)];
+  const [mapFrame, panelFrame] = [at(position.toward), at(position.panel)];
+  if (last < 1 || !mapFrame || !panelFrame) return { status: 'none', timeline: null, retry };
+  return {
+    status: 'ready',
+    retry,
+    timeline: { frames, index: Math.min(index, last), mapFrame, panelFrame, isLatest: index >= last, isPlaying, fadeMs: position.fadeMs, clock, seek, toggle },
+  };
 }

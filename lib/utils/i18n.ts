@@ -84,6 +84,8 @@ export const UI_LABELS: Record<string, Record<Locale, string>> = {
   yearlyMean:       { fr: 'Moyennes annuelles, puis dernier chiffre.', en: 'Yearly averages, then the latest figure.', es: 'Medias anuales y último dato.' },
   tenYearMean:      { fr: 'Moyennes sur dix ans.',   en: 'Ten-year averages.',     es: 'Medias de diez años.'    },
   currentPrices:    { fr: 'Prix courants, inflation comprise.', en: 'Current prices, inflation included.', es: 'Precios corrientes, inflación incluida.' },
+  globalPast:       { fr: 'Sur {n} domaines suivis depuis {year}', en: 'Based on {n} domains tracked since {year}', es: 'Sobre {n} dominios seguidos desde {year}' },
+  globalNow:        { fr: 'Score complet sur {n} domaines · calcul différent', en: 'Full score on {n} domains · different basis', es: 'Puntuación completa sobre {n} dominios · otro cálculo' },
   noHistory:        { fr: 'Pas d’historique comparable', en: 'No comparable history', es: 'Sin historial comparable' },
   historyError:     { fr: 'Historique non chargé',   en: 'History not loaded',     es: 'Historial no cargado'    },
   retry:            { fr: 'Réessayer',                en: 'Try again',              es: 'Reintentar'              },

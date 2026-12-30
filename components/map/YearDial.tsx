@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
 import type { HistoryFrame } from '@/lib/history';
+import type { Clock } from '@/lib/useTimeline';
 import type { Locale } from '@/lib/domains/types';
 
 interface YearDialProps {
@@ -9,7 +11,8 @@ interface YearDialProps {
   onSeek: (index: number) => void;
   /** Time to turn to a new year, 0 to jump there */
   turnMs: number;
-  isPlaying: boolean;
+  /** Set while playing: the dial then turns by itself, without a stop */
+  clock: Clock | null;
   locale: Locale;
   /** Sits to the left of the year */
   children: React.ReactNode;
@@ -17,6 +20,8 @@ interface YearDialProps {
 
 const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
 const PLACES = [1000, 100, 10, 1];
+/** The graduations sit above the year; false puts them back below it */
+export const DIAL_ABOVE = true;
 const DIAL_HEIGHT = 30;
 /** Height of one digit in the year, in em */
 const DIGIT_EM = 1.15;
@@ -32,7 +37,7 @@ function wheelPosition(value: number, place: number): number {
  * A graduated wheel seen from the front, turning under a fixed needle, with the year in rolling digits.
  * One graduation per calendar year; the faint ones have no published figures.
  */
-export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, children }: YearDialProps) {
+export function YearDial({ frames, index, onSeek, turnMs, clock, locale, children }: YearDialProps) {
   const first = frames[0]!.year;
   const last = frames[frames.length - 1]!.year;
   const year = frames[index]!.year;
@@ -70,26 +75,27 @@ export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, chi
       if (Math.abs(angle) >= Math.PI / 2) continue;
       const height = y % 10 === 0 ? 18 : y % 5 === 0 ? 13 : 8;
       ctx.globalAlpha = Math.cos(angle) * (published.has(y) ? 0.9 : 0.3);
-      ctx.fillRect(radius + radius * Math.sin(angle) - 0.75, DIAL_HEIGHT - height, 1.5, height);
+      ctx.fillRect(radius + radius * Math.sin(angle) - 0.75, DIAL_ABOVE ? 0 : DIAL_HEIGHT - height, 1.5, height);
     }
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#5CA4F5';
-    ctx.fillRect(radius - 1.5, 2, 3, DIAL_HEIGHT - 2);
+    // Longer than the graduations, on the side of the year
+    ctx.fillRect(radius - 1.5, DIAL_ABOVE ? 0 : 2, 3, DIAL_HEIGHT - 2);
   }, [frames, first, last, spacing]);
 
   // Turn to the current year, unless a finger holds the dial
-  const settings = useRef({ turnMs, isPlaying });
-  settings.current = { turnMs, isPlaying };
+  const turnMsRef = useRef(turnMs);
+  turnMsRef.current = turnMs;
   const frameRef = useRef(0);
   const turnTo = useCallback((target: number) => {
     cancelAnimationFrame(frameRef.current);
-    const { turnMs: duration, isPlaying: steady } = settings.current;
+    const duration = turnMsRef.current;
     const from = position.current;
     let start: number | null = null;
     const step = (now: number) => {
       start ??= now;
       const t = duration > 0 ? Math.min(1, (now - start) / duration) : 1;
-      position.current = t === 1 ? target : from + (target - from) * (steady ? t : 1 - (1 - t) ** 3);
+      position.current = t === 1 ? target : from + (target - from) * (1 - (1 - t) ** 3);
       draw();
       if (t < 1) frameRef.current = requestAnimationFrame(step);
     };
@@ -98,8 +104,23 @@ export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, chi
   }, [draw]);
 
   useEffect(() => {
-    if (!drag.current) turnTo(year);
-  }, [year, turnTo]);
+    if (!drag.current && !clock) turnTo(year);
+  }, [year, clock, turnTo]);
+
+  // Playing: straight from the clock at each screen refresh, without React in between
+  useEffect(() => {
+    if (!clock) return;
+    cancelAnimationFrame(frameRef.current);
+    const step = (now: number) => {
+      if (now >= clock.startedAt) position.current = Math.min(last, clock.from + (now - clock.startedAt) / clock.yearMs);
+      // Starting again: back to the first year during the time it stays
+      else position.current += (clock.from - position.current) * 0.25;
+      draw();
+      frameRef.current = requestAnimationFrame(step);
+    };
+    frameRef.current = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frameRef.current);
+  }, [clock, last, draw]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -158,7 +179,21 @@ export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, chi
   };
 
   return (
-    <div>
+    <div className={cn('flex', DIAL_ABOVE ? 'flex-col' : 'flex-col-reverse')}>
+      <div
+        role="slider"
+        tabIndex={0}
+        aria-label={ui('year', locale)}
+        aria-valuemin={first}
+        aria-valuemax={last}
+        aria-valuenow={year}
+        onKeyDown={onKeyDown}
+        {...hold}
+        className="pointer-events-auto touch-none cursor-grab active:cursor-grabbing py-2 -my-1 rounded-md"
+      >
+        <canvas ref={canvasRef} className="block w-full" style={{ height: DIAL_HEIGHT }} />
+      </div>
+
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
         <span className="flex justify-end pr-2.5">{children}</span>
         <span
@@ -179,20 +214,6 @@ export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, chi
           ))}
         </span>
         <span aria-hidden="true" />
-      </div>
-
-      <div
-        role="slider"
-        tabIndex={0}
-        aria-label={ui('year', locale)}
-        aria-valuemin={first}
-        aria-valuemax={last}
-        aria-valuenow={year}
-        onKeyDown={onKeyDown}
-        {...hold}
-        className="pointer-events-auto touch-none cursor-grab active:cursor-grabbing py-2 -my-1 rounded-md"
-      >
-        <canvas ref={canvasRef} className="block w-full" style={{ height: DIAL_HEIGHT }} />
       </div>
     </div>
   );

@@ -17,7 +17,7 @@ import { getScoreColor } from '@/lib/scoring';
 import { t, ui } from '@/lib/utils/i18n';
 import { formatChange, formatHeadline, formatPeriod, formatValue, ordinalSuffix } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
-import type { Archive } from '@/lib/history';
+import type { Archive, HistoryFrame } from '@/lib/history';
 import type { Locale } from '@/lib/domains/types';
 
 type DisplayMode = 'rank' | 'value';
@@ -51,6 +51,10 @@ interface CountryPanelProps {
   year: number | null;
   /** The dial stands on the latest year: every figure is then the latest published */
   isLatest: boolean;
+  /** Global scores of a past year, when the map shows them */
+  pastGlobal: HistoryFrame | null;
+  /** What the global score of that year rests on */
+  globalNote: string | null;
   /** Movement of the score needle between two years */
   glide: string;
   onClose: () => void;
@@ -66,6 +70,8 @@ export const CountryPanel = memo(function CountryPanel({
   activeIndicatorId,
   year,
   isLatest,
+  pastGlobal,
+  globalNote,
   glide,
   onClose,
   onIndicatorSelect,
@@ -87,6 +93,8 @@ export const CountryPanel = memo(function CountryPanel({
     return () => { stale = true; };
   }, [hasDial]);
   const pastYear = isLatest ? null : year;
+  const shownGlobal = pastGlobal ? pastGlobal.scores[countryCode] ?? -1 : aggregate?.globalScore ?? -1;
+  const globalPosition = pastGlobal ? getCountryRank(countryCode, null, null, pastGlobal) : position;
 
   // A rank speaks to more people than a raw figure; the choice is kept for the next visits
   const [display, setDisplay] = useState<DisplayMode>('rank');
@@ -241,15 +249,17 @@ export const CountryPanel = memo(function CountryPanel({
           ) : (
             <>
               <ScoreDial
-                score={aggregate.globalScore}
+                score={shownGlobal}
                 locale={locale}
-                reference={{ score: computeGlobalStats().worldAvgScore, label: ui('worldAvg', locale) }}
+                glide={glide}
+                reference={{ score: computeGlobalStats(pastGlobal ?? undefined).worldAvgScore, label: ui('worldAvg', locale) }}
               />
-              {position && (
+              {globalPosition && (
                 <p className="text-center text-xs text-text-muted mt-1 tabular-nums">
-                  {position.rank}<sup>{ordinalSuffix(position.rank, locale)}</sup> {ui('of', locale)} {position.total} {ui('countriesRanked', locale)}
+                  {globalPosition.rank}<sup>{ordinalSuffix(globalPosition.rank, locale)}</sup> {ui('of', locale)} {globalPosition.total} {ui('countriesRanked', locale)}
                 </p>
               )}
+              {globalNote && <p className="text-center text-2xs text-text-muted mt-1">{globalNote}</p>}
             </>
           )}
         </div>
