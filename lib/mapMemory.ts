@@ -4,11 +4,12 @@
  */
 import { readMarks, MARK_SEPARATOR } from '@/lib/marks';
 import type { NavState } from '@/lib/domains/types';
-import { VIEW_PARAM, currentView } from '@/lib/mapView';
+import { ANGLE_PARAM, VIEW_PARAM, currentAngle, currentView } from '@/lib/mapView';
 
 export interface Camera {
   center: [number, number];
   zoom: number;
+  bearing: number;
   padding: { top: number; bottom: number; left: number; right: number };
 }
 
@@ -44,7 +45,7 @@ export interface MapMemory {
 }
 
 /** Renamed when its content changes, so that an older one is not read */
-const KEY = 'barometr-map-2';
+const KEY = 'barometr-map-3';
 let kept: MapMemory | null = null;
 
 export function keepMap(memory: MapMemory): void {
@@ -83,6 +84,7 @@ export function navSearch(nav: NavState | null, locale: string): string {
   const params = new URLSearchParams();
   const view = nav && currentView();
   if (view)                   params.set(VIEW_PARAM, view);
+  if (view && currentAngle() !== 0) params.set(ANGLE_PARAM, String(currentAngle()));
   if (nav?.domainId)          params.set('domain',    nav.domainId);
   if (nav?.indicatorId)       params.set('indicator', nav.indicatorId);
   if (nav?.countryCode)       params.set('country',   nav.countryCode);

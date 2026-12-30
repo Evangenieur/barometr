@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss';
+import plugin from 'tailwindcss/plugin';
 
 const config: Config = {
   // No hover on touch screens, where it would stay on after a tap
@@ -10,6 +11,12 @@ const config: Config = {
     './lib/**/*.{js,ts,jsx,tsx,mdx}',
   ],
   theme: {
+    // A phone on its side is as wide as a tablet, but too low for its layout. Raw queries: no max-md or max-lg.
+    screens: {
+      sm: '640px',
+      md: { raw: '(min-width: 768px) and (min-height: 500px)' },
+      lg: { raw: '(min-width: 1024px) and (min-height: 500px)' },
+    },
     extend: {
       // ── Palette ─────────────────────────────────────────────────────────
       colors: {
@@ -141,7 +148,8 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  // Inside an interface that is wide and low; see lib/orientation.ts
+  plugins: [plugin(({ addVariant }) => addVariant('low', '[data-low] &'))],
 };
 
 export default config;

@@ -6,12 +6,15 @@
 export type Bounds = [west: number, south: number, east: number, north: number];
 
 export const VIEW_PARAM = 'view';
+/** Bearing of the map in degrees, absent when north is up. The edges are those of the same part of the map set straight. */
+export const ANGLE_PARAM = 'angle';
 /** Beyond it, the map's projection has nothing to show */
 const MAX_LAT = 85;
 /** Safari refuses more than a hundred changes of address in thirty seconds */
 const WRITE_DELAY_MS = 350;
 
 let current: string | null = null;
+let angle = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 function parseView(text: string | null): Bounds | null {
@@ -27,6 +30,12 @@ const write = ([west, south, east, north]: Bounds) =>
 
 /** What the address of the map must hold, null for the usual start */
 export const currentView = (): string | null => current;
+export const currentAngle = (): number => angle;
+
+function parseAngle(text: string | null): number {
+  const value = text && /^-?\d{1,3}$/.test(text) ? Number(text) : 0;
+  return Math.abs(value) <= 180 ? value : 0;
+}
 
 /**
  * The view a link opens on; it stays in the address until the map moves. Read by whichever comes
@@ -34,19 +43,26 @@ export const currentView = (): string | null => current;
  */
 export function openingView(): Bounds | null {
   if (current === null) {
-    const bounds = parseView(new URLSearchParams(window.location.search).get(VIEW_PARAM));
-    if (bounds) current = write(bounds);
+    const params = new URLSearchParams(window.location.search);
+    const bounds = parseView(params.get(VIEW_PARAM));
+    if (bounds) {
+      current = write(bounds);
+      angle = parseAngle(params.get(ANGLE_PARAM));
+    }
   }
   return parseView(current);
 }
 
-export function keepView(bounds: Bounds): void {
+export function keepView(bounds: Bounds, bearing: number): void {
   current = write(bounds);
+  angle = Math.round(bearing);
   clearTimeout(timer);
   timer = setTimeout(() => {
     const url = new URL(window.location.href);
-    if (current === null || url.searchParams.get(VIEW_PARAM) === current) return;
+    if (current === null || (url.searchParams.get(VIEW_PARAM) === current && parseAngle(url.searchParams.get(ANGLE_PARAM)) === angle)) return;
     url.searchParams.set(VIEW_PARAM, current);
+    if (angle === 0) url.searchParams.delete(ANGLE_PARAM);
+    else url.searchParams.set(ANGLE_PARAM, String(angle));
     window.history.replaceState(null, '', url.pathname + url.search + url.hash);
   }, WRITE_DELAY_MS);
 }
