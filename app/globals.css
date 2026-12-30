@@ -23,6 +23,19 @@
   height: 100dvh;
 }
 
+/* The app fills the screen: a pinch or a double tap must not zoom the page under it.
+   Scrolling still works, and the map handles its own zoom. */
+.app-shell {
+  touch-action: pan-x pan-y;
+}
+
+/* Safari on iPhone zooms the page when a field under 16px gets the focus */
+@media (pointer: coarse) {
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+}
+
 /* ─── Base reset ─────────────────────────────────────────────────────────────── */
 *, *::before, *::after {
   box-sizing: border-box;

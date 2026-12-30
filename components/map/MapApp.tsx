@@ -130,6 +130,14 @@ function MapAppInner() {
     setCountry(null, null);
   }, [setCountry]);
 
+  // Safari ignores touch-action for some pinches: refuse the page zoom there too
+  useEffect(() => {
+    const refuse = (e: Event) => e.preventDefault();
+    const events = ['gesturestart', 'gesturechange'];
+    events.forEach((name) => document.addEventListener(name, refuse, { passive: false }));
+    return () => events.forEach((name) => document.removeEventListener(name, refuse));
+  }, []);
+
   // Close panels on Escape
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -177,7 +185,7 @@ function MapAppInner() {
   );
 
   return (
-    <div className="h-app flex flex-col overflow-hidden bg-void">
+    <div className="app-shell h-app flex flex-col overflow-hidden bg-void">
       <AppHeader />
 
       <div className="flex flex-1 overflow-hidden relative">
