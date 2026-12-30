@@ -10,10 +10,11 @@
   --bottom-clear: env(safe-area-inset-bottom, 0px);
 }
 
-/* Safari on iPhone floats its address bar over the page, 24px above the bottom of 100vh */
+/* Safari on iPhone floats its address bar over the last 24px of the page. That already covers
+   the safe area: adding env(safe-area-inset-bottom) here would count the bar twice. */
 @supports (-webkit-touch-callout: none) {
   :root {
-    --bottom-clear: calc(env(safe-area-inset-bottom, 0px) + 36px);
+    --bottom-clear: 24px;
   }
 }
 

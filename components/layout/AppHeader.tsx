@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { forwardRef, useState } from 'react';
 import Link from 'next/link';
-import { Share2, Info } from 'lucide-react';
+import { ChevronDown, Share2, Info } from 'lucide-react';
 import { Toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils/cn';
 import { useNavigation } from '@/lib/context/NavigationContext';
@@ -11,8 +11,15 @@ import { BAND_COLORS } from '@/lib/scoring';
 import type { Locale } from '@/lib/domains/types';
 
 interface AppHeaderProps {
+  /** Current view, shown under the name on mobile */
+  view: string;
+  isMenuOpen: boolean;
+  onMenuToggle: () => void;
   onShareClick?: () => void;
 }
+
+/** Id of the mobile menu that the logo opens */
+export const MENU_ID = 'mobile-menu';
 
 function BarometrLogo() {
   return (
@@ -32,7 +39,10 @@ const LOCALES: Array<{ id: Locale; name: string }> = [
   { id: 'es', name: 'Español' },
 ];
 
-export function AppHeader({ onShareClick }: AppHeaderProps) {
+export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHeader(
+  { view, isMenuOpen, onMenuToggle, onShareClick },
+  menuButtonRef
+) {
   const { locale, setLocale } = useNavigation();
   const [showToast, setShowToast] = useState(false);
 
@@ -48,21 +58,45 @@ export function AppHeader({ onShareClick }: AppHeaderProps) {
 
   return (
     <>
-      <header className="h-12 flex items-center px-4 gap-3 bg-surface border-b border-border-subtle flex-shrink-0 z-20">
-        {/* Logo + title */}
-        <div className="flex items-center gap-2 min-w-0">
+      <header className="h-12 flex items-center px-2 md:px-4 gap-2 md:gap-3 bg-surface border-b border-border-subtle flex-shrink-0 z-20">
+        {/* Mobile: the logo opens the menu */}
+        <button
+          ref={menuButtonRef}
+          onClick={onMenuToggle}
+          aria-expanded={isMenuOpen}
+          aria-controls={MENU_ID}
+          className={cn(
+            'md:hidden flex items-center gap-2 min-w-0 h-[40px] pl-1.5 pr-2 rounded-md border border-border-default text-left transition-colors hover:bg-elevated',
+            isMenuOpen ? 'bg-elevated' : 'bg-base'
+          )}
+        >
+          <span className="flex-shrink-0"><BarometrLogo /></span>
+          <span className="min-w-0 leading-tight">
+            <span className="sr-only">{ui('menu', locale)} </span>
+            <span className="block text-sm font-semibold text-text-primary tracking-tight truncate">Barometr</span>
+            <span className="block text-2xs text-text-secondary truncate">{view}</span>
+          </span>
+          <ChevronDown
+            size={16}
+            className={cn('flex-shrink-0 text-text-secondary transition-transform duration-200', isMenuOpen && 'rotate-180')}
+            aria-hidden="true"
+          />
+        </button>
+
+        {/* Logo + title: from tablets up, the menu is always there */}
+        <div className="hidden md:flex items-center gap-2 min-w-0">
           <BarometrLogo />
           <span className="text-md font-semibold text-text-primary tracking-tight">Barometr</span>
           <span className="hidden sm:block text-text-muted text-sm truncate ml-1">{ui('observatory', locale)}</span>
         </div>
 
-        <div className="flex-1" />
+        <div className="hidden md:block flex-1" />
 
         {/* Actions */}
-        <nav className="flex items-center gap-1" aria-label="Actions">
+        <nav className="flex items-center md:gap-1 flex-shrink-0 ml-auto" aria-label="Actions">
           <Link
             href="/about"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors duration-100"
+            className="flex items-center gap-1.5 px-2 min-[360px]:px-2.5 sm:px-3 py-1.5 rounded-md text-sm text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors duration-100"
             aria-label={ui('about', locale)}
           >
             <Info size={15} aria-hidden="true" />
@@ -71,20 +105,20 @@ export function AppHeader({ onShareClick }: AppHeaderProps) {
 
           <button
             onClick={handleShare}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors duration-100"
+            className="flex items-center gap-1.5 px-2 min-[360px]:px-2.5 sm:px-3 py-1.5 rounded-md text-sm text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors duration-100"
             aria-label={ui('share', locale)}
           >
             <Share2 size={15} aria-hidden="true" />
             <span className="hidden sm:inline">{ui('share', locale)}</span>
           </button>
 
-          <div className="flex items-center ml-2 p-[2px] rounded-md bg-base border border-border-subtle" role="group" aria-label={ui('language', locale)}>
+          <div className="flex items-center ml-1 md:ml-2 p-[2px] rounded-md bg-base border border-border-subtle" role="group" aria-label={ui('language', locale)}>
             {LOCALES.map(({ id, name }) => (
               <button
                 key={id}
                 onClick={() => setLocale(id)}
                 className={cn(
-                  'h-[26px] px-2 rounded-[6px] text-xs font-medium uppercase transition-colors',
+                  'h-[26px] px-1.5 min-[360px]:px-2 rounded-[6px] text-xs font-medium uppercase transition-colors',
                   locale === id ? 'bg-overlay text-text-primary' : 'text-text-muted hover:text-text-primary'
                 )}
                 aria-label={name}
@@ -107,4 +141,4 @@ export function AppHeader({ onShareClick }: AppHeaderProps) {
       )}
     </>
   );
-}
+});
