@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { openingView } from '@/lib/mapView';
 import { loadCatalog } from '@/lib/i18n/catalog';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
 import { ensureMix } from '@/lib/mix';
@@ -78,6 +79,7 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
       if (left) setNav(left);
       return setLocale(readLocale(new URLSearchParams(window.location.search).get('lang')) ?? 'fr');
     };
+    openingView();
     void read().then(() => setReady(true));
     window.addEventListener('popstate', read);
     return () => window.removeEventListener('popstate', read);

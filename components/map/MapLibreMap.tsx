@@ -8,7 +8,9 @@ import countryCenters from '@/lib/data/country-centers.json';
 import { BAND_COLORS, MAP_COLOR_STOPS } from '@/lib/scoring';
 import { countryName } from '@/lib/utils/countries';
 import { ui } from '@/lib/utils/i18n';
+import { currentView, keepView, stopWritingView } from '@/lib/mapView';
 import type { Camera } from '@/lib/mapMemory';
+import type { Bounds } from '@/lib/mapView';
 import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
@@ -61,6 +63,15 @@ function hiddenBelow(container: HTMLElement): number {
   return Math.max(0, container.clientHeight - (container.parentElement?.clientHeight ?? container.clientHeight));
 }
 
+/** What shows between the year dial, the sheet and the edges of the screen */
+function visibleBounds(map: maplibregl.Map): Bounds {
+  const { clientWidth, clientHeight } = map.getContainer();
+  const { top = 0, bottom = 0, left = 0, right = 0 } = map.getPadding();
+  const northWest = map.unproject([left, top]);
+  const southEast = map.unproject([clientWidth - right, clientHeight - bottom]);
+  return [northWest.lng, southEast.lat, southEast.lng, northWest.lat];
+}
+
 interface TooltipState {
   x: number;
   y: number;
@@ -85,6 +96,8 @@ export interface MapLibreMapProps {
   indicator?: IndicatorDefinition;
   /** Where the map opens; without it, on the whole world */
   startsAt?: Camera | null;
+  /** Part of the map held by a shared link, shown whole */
+  opensOn?: Bounds | null;
   onMove?: (camera: Camera) => void;
   locale: Locale;
 }
@@ -101,6 +114,7 @@ export function MapLibreMap({
   yearOf,
   indicator,
   startsAt = null,
+  opensOn = null,
   onMove,
   locale,
 }: MapLibreMapProps) {
@@ -169,6 +183,9 @@ export function MapLibreMap({
   const applyRef = useRef({ applyScores, applySelection });
   useEffect(() => { applyRef.current = { applyScores, applySelection }; }, [applyScores, applySelection]);
 
+  /** Set until the map is drawn: the panels that open meanwhile must not move it elsewhere */
+  const opening = useRef(opensOn);
+
   // Initialize map
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -195,6 +212,22 @@ export function MapLibreMap({
       const { lng, lat } = map.getCenter();
       const { top = 0, bottom = 0, left = 0, right = 0 } = map.getPadding();
       onMove?.({ center: [lng, lat], zoom: map.getZoom(), padding: { top, bottom, left, right } });
+    });
+
+    // Only once the visitor has moved the map, or came by a link that places it
+    let isPlaced = false;
+    const place = () => {
+      isPlaced = true;
+      opening.current = null;
+    };
+    const placeByGesture = (e: object) => { if ('originalEvent' in e && e.originalEvent) place(); };
+    // The library does not always say that a move comes from the wheel
+    map.on('wheel', place);
+    map.on('movestart', placeByGesture);
+    map.on('moveend', (e) => {
+      placeByGesture(e);
+      if (opening.current || !(isPlaced || currentView())) return;
+      keepView(visibleBounds(map));
     });
 
     map.on('load', () => {
@@ -257,7 +290,10 @@ export function MapLibreMap({
       applyRef.current.applyScores();
       applyRef.current.applySelection();
       // Nothing left to download nor to draw
-      map.once('idle', () => onReadyRef.current?.());
+      map.once('idle', () => {
+        opening.current = null;
+        onReadyRef.current?.();
+      });
     });
 
     // Hover
@@ -314,6 +350,7 @@ export function MapLibreMap({
 
     const colours = fade.current;
     return () => {
+      stopWritingView();
       cancelAnimationFrame(colours.frame);
       colours.showsAbove = false;
       colours.written = { below: {}, above: {} };
@@ -341,13 +378,23 @@ export function MapLibreMap({
     }
     const container = map.getContainer();
     const below = hiddenBelow(container);
-    if (coveredShare > 0) {
+    const padding = coveredShare > 0
+      ? {
+          top: DIAL_PX + (parseFloat(getComputedStyle(container).getPropertyValue('--map-top')) || 0),
+          bottom: below + (container.clientHeight - below) * coveredShare,
+          left: 0,
+          right: 0,
+        }
+      : { top: 0, bottom: below, left: 0, right: 0 };
+    if (opening.current) {
+      map.setPadding(padding);
+      const camera = map.cameraForBounds(opening.current);
+      if (camera) map.jumpTo(camera);
+    } else if (coveredShare > 0) {
       const center = selectedCode ? CENTERS[selectedCode] : undefined;
-      const bottom = below + (container.clientHeight - below) * coveredShare;
-      const top = DIAL_PX + (parseFloat(getComputedStyle(container).getPropertyValue('--map-top')) || 0);
-      map.easeTo({ padding: { top, bottom, left: 0, right: 0 }, ...(center ? { center } : {}), duration: 500 });
+      map.easeTo({ padding, ...(center ? { center } : {}), duration: 500 });
     } else if (wasCovered.current) {
-      map.easeTo({ padding: { top: 0, bottom: below, left: 0, right: 0 }, duration: 500 });
+      map.easeTo({ padding, duration: 500 });
     }
     wasCovered.current = coveredShare > 0;
   }, [coveredShare, selectedCode]);

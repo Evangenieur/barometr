@@ -96,8 +96,8 @@ export default function InfoPanel({ view, domainId, indicatorId, countryCode, on
     setPage(next);
   };
   const { nav } = useNavigation();
-  const address = useRef('');
-  useEffect(() => { address.current = window.location.pathname + navSearch(nav, locale); }, [nav, locale]);
+  const address = useRef((): string => '');
+  useEffect(() => { address.current = () => window.location.pathname + navSearch(nav, locale); }, [nav, locale]);
   const isClosing = useRef(false);
   // In a ref: a listener put back in the middle of the event would miss it
   const closePanel = useRef(onClose);
@@ -107,7 +107,7 @@ export default function InfoPanel({ view, domainId, indicatorId, countryCode, on
     const leave = (e: PopStateEvent) => {
       // Only the text goes: the year or the language may have changed since it was opened
       e.stopImmediatePropagation();
-      window.history.replaceState(null, '', address.current);
+      window.history.replaceState(null, '', address.current());
       if (isClosing.current) closePanel.current();
       else setPage(null);
     };

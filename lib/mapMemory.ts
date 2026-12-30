@@ -4,6 +4,7 @@
  */
 import { readMarks, MARK_SEPARATOR } from '@/lib/marks';
 import type { NavState } from '@/lib/domains/types';
+import { VIEW_PARAM, currentView } from '@/lib/mapView';
 
 export interface Camera {
   center: [number, number];
@@ -80,6 +81,8 @@ export function readNav(search: string): NavState {
 /** Everything after the address of the page; French is the default language */
 export function navSearch(nav: NavState | null, locale: string): string {
   const params = new URLSearchParams();
+  const view = nav && currentView();
+  if (view)                   params.set(VIEW_PARAM, view);
   if (nav?.domainId)          params.set('domain',    nav.domainId);
   if (nav?.indicatorId)       params.set('indicator', nav.indicatorId);
   if (nav?.countryCode)       params.set('country',   nav.countryCode);
