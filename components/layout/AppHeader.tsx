@@ -112,21 +112,23 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
             <span className="hidden sm:inline">{ui('share', locale)}</span>
           </button>
 
-          <div className="flex items-center ml-1 md:ml-2 p-[2px] rounded-md bg-base border border-border-subtle" role="group" aria-label={ui('language', locale)}>
-            {LOCALES.map(({ id, name }) => (
-              <button
-                key={id}
-                onClick={() => setLocale(id)}
-                className={cn(
-                  'h-[26px] px-1.5 min-[360px]:px-2 rounded-[6px] text-xs font-medium uppercase transition-colors',
-                  locale === id ? 'bg-overlay text-text-primary' : 'text-text-muted hover:text-text-primary'
-                )}
-                aria-label={name}
-                aria-pressed={locale === id}
-              >
-                {id}
-              </button>
-            ))}
+          {/* The native list opens over the code: full names, and the phone's own picker */}
+          <div className="relative flex items-center gap-1 ml-1 md:ml-2 h-[32px] pl-2.5 pr-1.5 rounded-md bg-base border border-border-default text-xs font-medium text-text-primary transition-colors hover:bg-elevated focus-within:ring-2 focus-within:ring-accent-blue">
+            <span className="uppercase" aria-hidden="true">{locale}</span>
+            <ChevronDown size={14} className="text-text-secondary" aria-hidden="true" />
+            <select
+              value={locale}
+              onChange={(e) => {
+                const next = LOCALES.find(({ id }) => id === e.target.value);
+                if (next) setLocale(next.id);
+              }}
+              aria-label={ui('language', locale)}
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+            >
+              {LOCALES.map(({ id, name }) => (
+                <option key={id} value={id} className="bg-surface text-text-primary">{name}</option>
+              ))}
+            </select>
           </div>
         </nav>
       </header>
