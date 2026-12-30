@@ -37,7 +37,7 @@ export function useRecorder(timeline: Timeline | null, nav: NavState, isReplayin
     } else if (before.clock) {
       recorder.stop(now, year, isLatest);
     } else if (year !== before.year && !isPlaying) {
-      if (recorder.isOn) recorder.stop(now, year, false);
+      if (recorder.isOn) recorder.stop(now, year, isLatest);
       else recorder.forget();
     }
   }, [clock, frames, year, isLatest, isPlaying, isReplaying]);

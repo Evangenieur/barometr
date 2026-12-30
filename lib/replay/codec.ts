@@ -1,10 +1,10 @@
 /**
- * What the visitor did while the years played, written as short as possible in the part of the address
+ * What the visitor did while the years played: one stack of actions per year at most, written as short as possible in the part of the address
  * after the # sign: it never reaches the server. The rest of the address is the view they ended on.
  * Links live longer than code: never change what a VERSION means, add another one.
  */
 import { getAllDomains } from '@/lib/domains/registry';
-import { MARK_SEPARATOR, marksOfCountry } from '@/lib/marks';
+import { MARK_SEPARATOR } from '@/lib/marks';
 import { BitReader, BitWriter } from '@/lib/replay/bits';
 import { pickKeys, rounded, STEP, worldPx } from '@/lib/replay/path';
 import type { NavState } from '@/lib/domains/types';
@@ -13,52 +13,27 @@ import type { Key, Pose } from '@/lib/replay/path';
 const VERSION = 1;
 const PARAM = 'r=';
 /** Longer addresses get cut by some messaging apps */
-const MAX_LENGTH = 1500;
+const MAX_LENGTH = 800;
 /** Part of the screen's half diagonal by which the replayed map can stray */
 const TOLERANCE = 0.014;
 
 /** Room left to the map by the sheet, the year and the legend, in px */
 export interface FrameSize { width: number; height: number }
 
-export type ReplayAction =
-  /** From the year on the dial, or from the first one after the last */
-  | { kind: 'play' }
-  /** The dial stops on this year */
-  | { kind: 'year'; year: number }
-  | { kind: 'country'; code: string | null }
-  /** Another map for the same year, from a figure of the country panel */
-  | { kind: 'view'; domainId: string | null; indicatorId: string | null; year: number }
-  /** Circles a figure, or takes its circle away */
-  | { kind: 'mark'; id: string }
-  /** Ranks or values in the rows of the panel */
-  | { kind: 'values'; shows: boolean }
-  | ({ kind: 'frame' } & FrameSize);
-export type ReplayEvent = ReplayAction & { tick: number };
+/** All that happened in one year of the dial: the view it left, and the room the panels left to the map */
+export interface Stack { year: number; nav: NavState; frame: FrameSize }
 
 export interface Replay {
-  start: NavState;
-  frame: FrameSize;
-  events: ReplayEvent[];
+  /** The first one is the start; each holds the whole view, whatever changed that year */
+  stacks: Stack[];
   keys: Key[];
 }
-/** As recorded: one position per tick */
-export interface Recorded extends Omit<Replay, 'keys'> { positions: Pose[] }
-
-/** What an action does to the view; the same rules as the visitor's own */
-export function navAfter(nav: NavState, action: ReplayAction): NavState {
-  switch (action.kind) {
-    case 'country': return { ...nav, countryCode: action.code, marks: nav.countryCode === action.code ? nav.marks : [] };
-    case 'view': return { ...nav, domainId: action.domainId, indicatorId: action.indicatorId, year: action.year, marks: marksOfCountry(nav.marks) };
-    case 'mark': return { ...nav, marks: nav.marks.includes(action.id) ? nav.marks.filter((m) => m !== action.id) : [...nav.marks, action.id] };
-    case 'values': return { ...nav, showsValues: action.shows };
-    default: return nav;
-  }
-}
+/** As recorded: one position per year, from the year of the first stack */
+export interface Recorded { stacks: Stack[]; positions: Pose[] }
 
 // ─── Names ───────────────────────────────────────────────────────────────────
 
 const HASH_BITS = 16;
-const KINDS: ReplayAction['kind'][] = ['play', 'year', 'country', 'view', 'mark', 'values', 'frame'];
 const MIX = 'mix-';
 
 function hashOf(text: string): number {
@@ -145,53 +120,80 @@ const readFrame = (input: BitReader): FrameSize =>
 /** The first key is written from here */
 const ORIGIN: Pose = { x: 0.5, y: 0.5, zoom: 1, bearing: 0 };
 
-function write({ start, frame, events, positions }: Recorded, tolerance: number): string {
+const isSameFrame = (a: FrameSize, b: FrameSize) => Math.abs(a.width - b.width) < FRAME_PX && Math.abs(a.height - b.height) < FRAME_PX;
+const isSameView = (a: NavState, b: NavState) => a.domainId === b.domainId && a.indicatorId === b.indicatorId;
+const isIn = (list: string[]) => (item: string) => list.includes(item);
+const toggled = (before: string[], after: string[]) => [...before.filter((m) => !isIn(after)(m)), ...after.filter((m) => !isIn(before)(m))];
+
+/** Only what the year changed */
+function writeNav(out: BitWriter, nav: NavState, before: NavState): void {
+  const isOther = nav.countryCode !== before.countryCode;
+  out.flag(isOther);
+  if (isOther) writeCountry(out, nav.countryCode);
+  out.flag(!isSameView(nav, before));
+  if (!isSameView(nav, before)) writeView(out, nav.domainId, nav.indicatorId);
+  out.flag(nav.showsValues);
+  writeNames(out, toggled(before.marks, nav.marks));
+}
+function readNavChange(input: BitReader, before: NavState, year: number | null): NavState {
+  const countryCode = input.flag() ? readCountry(input) : before.countryCode;
+  const view = input.flag() ? readView(input) : { domainId: before.domainId, indicatorId: before.indicatorId };
+  const showsValues = input.flag();
+  return { ...view, countryCode, year, showsValues, marks: toggled(before.marks, readNames(input)) };
+}
+const isSameNav = (a: NavState, b: NavState) =>
+  isSameView(a, b) && a.countryCode === b.countryCode && a.showsValues === b.showsValues && toggled(a.marks, b.marks).length === 0;
+
+const EMPTY: NavState = { domainId: null, indicatorId: null, countryCode: null, year: null, marks: [], showsValues: false };
+
+function write({ stacks, positions }: Recorded, tolerance: number): string {
   const out = new BitWriter();
   out.bits(VERSION, 3);
-  writeView(out, start.domainId, start.indicatorId);
-  writeCountry(out, start.countryCode);
+  const { year: first, nav: start, frame: firstFrame } = stacks[0]!;
+  out.signed(first - BASE_YEAR, 5);
+  // null: from the first year of the dial, whichever it is by then
   out.flag(start.year !== null);
-  if (start.year !== null) out.signed(start.year - BASE_YEAR, 5);
-  out.flag(start.showsValues);
-  writeNames(out, start.marks);
-  writeFrame(out, frame);
 
-  out.natural(events.length, 2);
-  let tick = 0;
-  let year = start.year ?? BASE_YEAR;
-  const writeYear = (next: number) => { out.signed(next - year, 2); year = next; };
-  for (const event of events) {
-    out.natural(event.tick - tick, 4);
-    tick = event.tick;
-    out.bits(KINDS.indexOf(event.kind), 3);
-    if (event.kind === 'year') writeYear(event.year);
-    else if (event.kind === 'country') writeCountry(out, event.code);
-    else if (event.kind === 'view') { writeView(out, event.domainId, event.indicatorId); writeYear(event.year); }
-    else if (event.kind === 'mark') writeName(out, event.id);
-    else if (event.kind === 'values') out.flag(event.shows);
-    else if (event.kind === 'frame') writeFrame(out, event);
+  const reach = Math.hypot(firstFrame.width, firstFrame.height) / 2;
+  const keys = new Map(pickKeys(positions, first, reach, tolerance * reach).map((key) => [key.year, key]));
+  let nav = EMPTY;
+  let frame: FrameSize = { width: 0, height: 0 };
+  let pose: Pose = ORIGIN;
+  let year = first - 1;
+  const changes = new Map<number, Stack>();
+  let seen: Stack | null = null;
+  for (const stack of stacks) {
+    if (!seen || !isSameNav(stack.nav, seen.nav) || !isSameFrame(stack.frame, seen.frame)) changes.set(stack.year, seen = stack);
   }
-
-  const reach = Math.hypot(frame.width, frame.height) / 2;
-  const keys = pickKeys(positions, reach, tolerance * reach);
-  out.natural(keys.length - 1, 4);
-  let before: Pose = ORIGIN;
-  tick = 0;
-  keys.forEach((key, i) => {
-    if (i > 0) out.natural(key.tick - tick - 1, 3);
-    tick = key.tick;
-    const { key: read, steps } = rounded(key, before);
-    before = read;
-    out.signed(steps.zoom, 3);
-    out.signed(steps.x, 5);
-    out.signed(steps.y, 5);
-    out.flag(steps.bearing !== 0);
-    if (steps.bearing !== 0) out.signed(steps.bearing, 3);
-  });
+  const years = [...new Set([...keys.keys(), ...changes.keys()])].sort((a, b) => a - b);
+  out.natural(years.length, 3);
+  for (const next of years) {
+    const [key, stack] = [keys.get(next), changes.get(next)];
+    out.natural(next - year - 1, 1);
+    year = next;
+    out.flag(key !== undefined);
+    if (key) {
+      const { key: read, steps } = rounded(key, pose);
+      pose = read;
+      out.signed(steps.zoom, 2);
+      out.signed(steps.x, 4);
+      out.signed(steps.y, 4);
+      out.flag(steps.bearing !== 0);
+      if (steps.bearing !== 0) out.signed(steps.bearing, 4);
+    }
+    out.flag(stack !== undefined);
+    if (stack) {
+      writeNav(out, stack.nav, nav);
+      nav = stack.nav;
+      const isResized = !isSameFrame(stack.frame, frame);
+      out.flag(isResized);
+      if (isResized) writeFrame(out, frame = stack.frame);
+    }
+  }
   return out.toString();
 }
 
-/** A long recording follows the gestures less closely, rather than make the address too long */
+/** Many years with something in each follow the gestures less closely, rather than make the address too long */
 export function encodeReplay(recorded: Recorded): string {
   let text = '';
   for (let tolerance = TOLERANCE; tolerance < 0.3; tolerance *= 1.6) {
@@ -208,48 +210,32 @@ export function decodeReplay(hash: string): Replay | null {
   try {
     const input = new BitReader(text.slice(PARAM.length));
     if (input.bits(3) !== VERSION) return null;
-    const view = readView(input);
-    const countryCode = readCountry(input);
-    const startYear = input.flag() ? BASE_YEAR + input.signed(5) : null;
-    const showsValues = input.flag();
-    const start: NavState = { ...view, countryCode, year: startYear, showsValues, marks: readNames(input) };
-    const frame = readFrame(input);
-
-    let tick = 0;
-    let year = startYear ?? BASE_YEAR;
-    const readYear = () => (year += input.signed(2));
-    const readAction = (): ReplayAction => {
-      const kind = KINDS[input.bits(3)];
-      switch (kind) {
-        case 'play': return { kind };
-        case 'year': return { kind, year: readYear() };
-        case 'country': return { kind, code: readCountry(input) };
-        case 'view': return { kind, ...readView(input), year: readYear() };
-        case 'mark': return { kind, id: readName(input) };
-        case 'values': return { kind, shows: input.flag() };
-        case 'frame': return { kind, ...readFrame(input) };
-        default: throw new Error('Unknown action');
+    let year = BASE_YEAR + input.signed(5);
+    const startYear = input.flag() ? year : null;
+    year--;
+    const stacks: Stack[] = [];
+    const keys: Key[] = [];
+    let nav = EMPTY;
+    let frame: FrameSize = { width: 0, height: 0 };
+    let pose: Pose = ORIGIN;
+    for (let left = input.natural(3); left > 0; left--) {
+      year += input.natural(1) + 1;
+      if (input.flag()) {
+        const zoom = pose.zoom + input.signed(2) * STEP.zoom;
+        const unit = STEP.px / worldPx(zoom);
+        const x = pose.x + input.signed(4) * unit;
+        const y = pose.y + input.signed(4) * unit;
+        const bearing = pose.bearing + (input.flag() ? input.signed(4) * STEP.bearing : 0);
+        pose = { x, y, zoom, bearing };
+        keys.push({ year, ...pose });
       }
-    };
-    const events = Array.from({ length: input.natural(2) }, (): ReplayEvent => {
-      tick += input.natural(4);
-      return { tick, ...readAction() };
-    });
-
-    tick = 0;
-    let before: Pose = ORIGIN;
-    const keys = Array.from({ length: input.natural(4) + 1 }, (_, i): Key => {
-      if (i > 0) tick += input.natural(3) + 1;
-      const zoom = before.zoom + input.signed(3) * STEP.zoom;
-      const unit = STEP.px / worldPx(zoom);
-      const x = before.x + input.signed(5) * unit;
-      const y = before.y + input.signed(5) * unit;
-      const bearing = before.bearing + (input.flag() ? input.signed(3) * STEP.bearing : 0);
-      before = { x, y, zoom, bearing };
-      return { tick, ...before };
-    });
-    if (events[0]?.kind !== 'play') return null;
-    return { start, frame, events, keys };
+      if (input.flag()) {
+        nav = readNavChange(input, nav, stacks.length === 0 ? startYear : year);
+        if (input.flag()) frame = readFrame(input);
+        stacks.push({ year, nav, frame });
+      }
+    }
+    return keys.length > 0 && stacks.length > 0 ? { stacks, keys } : null;
   } catch {
     return null;
   }

@@ -1,35 +1,39 @@
 /**
  * Remembers what the visitor does while the years play, so that a shared link can show it again.
- * It starts with the first year, goes on while the dial is paused, and ends with the last year.
+ * Everything is kept by year of the dial, not by time: what is done while the dial is paused belongs
+ * to the year it stands on, and the replay goes through it without a stop.
  */
-import { encodeReplay, navAfter } from '@/lib/replay/codec';
-import { TICK_MS } from '@/lib/replay/path';
+import { encodeReplay } from '@/lib/replay/codec';
 import type { NavState } from '@/lib/domains/types';
 import type { Clock } from '@/lib/useTimeline';
-import type { FrameSize, Recorded, ReplayAction, ReplayEvent } from '@/lib/replay/codec';
+import type { FrameSize, Stack } from '@/lib/replay/codec';
 import type { Pose } from '@/lib/replay/path';
 
-/** While the dial is paused, nobody wants to watch the visitor think */
-const LONGEST_REST_MS = 1500;
-const MAX_MS = 90_000;
 /** A gesture started before the last year is followed to its end, this long at most */
 const LAST_GESTURE_MS = 2500;
 /** Without a move for that long, the map is at rest */
 const STILL_MS = 150;
+/** Between two moves closer than that, the map was on its way; a slow phone draws few of them */
+const SAME_GESTURE_MS = 250;
+/** A panel that opens after a choice belongs with it */
+const PANEL_MS = 900;
+/** What the map did during a pause is spread over the years before, to last at least this long */
+const PAUSED_MOVE_MS = 700;
 
 /** Where something was recorded, on the dial of the years: a move of the map lasts, a choice does not */
 export interface Trace { from: number; to: number }
 
 interface Tape {
+  /** By year; the last word of each year */
+  stacks: Map<number, Stack>;
+  /** Position from this moment of the dial on */
+  poses: Array<{ at: number; now: number; pose: Pose }>;
+  /** Years the dial was paused on while the map moved */
+  pauses: Set<number>;
+  first: number;
   traces: Trace[];
-  start: NavState;
-  frame: FrameSize;
-  events: ReplayEvent[];
-  /** Position from this moment on, in ms */
-  poses: Array<{ at: number; pose: Pose }>;
-  /** The view once every event is applied */
-  nav: NavState;
   hasGesture: boolean;
+  yearMs: number;
 }
 
 export class Recorder {
@@ -37,14 +41,15 @@ export class Recorder {
   private state: 'idle' | 'playing' | 'paused' | 'ending' = 'idle';
   /** The last recording worth sharing: playing the years again without a gesture does not erase it */
   private kept: Tape | null = null;
-  private lastNow = 0;
-  private lastAt = 0;
   private pose: Pose | null = null;
   private frame: FrameSize | null = null;
   /** The dial: its clock while it turns, its year otherwise */
   private clock: Clock | null = null;
   private year = 0;
   private isByHand = false;
+  private movedAt = -Infinity;
+  private endsAt = 0;
+  private chosen = { now: -Infinity, year: 0 };
 
   private listeners = new Set<() => void>();
   subscribe = (listener: () => void): (() => void) => {
@@ -53,29 +58,43 @@ export class Recorder {
   };
   private tell(): void { this.listeners.forEach((listener) => listener()); }
 
+  /** The recording is on: a change of view with the same year belongs to it */
+  get isOn(): boolean { return this.state === 'playing' || this.state === 'paused'; }
   /** Something was recorded, and what comes next will be too */
   isRecording = (): boolean => this.isOn && !!this.tape?.hasGesture;
   /** Of what a shared link would show again */
   get traces(): Trace[] { return (this.tape?.hasGesture ? this.tape : this.kept)?.traces ?? []; }
 
-  /** The recording is on: a change of view with the same year belongs to it */
-  get isOn(): boolean { return this.state === 'playing' || this.state === 'paused'; }
-
   /** `isFromStart`: from the first year of the dial */
   play(clock: Clock, isFromStart: boolean, nav: NavState): void {
-    const { setAt: now, from: year } = clock;
-    if (isFromStart || !this.isOn || !this.tape) {
+    const { from } = clock;
+    if (isFromStart || !this.isOn || !this.tape || from < this.tape.first) {
       if (!this.pose || !this.frame) return;
       if (this.tape?.hasGesture) this.kept = this.tape;
-      const start = { ...nav, year: isFromStart ? null : year };
-      this.tape = { start, frame: this.frame, events: [], poses: [{ at: 0, pose: this.pose }], nav: start, hasGesture: false, traces: [] };
-      this.lastAt = 0;
-      this.lastNow = now;
+      this.tape = {
+        stacks: new Map([[from, { year: from, nav: { ...nav, year: isFromStart ? null : from }, frame: this.frame }]]),
+        poses: [{ at: from, now: clock.setAt, pose: this.pose }],
+        pauses: new Set(), first: from, traces: [], hasGesture: false, yearMs: clock.yearMs,
+      };
+    } else {
+      this.rewind(from, nav);
     }
-    this.add({ kind: 'play' }, now);
-    this.state = 'playing';
+    this.tape.yearMs = clock.yearMs;
     this.clock = clock;
+    this.state = 'playing';
     this.tell();
+  }
+
+  /** Playing again from an earlier year: what follows is recorded anew */
+  private rewind(to: number, nav: NavState): void {
+    const { tape } = this;
+    if (!tape || !this.pose || !this.frame) return;
+    if (![...tape.stacks.keys()].some((year) => year > to) && !tape.poses.some(({ at }) => at > to)) return;
+    for (const year of tape.stacks.keys()) if (year > to) tape.stacks.delete(year);
+    tape.poses = [...tape.poses.filter(({ at }) => at <= to), { at: to, now: performance.now(), pose: this.pose }];
+    tape.pauses.add(to);
+    tape.traces = tape.traces.filter(({ from }) => from <= to).map(({ from, to: end }) => ({ from, to: Math.min(end, to) }));
+    this.put(to, { nav, frame: this.frame });
   }
 
   /** The dial stopped, or was turned by hand */
@@ -83,41 +102,31 @@ export class Recorder {
     this.clock = null;
     this.year = year;
     if (!this.isOn) return;
-    if (isEnd) {
-      this.state = now - this.movedAt < STILL_MS ? 'ending' : 'idle';
-      this.endsAt = now + LAST_GESTURE_MS;
-      this.tell();
-      return;
-    }
-    this.add({ kind: 'year', year }, now);
-    this.state = 'paused';
+    this.state = !isEnd ? 'paused' : now - this.movedAt < STILL_MS ? 'ending' : 'idle';
+    this.endsAt = now + LAST_GESTURE_MS;
+    this.tell();
   }
-  private endsAt = 0;
-  private movedAt = -Infinity;
 
-  /** Brings the recording to this view, one action at a time */
+  /** The view as it is now; the first call after a change counts */
   follow(now: number, nav: NavState): void {
     const { tape } = this;
-    if (!tape || !this.isOn) return;
-    const act = (action: ReplayAction) => {
-      this.add(action, now);
-      tape.nav = navAfter(tape.nav, action);
-      tape.hasGesture = true;
-      const year = this.yearAt(now);
-      tape.traces.push({ from: year, to: year });
-      this.tell();
-    };
-    if (nav.countryCode !== tape.nav.countryCode) act({ kind: 'country', code: nav.countryCode });
-    if ((nav.domainId !== tape.nav.domainId || nav.indicatorId !== tape.nav.indicatorId) && nav.year !== null) {
-      act({ kind: 'view', domainId: nav.domainId, indicatorId: nav.indicatorId, year: nav.year });
+    if (!tape || !this.isOn || !this.frame) return;
+    const before = this.lastStack(tape).nav;
+    const isOther = nav.domainId !== before.domainId || nav.indicatorId !== before.indicatorId;
+    if (!isOther && nav.countryCode === before.countryCode && nav.showsValues === before.showsValues && nav.marks.join() === before.marks.join()) return;
+    if (isOther && nav.year !== null) {
       // The other map opens on that year, and waits
       this.clock = null;
       this.year = nav.year;
       this.state = 'paused';
     }
-    if (nav.showsValues !== tape.nav.showsValues) act({ kind: 'values', shows: nav.showsValues });
-    const changed = [...tape.nav.marks, ...nav.marks].filter((id) => tape.nav.marks.includes(id) !== nav.marks.includes(id));
-    changed.forEach((id) => act({ kind: 'mark', id }));
+    const at = this.yearAt(now);
+    const year = Math.max(Math.round(at), this.lastStack(tape).year);
+    this.chosen = { now, year };
+    this.put(year, { nav, frame: this.frame });
+    tape.hasGesture = true;
+    tape.traces.push({ from: at, to: at });
+    this.tell();
   }
 
   /** At each move of the map, whoever moves it */
@@ -130,18 +139,21 @@ export class Recorder {
       x: pose.x + Math.round(before.x - pose.x),
       bearing: pose.bearing + Math.round((before.bearing - pose.bearing) / 360) * 360,
     };
-    const resized = !this.frame || Math.abs(frame.width - this.frame.width) > 4 || Math.abs(frame.height - this.frame.height) > 4;
+    this.frame = frame;
     if (this.state === 'ending' && now > this.endsAt) this.state = 'idle';
-    if (!this.tape || this.state === 'idle') { this.frame = frame; return; }
-    this.tape.poses.push({ at: this.stamp(now), pose: this.pose });
-    const trace = this.tape.traces[this.tape.traces.length - 1];
-    if (this.isByHand && trace) trace.to = Math.max(trace.to, this.yearAt(now));
-    // Sliding to its new size: the last one counts
-    if (resized) {
-      this.frame = frame;
-      const last = this.tape.events[this.tape.events.length - 1];
-      if (last?.kind === 'frame' && this.lastAt / TICK_MS - last.tick < 15) Object.assign(last, frame);
-      else this.add({ kind: 'frame', ...frame }, now);
+    const { tape } = this;
+    if (!tape || this.state === 'idle') return;
+    const at = this.yearAt(now);
+    // The dial was turned back meanwhile
+    if (tape.poses[tape.poses.length - 1]!.at > at) tape.poses = tape.poses.filter((p) => p.at <= at);
+    tape.poses.push({ at, now, pose: this.pose });
+    if (!this.clock) tape.pauses.add(this.year);
+    const trace = tape.traces[tape.traces.length - 1];
+    if (this.isByHand && trace) trace.to = Math.max(trace.to, at);
+    const last = this.lastStack(tape);
+    if (Math.abs(frame.width - last.frame.width) > 4 || Math.abs(frame.height - last.frame.height) > 4) {
+      const year = now - this.chosen.now < PANEL_MS ? this.chosen.year : Math.round(at);
+      this.put(Math.max(year, last.year), { nav: last.nav, frame });
     }
   }
   /** The map has come to rest */
@@ -155,13 +167,9 @@ export class Recorder {
     if (!this.tape || this.state === 'idle' || this.isByHand) return;
     this.isByHand = true;
     this.tape.hasGesture = true;
-    const year = this.yearAt(performance.now());
-    this.tape.traces.push({ from: year, to: year });
+    const at = this.yearAt(performance.now());
+    this.tape.traces.push({ from: at, to: at });
     this.tell();
-  }
-
-  private yearAt(now: number): number {
-    return this.clock ? this.clock.from + Math.max(0, now - this.clock.startedAt) / this.clock.yearMs : this.year;
   }
 
   /** Another view, or another year chosen once the years have played: the link opens there */
@@ -178,42 +186,44 @@ export class Recorder {
     if (this.tape?.hasGesture) this.kept = this.tape;
     const tape = this.kept;
     if (!tape) return null;
-    const length = Math.ceil(tape.poses[tape.poses.length - 1]!.at / TICK_MS);
-    const recorded: Recorded = { start: tape.start, frame: tape.frame, events: tape.events, positions: everyTick(tape.poses, length) };
-    return encodeReplay(recorded);
+    // Turned back by hand: the link stops on that year
+    const end = tape === this.tape && this.state === 'paused' ? this.year : Infinity;
+    const stacks = [...tape.stacks.values()].sort((a, b) => a.year - b.year).filter(({ year }) => year <= Math.max(end, tape.first));
+    return encodeReplay({ stacks, positions: eachYear(tape, end) });
   }
 
-  private stamp(now: number): number {
-    const passed = Math.max(0, now - this.lastNow);
-    this.lastAt += this.state === 'paused' ? Math.min(passed, LONGEST_REST_MS) : passed;
-    this.lastNow = Math.max(now, this.lastNow);
-    if (this.lastAt > MAX_MS && this.state !== 'idle') {
-      this.state = 'idle';
-      this.tell();
-    }
-    return this.lastAt;
+  private yearAt(now: number): number {
+    return this.clock ? this.clock.from + Math.max(0, now - this.clock.startedAt) / this.clock.yearMs : this.year;
   }
+  private lastStack = (tape: Tape): Stack => tape.stacks.get(Math.max(...tape.stacks.keys()))!;
 
-  private add(action: ReplayAction, now: number): void {
-    const at = this.stamp(now);
-    this.tape!.events.push({ tick: Math.round(at / TICK_MS), ...action });
+  private put(year: number, { nav, frame }: Omit<Stack, 'year'>): void {
+    const { tape } = this;
+    if (!tape) return;
+    const isStart = year === tape.first;
+    tape.stacks.set(year, { year, frame, nav: { ...nav, year: isStart ? tape.stacks.get(year)?.nav.year ?? null : year } });
   }
 }
 
-/** The map stays put between two moves, unless they follow each other closely; a slow phone draws few of them */
-const SAME_GESTURE_MS = 250;
-
-function everyTick(poses: Tape['poses'], length: number): Pose[] {
+function eachYear({ poses, pauses, first, yearMs }: Tape, end: number): Pose[] {
+  const last = Math.max(first, Math.min(end, Math.ceil(poses[poses.length - 1]!.at)));
   const positions: Pose[] = [];
+  const mix = (a: Pose, b: Pose, t: number): Pose => ({
+    x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, zoom: a.zoom + (b.zoom - a.zoom) * t, bearing: a.bearing + (b.bearing - a.bearing) * t,
+  });
   let i = 0;
-  for (let tick = 0; tick <= length; tick++) {
-    const at = tick * TICK_MS;
-    while (i + 1 < poses.length && poses[i + 1]!.at <= at) i++;
+  for (let year = first; year <= last; year++) {
+    while (i + 1 < poses.length && poses[i + 1]!.at <= year) i++;
     const [a, b] = [poses[i]!, poses[i + 1]];
-    if (!b || b.at - a.at > SAME_GESTURE_MS || at <= a.at) { positions.push(a.pose); continue; }
-    const t = (at - a.at) / (b.at - a.at);
-    const mix = (from: number, to: number) => from + (to - from) * t;
-    positions.push({ x: mix(a.pose.x, b.pose.x), y: mix(a.pose.y, b.pose.y), zoom: mix(a.pose.zoom, b.pose.zoom), bearing: mix(a.pose.bearing, b.pose.bearing) });
+    const isOnItsWay = b && b.at > a.at && b.now - a.now < SAME_GESTURE_MS;
+    positions.push(isOnItsWay ? mix(a.pose, b.pose, (year - a.at) / (b.at - a.at)) : a.pose);
+  }
+  for (const paused of pauses) {
+    const to = paused - first;
+    const from = Math.max(0, to - Math.ceil(PAUSED_MOVE_MS / yearMs));
+    if (to >= positions.length) continue;
+    const [a, b] = [positions[from]!, positions[to]!];
+    for (let k = from + 1; k < to; k++) positions[k] = mix(a, b, (k - from) / (to - from));
   }
   return positions;
 }

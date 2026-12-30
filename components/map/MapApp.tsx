@@ -72,8 +72,8 @@ function MapAppInner() {
       setMobileStatsOpen(false);
       setInfoOpen(false);
     },
-    onAction: (action) => {
-      if (action.kind === 'view' && (action.domainId !== nav.domainId || action.indicatorId !== nav.indicatorId)) keepPanel.current = true;
+    onNav: (next) => {
+      if (next.domainId !== nav.domainId || next.indicatorId !== nav.indicatorId) keepPanel.current = true;
     },
   });
   const [startBearing] = useState(() => restingBearing(

@@ -3,11 +3,10 @@ import { loadArchive } from '@/lib/history';
 import { readNav } from '@/lib/mapMemory';
 import { currentAngle, openingView } from '@/lib/mapView';
 import { addressReplay, dropReplay, holdAddress } from '@/lib/replay/address';
-import { navAfter } from '@/lib/replay/codec';
-import { TICK_MS, poseAt } from '@/lib/replay/path';
+import { poseAt } from '@/lib/replay/path';
 import type { NavState } from '@/lib/domains/types';
 import type { Bounds } from '@/lib/mapView';
-import type { FrameSize, Replay, ReplayAction } from '@/lib/replay/codec';
+import type { FrameSize, Replay, Stack } from '@/lib/replay/codec';
 import type { Pose } from '@/lib/replay/path';
 import type { Clock, Timeline, TimelineState } from '@/lib/useTimeline';
 
@@ -34,8 +33,8 @@ interface Hands {
   changeNav: (change: (nav: NavState) => NavState) => void;
   /** Before the replay starts */
   onStart: () => void;
-  /** Before each action */
-  onAction: (action: ReplayAction) => void;
+  /** Before each change of view */
+  onNav: (nav: NavState) => void;
 }
 
 /** Should the dial not answer, the replay goes on without it */
@@ -45,8 +44,8 @@ const HELD = '.maplibregl-canvas-container, [data-year-strip], [role="slider"]';
 const LAID_BEARING = 60;
 
 /**
- * Plays again what a shared link recorded. The year on the dial sets the pace: the gestures wait for it
- * when a view takes time to load. The visitor takes over as soon as they touch the map, the dial or a button.
+ * Plays again what a shared link recorded. The year on the dial sets the pace: the map and the panels
+ * follow it, and wait with it when a view takes time to load. The visitor takes over as soon as they touch the map, the dial or a button.
  */
 export function useReplay(isAllowed: boolean, hands: Hands) {
   const [replay, setReplay] = useState<Replay | null>(() => (isAllowed ? addressReplay() : null));
@@ -56,8 +55,8 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
   const live = useRef<Live>({ nav: {} as NavState, timeline: null, status: 'loading', isReady: false });
   const handsRef = useRef(hands);
   handsRef.current = hands;
-  /** Time in the recording, in ms */
-  const at = useRef(0);
+  /** Year on the dial, with its fraction */
+  const at = useRef(replay?.stacks[0]!.year ?? 0);
   const [pilot, setPilot] = useState<Pilot | null>(() => (replay ? pilotOf(replay, at) : null));
 
   const takeOver = useCallback(() => {
@@ -71,100 +70,100 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
 
   const restart = useCallback(() => {
     if (!replay) return;
-    at.current = 0;
+    const start = replay.stacks[0]!;
+    at.current = start.year;
     holdAddress(true);
     handsRef.current.onStart();
-    handsRef.current.changeNav(() => replay.start);
+    handsRef.current.changeNav(() => start.nav);
     setPilot(pilotOf(replay, at));
     setState('on');
   }, [replay]);
 
   useEffect(() => {
     if (!replay || !final || state !== 'on') return;
-    const { events, keys, start } = replay;
+    const { stacks } = replay;
+    const start = stacks[0]!;
     const viewOf = (nav: NavState) => `${nav.domainId ?? ''}/${nav.indicatorId ?? ''}`;
-    const indexOf = (timeline: Timeline, year: number | null) =>
-      (year === null ? 0 : Math.max(0, timeline.frames.findLastIndex((f) => f.year <= year)));
 
-    let isDetailReady = !start.countryCode && !events.some((e) => e.kind === 'country');
+    let isDetailReady = !stacks.some(({ nav }) => nav.countryCode);
     if (!isDetailReady) {
       const show = () => { isDetailReady = true; };
       loadArchive().then(show, show);
     }
 
-    let base: number | null = null;
-    let next = 0;
-    let expected = viewOf(start);
-    /** What the replay waits for, and since when */
-    let wait: { for: 'view' } | { for: 'dial'; index: number; since: number } | { for: 'clock'; before: Clock | null; since: number } | null = null;
-
-    const isWaiting = (now: number): boolean => {
-      const { nav, timeline, status } = live.current;
-      if (!wait) return false;
-      if (wait.for === 'view') return viewOf(nav) !== expected || status === 'loading';
-      if (now - wait.since > PATIENCE_MS) return false;
-      if (wait.for === 'dial') return !!timeline && (timeline.isPlaying || timeline.clock !== null || timeline.index !== wait.index);
-      if (!timeline?.clock || timeline.clock === wait.before) return true;
-      // Both clocks are one from here
-      base = timeline.clock.setAt - at.current;
-      return false;
-    };
-    const turnTo = (year: number | null, now: number) => {
-      const { timeline } = live.current;
-      if (!timeline) return;
-      const index = indexOf(timeline, year);
-      timeline.seek(index);
-      wait = { for: 'dial', index, since: now };
+    let next = 1;
+    let view = viewOf(start.nav);
+    /** view: another map loads. dial: it goes to its year. clock: the years are about to pass. */
+    let step: 'view' | 'dial' | 'clock' | 'playing' | 'over' = 'view';
+    let since = 0;
+    let index = 0;
+    let clockBefore: Clock | null = null;
+    const change = (nav: NavState) => {
+      handsRef.current.onNav(nav);
+      // A year asked for stops the dial: only another map needs one
+      handsRef.current.changeNav((now) => (nav !== final && viewOf(now) === viewOf(nav) ? { ...nav, year: now.year } : nav));
     };
 
     let frame = 0;
-    const step = () => {
-      frame = requestAnimationFrame(step);
+    const run = () => {
+      frame = requestAnimationFrame(run);
       const now = performance.now();
-      const { isReady, status, timeline, nav } = live.current;
-      if (base === null) {
-        if (!isReady || !isDetailReady || viewOf(nav) !== expected || status === 'loading') return;
-        base = now;
-        turnTo(start.year, now);
-      }
-      // Time stands still until the page has caught up
-      if (wait && wait.for !== 'dial') {
-        if (isWaiting(now)) { base = now - at.current; return; }
-        wait = null;
-      }
-      const time = now - base;
+      const { isReady, nav, timeline, status } = live.current;
+      const isLate = now - since > PATIENCE_MS;
 
-      while (events[next] && events[next]!.tick * TICK_MS <= time) {
-        const event = events[next]!;
+      if (step === 'view') {
+        if (!isReady || !isDetailReady || viewOf(nav) !== view || status === 'loading') return;
+        if (!timeline) { step = 'over'; return; }
+        const year = next === 1 ? start.nav.year : at.current;
+        index = year === null ? 0 : Math.max(0, timeline.frames.findLastIndex((f) => f.year <= year));
+        timeline.seek(index);
+        step = 'dial';
+        since = now;
+        return;
+      }
+      if (step === 'dial') {
+        if (!timeline) { step = 'over'; return; }
         // The years start from where the dial stands: it must have got there
-        if (event.kind === 'play' && wait && isWaiting(now)) {
-          at.current = event.tick * TICK_MS;
-          base = now - at.current;
-          return;
-        }
-        next++;
-        handsRef.current.onAction(event);
-        if (event.kind === 'play') {
-          if (!live.current.timeline) continue;
-          at.current = event.tick * TICK_MS;
-          wait = { for: 'clock', before: live.current.timeline.clock, since: now };
-          live.current.timeline.toggle();
-          return;
-        }
-        if (event.kind === 'year') { turnTo(event.year, now); continue; }
-        if (event.kind === 'frame') continue;
-        handsRef.current.changeNav((current) => navAfter(current, event));
-        if (event.kind === 'view') {
-          at.current = event.tick * TICK_MS;
-          expected = `${event.domainId ?? ''}/${event.indicatorId ?? ''}`;
-          wait = { for: 'view' };
-          return;
-        }
+        if (!isLate && (timeline.isPlaying || timeline.clock || timeline.index !== index)) return;
+        // Played from the last year, the dial would start again from the first
+        if (timeline.isLatest) { step = 'over'; return; }
+        clockBefore = timeline.clock;
+        timeline.toggle();
+        step = 'clock';
+        since = now;
+        return;
       }
-      at.current = time;
+      if (step === 'clock') {
+        if (timeline?.clock && timeline.clock !== clockBefore) step = 'playing';
+        else if (isLate) step = 'over';
+        else return;
+      }
 
-      const isOver = next === events.length && time >= keys[keys.length - 1]!.tick * TICK_MS && !timeline?.isPlaying;
-      if (!isOver) return;
+      const { clock } = timeline ?? { clock: null };
+      if (step === 'playing' && clock) {
+        at.current = Math.max(at.current, clock.from + Math.max(0, now - clock.startedAt) / clock.yearMs);
+        // The link ends on a year of the past
+        if (final.year !== null && at.current >= final.year) {
+          at.current = final.year;
+          step = 'over';
+        }
+      } else if (step === 'playing' && !timeline?.isPlaying) {
+        step = 'over';
+      }
+      if (step === 'over' && final.year === null) at.current = Infinity;
+
+      let stack: Stack | undefined;
+      while ((stack = stacks[next]) && stack.year <= at.current) {
+        next++;
+        change(stack.nav);
+        if (viewOf(stack.nav) === view || step === 'over') continue;
+        view = viewOf(stack.nav);
+        at.current = stack.year;
+        step = 'view';
+        return;
+      }
+
+      if (step !== 'over') return;
       const bounds = openingView();
       setPilot((current) => {
         if (current && bounds) current.landing = { bounds, bearing: currentAngle() };
@@ -172,10 +171,10 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
       });
       setState('done');
       holdAddress(false);
-      handsRef.current.onAction({ kind: 'view', domainId: final.domainId, indicatorId: final.indicatorId, year: final.year ?? 0 });
-      handsRef.current.changeNav(() => final);
+      if (final.year !== null && timeline) timeline.seek(Math.max(0, timeline.frames.findLastIndex((f) => f.year <= final.year!)));
+      change(final);
     };
-    frame = requestAnimationFrame(step);
+    frame = requestAnimationFrame(run);
     return () => cancelAnimationFrame(frame);
   }, [replay, final, state]);
 
@@ -219,14 +218,12 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
   return { replay, isOn, pilot, live, restart: replay && state === 'done' ? restart : null };
 }
 
-function pilotOf({ keys, events, frame }: Replay, at: { current: number }): Pilot {
-  const frames = [{ tick: 0, width: frame.width, height: frame.height }, ...events.flatMap((e) => (e.kind === 'frame' ? [e] : []))];
+function pilotOf({ keys, stacks }: Replay, at: { current: number }): Pilot {
   return {
-    now: () => {
-      const tick = at.current / TICK_MS;
-      const { width, height } = frames.findLast((f) => f.tick <= tick) ?? frames[0]!;
-      return { pose: poseAt(keys, tick), frame: { width, height } };
-    },
+    now: () => ({
+      pose: poseAt(keys, at.current),
+      frame: (stacks.findLast(({ year }) => year <= at.current) ?? stacks[0]!).frame,
+    }),
     turns: keys.some(({ bearing }) => Math.abs(bearing) >= LAID_BEARING),
     landing: null,
   };
