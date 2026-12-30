@@ -211,6 +211,13 @@ function MapAppInner() {
     return () => events.forEach((name) => document.removeEventListener(name, refuse));
   }, []);
 
+  // The keyboard moves the page up to show the search field: Safari does not always bring it back
+  useEffect(() => {
+    const restore = () => window.scrollTo(0, 0);
+    document.addEventListener('focusout', restore);
+    return () => document.removeEventListener('focusout', restore);
+  }, []);
+
   // The menu sits after the map in the page: take the focus there, and back to the logo
   const wasMenuOpen = useRef(false);
   useEffect(() => {
@@ -292,7 +299,7 @@ function MapAppInner() {
   const sheet = isDesktop ? null : isMobileStatsOpen ? 'stats' : countryPanel ? 'country' : null;
 
   return (
-    <div className="app-shell h-app relative flex flex-col overflow-hidden bg-void">
+    <div className="app-shell h-app relative flex flex-col overflow-x-clip bg-void">
       <AppHeader
         ref={menuButtonRef}
         view={viewTitle ?? ui('globalScore', locale)}
@@ -300,7 +307,7 @@ function MapAppInner() {
         onMenuToggle={() => setMobileSidebarOpen((v) => !v)}
       />
 
-      <div className="flex flex-1 overflow-hidden relative">
+      <div className="flex flex-1 min-h-0 relative">
         {/* Left sidebar — hidden on mobile */}
         <div className="hidden md:flex w-[264px] flex-shrink-0 z-10 pt-12 bg-surface border-r border-border-subtle">
           <DomainSidebar
@@ -314,7 +321,7 @@ function MapAppInner() {
         </div>
 
         {/* Map container */}
-        <div className="flex-1 relative overflow-hidden">
+        <div className="flex-1 min-w-0 relative overflow-x-clip">
           <MapLibreMap
             scoreMap={pastFrame?.scores ?? scoreMap}
             fadeMs={reducedMotion ? 0 : timeline?.fadeMs ?? 300}
@@ -337,7 +344,7 @@ function MapAppInner() {
 
           {sheet === null && (
             <div className="map-overlay map-overlay-bottom">
-              <div className="flex items-end justify-between">
+              <div className="flex items-end justify-between gap-2.5">
                 <div className="map-legend-shade">
                   <MapLegend
                     note={historyNote}
@@ -346,15 +353,18 @@ function MapAppInner() {
                     {...(activeIndicator ? { indicator: activeIndicator } : {})}
                   />
                 </div>
-                <button
-                  className={cn(mapButton, 'lg:hidden pointer-events-auto mr-4')}
-                  onClick={() => setMobileStatsOpen(true)}
-                  aria-label={ui('fullRanking', locale)}
-                >
-                  <Trophy size={20} aria-hidden="true" />
-                </button>
+                {/* The source ends on the line of the legend's figures */}
+                <div className="flex flex-col items-end gap-2 min-w-0 pr-4">
+                  <button
+                    className={cn(mapButton, 'lg:hidden pointer-events-auto')}
+                    onClick={() => setMobileStatsOpen(true)}
+                    aria-label={ui('fullRanking', locale)}
+                  >
+                    <Trophy size={20} aria-hidden="true" />
+                  </button>
+                  {seriesInfo && <MapSource info={seriesInfo} locale={locale} />}
+                </div>
               </div>
-              {seriesInfo && <div className="px-4 mt-2"><MapSource info={seriesInfo} locale={locale} /></div>}
             </div>
           )}
 
@@ -395,8 +405,8 @@ function MapAppInner() {
         {/* Mobile menu — the header stays above it, so that the logo that opened it can close it */}
         {isMobileSidebarOpen && (
           <>
-          <div className="md:hidden absolute inset-0 z-30 bg-black/50" onClick={() => setMobileSidebarOpen(false)} aria-hidden="true" />
-          <nav id={MENU_ID} ref={menuRef} tabIndex={-1} aria-label={ui('domains', locale)} className="md:hidden outline-none absolute inset-y-0 left-0 z-40 w-[300px] max-w-[85vw] pt-12 pb-[var(--bottom-clear)] bg-surface border-r border-border-default animate-slide-in-left flex flex-col">
+          <div className="md:hidden absolute inset-x-0 top-0 bottom-[calc(-1*var(--map-under))] z-30 bg-black/50" onClick={() => setMobileSidebarOpen(false)} aria-hidden="true" />
+          <nav id={MENU_ID} ref={menuRef} tabIndex={-1} aria-label={ui('domains', locale)} className="md:hidden outline-none absolute top-0 bottom-[calc(-1*var(--map-under))] left-0 z-40 w-[300px] max-w-[85vw] pt-12 pb-[calc(var(--map-under)+max(0px,var(--bottom-clear)))] bg-surface border-r border-border-default animate-slide-in-left flex flex-col">
             <DomainSidebar
               activeDomainId={nav.domainId}
               activeIndicatorId={nav.indicatorId}

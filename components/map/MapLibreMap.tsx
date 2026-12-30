@@ -53,6 +53,11 @@ const CENTERS = countryCenters as unknown as Record<string, [number, number]>;
 /** Height of the year dial, over the top of the map */
 const DIAL_PX = 120;
 
+/** Part of the map that lies behind Safari's bar, below the page */
+function hiddenBelow(container: HTMLElement): number {
+  return Math.max(0, container.clientHeight - (container.parentElement?.clientHeight ?? container.clientHeight));
+}
+
 interface TooltipState {
   x: number;
   y: number;
@@ -168,6 +173,7 @@ export function MapLibreMap({
     });
 
     mapRef.current = map;
+    map.setPadding({ top: 0, bottom: hiddenBelow(containerRef.current), left: 0, right: 0 });
 
     map.on('load', () => {
       // Add countries source with promoteId for feature state
@@ -304,14 +310,15 @@ export function MapLibreMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    const container = map.getContainer();
+    const below = hiddenBelow(container);
     if (coveredShare > 0) {
       const center = selectedCode ? CENTERS[selectedCode] : undefined;
-      const container = map.getContainer();
-      const bottom = container.clientHeight * coveredShare;
+      const bottom = below + (container.clientHeight - below) * coveredShare;
       const top = DIAL_PX + (parseFloat(getComputedStyle(container).getPropertyValue('--map-top')) || 0);
       map.easeTo({ padding: { top, bottom, left: 0, right: 0 }, ...(center ? { center } : {}), duration: 500 });
     } else if (wasCovered.current) {
-      map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 500 });
+      map.easeTo({ padding: { top: 0, bottom: below, left: 0, right: 0 }, duration: 500 });
     }
     wasCovered.current = coveredShare > 0;
   }, [coveredShare, selectedCode]);
@@ -320,7 +327,7 @@ export function MapLibreMap({
     <>
       <div
         ref={containerRef}
-        className="w-full h-full"
+        className="w-full h-[calc(100%+var(--map-under))]"
         aria-label="Carte du monde interactive"
         role="application"
       />

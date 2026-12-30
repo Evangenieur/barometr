@@ -8,13 +8,27 @@
   --font-mono:  var(--font-jetbrains-mono), 'Fira Code', 'Cascadia Code', monospace;
   /* Room to leave at the bottom of the screen for the browser's own bar */
   --bottom-clear: env(safe-area-inset-bottom, 0px);
+  /* How far the map goes on below the page, behind that bar */
+  --map-under: 0px;
 }
 
-/* Safari on iPhone floats its address bar over the last 24px of the page. That already covers
-   the safe area: adding env(safe-area-inset-bottom) here would count the bar twice. */
+/* Safari on iPhone (iOS 26), measured on screenshots of an 852pt high iPhone: 100dvh ends at 755,
+   15 above the floating address bar, which starts at 770; 100lvh ends at 792. So the visible height
+   already clears the bar, and nothing is to be added to it: content can even come a little closer. */
 @supports (-webkit-touch-callout: none) {
   :root {
-    --bottom-clear: 24px;
+    --bottom-clear: -6px;
+  }
+  /* The map goes on behind the bar, down to the edge of the screen */
+  @supports (height: 100lvh) {
+    :root {
+      --map-under: calc(100lvh - 100dvh + 60px);
+    }
+  }
+  @media (display-mode: standalone) {
+    :root {
+      --bottom-clear: 0px;
+    }
   }
 }
 
@@ -22,6 +36,14 @@
 .h-app {
   height: 100vh;
   height: 100dvh;
+}
+
+/* What goes on below the page must not make it scroll */
+html:has(.app-shell) {
+  overflow: hidden;
+}
+.app-shell .overflow-y-auto {
+  overscroll-behavior: contain;
 }
 
 /* The app fills the screen: a pinch or a double tap must not zoom the page under it.

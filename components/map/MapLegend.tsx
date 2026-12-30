@@ -37,7 +37,7 @@ export function MapLegend({ title, indicator, note, locale }: MapLegendProps) {
 
   return (
     <section
-      className="w-[232px] max-w-[calc(100vw-96px)]"
+      className="w-[52vw] max-w-[232px]"
       aria-label={ui('mapLegend', locale)}
     >
       <h2 className="text-sm font-semibold text-text-primary leading-snug">{title}</h2>
