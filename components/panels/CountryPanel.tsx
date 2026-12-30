@@ -6,12 +6,13 @@ import { Flag } from '@/components/ui/Flag';
 import { ScoreBar } from '@/components/ui/ScoreBar';
 import { ScoreDial } from '@/components/ui/ScoreDial';
 import { TrendBadge } from '@/components/ui/TrendBadge';
+import { OutlookSection } from '@/components/panels/OutlookSection';
 import { PanelHeader } from '@/components/panels/PanelHeader';
 import { DOMAIN_GROUPS, getDomainsByGroup, getGroupLabel } from '@/lib/domains/registry';
 import { AGGREGATE_DATA, computeGlobalStats } from '@/lib/aggregate';
 import { getScoreColor } from '@/lib/scoring';
 import { t, ui } from '@/lib/utils/i18n';
-import { formatValue, ordinalSuffix } from '@/lib/utils/format';
+import { formatPeriod, formatValue, ordinalSuffix } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
 import type { Locale } from '@/lib/domains/types';
 
@@ -92,6 +93,8 @@ export function CountryPanel({
           )}
         </div>
 
+        <OutlookSection countryCode={countryCode} locale={locale} />
+
         {DOMAIN_GROUPS.map((group) => {
           const domains = (domainsByGroup.get(group.id) ?? []).filter(
             (mod) => aggregate.domainScores[mod.definition.id] !== undefined
@@ -130,6 +133,8 @@ export function CountryPanel({
                           const rawValue = aggregate.rawValues[ind.id];
                           const rawYear = aggregate.rawYears[ind.id];
                           if (indScore === undefined || rawValue === undefined) return null;
+                          const period = aggregate.rawMonths[ind.id] ?? (rawYear !== undefined ? String(rawYear) : null);
+                          const previous = aggregate.previous[ind.id];
                           const isIndActive = activeIndicatorId === ind.id;
 
                           return (
@@ -148,9 +153,19 @@ export function CountryPanel({
                               <span className="text-right flex-shrink-0 max-w-[45%] tabular-nums">
                                 <span className="font-semibold text-text-primary">{formatValue(rawValue, locale)}</span>
                                 {' '}<span className="text-text-secondary">{t(ind.unitLabel, locale)}</span>
-                                {rawYear !== undefined && <span className="block text-2xs text-text-muted">{rawYear}</span>}
+                                {period !== null && (
+                                  <span className="block text-2xs text-text-muted">
+                                    {formatPeriod(period, locale)}
+                                    {aggregate.provisional.includes(ind.id) && ` · ${ui('provisional', locale)}`}
+                                    {aggregate.unverified.includes(ind.id) && ` · ${ui('unverified', locale)}`}
+                                  </span>
+                                )}
                               </span>
-                              <TrendBadge trend={aggregate.indicatorTrends[ind.id] ?? 'nodata'} locale={locale} />
+                              <TrendBadge
+                                trend={aggregate.indicatorTrends[ind.id] ?? 'nodata'}
+                                locale={locale}
+                                since={previous && `${formatValue(previous.value, locale)} (${formatPeriod(previous.period, locale)})`}
+                              />
                             </button>
                           );
                         })}

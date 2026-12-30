@@ -40,9 +40,9 @@ const ABOUT_TEXT: Record<string, Record<Locale, string>> = {
     es: 'Datos brutos',
   },
   step01Desc: {
-    fr: 'Les indicateurs bruts proviennent de sources officielles : IMF, OCDE, OMS, Banque Mondiale, Transparency International, RSF.',
-    en: 'Raw indicators come from official sources: IMF, OECD, WHO, World Bank, Transparency International, RSF.',
-    es: 'Los indicadores brutos provienen de fuentes oficiales: FMI, OCDE, OMS, Banco Mundial, Transparency International, RSF.',
+    fr: 'Les indicateurs bruts proviennent de sources officielles : IMF, OCDE, OMS, Banque Mondiale, Transparency International, RSF. Les valeurs dont la source publiée n’a pas été retrouvée portent la mention « non vérifié » et n’affichent pas de tendance. Les estimations et prévisions du FMI affichées par pays sont hors score, sauf l’inflation, dont le score utilise l’estimation de l’année en cours.',
+    en: 'Raw indicators come from official sources: IMF, OECD, WHO, World Bank, Transparency International, RSF. Values we could not trace to a published source are marked “unverified” and show no trend. The IMF estimates and forecasts shown per country are not part of the score, except inflation, which is scored on the current-year estimate.',
+    es: 'Los indicadores brutos provienen de fuentes oficiales: FMI, OCDE, OMS, Banco Mundial, Transparency International, RSF. Los valores cuya fuente publicada no se ha encontrado llevan la mención «sin verificar» y no muestran tendencia. Las estimaciones y previsiones del FMI por país no cuentan en la puntuación, salvo la inflación, puntuada con la estimación del año en curso.',
   },
   step02Title: {
     fr: 'Scoring linéaire',

@@ -6,6 +6,8 @@ import type { Trend, Locale } from '@/lib/domains/types';
 interface TrendBadgeProps {
   trend: Trend;
   locale: Locale;
+  /** What the current value is compared with, e.g. "47,6 (nov. 2026)" */
+  since?: string | undefined;
 }
 
 const TREND_CONFIG = {
@@ -15,13 +17,13 @@ const TREND_CONFIG = {
   down2: { color: BAND_COLORS.critical, icon: ChevronsDown,   key: 'trendDown2' },
 } as const;
 
-/** One-year trend. Always takes the same width, so that rows stay aligned; stable scores show nothing. */
-export function TrendBadge({ trend, locale }: TrendBadgeProps) {
+/** Score change since the previous published value. Always takes the same width, so that rows stay aligned; stable scores show nothing. */
+export function TrendBadge({ trend, locale, since }: TrendBadgeProps) {
   if (trend === 'flat' || trend === 'nodata') {
     return <span className="w-[14px] flex-shrink-0" aria-hidden="true" />;
   }
   const { color, icon: Icon, key } = TREND_CONFIG[trend];
-  const label = `${ui('trendTitle', locale)} : ${ui(key, locale)}`;
+  const label = `${ui('trendTitle', locale)} : ${ui(key, locale)}${since ? ` · ${ui('trendSince', locale)} ${since}` : ''}`;
   return (
     <span className="w-[14px] flex-shrink-0 inline-flex" style={{ color }} role="img" aria-label={label} title={label}>
       <Icon size={14} strokeWidth={2.25} aria-hidden="true" />

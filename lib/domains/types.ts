@@ -42,13 +42,22 @@ export interface CountrySeedData {
   dataYear: number;
   /** Year of individual indicators when it differs from dataYear */
   years?: Record<string, number>;
+  /** Month ('2026-12') of individual indicators published monthly */
+  months?: Record<string, string>;
+  /** Indicators whose value is an estimate that will be revised (flash PMI, IMF estimate…) */
+  provisional?: string[];
+  /** Indicators whose value could not be traced to a published source */
+  unverified?: string[];
   values: Record<string, number>;
 }
 
 export interface DomainModule {
   definition: DomainDefinition;
   seedData: CountrySeedData[];
-  /** Previous year seed data for trend computation */
+  /**
+   * Earlier published values, for trends. List a value only when it comes from the
+   * same series as the current one: a missing value shows no trend, a guess shows a false one.
+   */
   seedDataPrev?: CountrySeedData[];
 }
 
@@ -67,8 +76,16 @@ export interface CountryAggregate {
   rawValues: Record<string, number>;
   /** Data year per indicator (may differ across domains) */
   rawYears: Record<string, number>;
+  /** Month ('2026-12') of the monthly indicators */
+  rawMonths: Record<string, string>;
+  /** Indicators whose value is an estimate that will be revised */
+  provisional: string[];
+  /** Indicators whose value could not be traced to a published source */
+  unverified: string[];
+  /** Earlier published value behind each indicator trend */
+  previous: Record<string, { value: number; period: string }>;
   dataYear: number;
-  /** Trends computed from year-over-year score deltas */
+  /** Trends computed from the score change since the previous published value */
   globalTrend: Trend;
   domainTrends: Record<string, Trend>;
   indicatorTrends: Record<string, Trend>;

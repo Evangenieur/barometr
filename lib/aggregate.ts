@@ -35,12 +35,16 @@ interface MutableAggregate {
   indicatorScores: Record<string, number>;
   rawValues: Record<string, number>;
   rawYears: Record<string, number>;
+  rawMonths: Record<string, string>;
+  provisional: string[];
+  unverified: string[];
   dataYear: number;
 }
 
 interface MutablePrevScores {
   domainScores: Record<string, number>;
   indicatorScores: Record<string, number>;
+  values: Record<string, { value: number; period: string }>;
 }
 
 function buildAggregates(): CountryAggregate[] {
@@ -53,7 +57,7 @@ function buildAggregates(): CountryAggregate[] {
 
     // ── Current year ──
     for (const row of seedData) {
-      const { geoCode, geoName, values, dataYear, years } = row;
+      const { geoCode, geoName, values, dataYear, years, months, provisional, unverified } = row;
 
       if (!countryMap.has(geoCode)) {
         countryMap.set(geoCode, {
@@ -63,6 +67,9 @@ function buildAggregates(): CountryAggregate[] {
           indicatorScores: {},
           rawValues: {},
           rawYears: {},
+          rawMonths: {},
+          provisional: [],
+          unverified: [],
           dataYear,
         });
       }
@@ -86,6 +93,10 @@ function buildAggregates(): CountryAggregate[] {
         entry.indicatorScores[indicator.id] = score;
         entry.rawValues[indicator.id] = rawValue;
         entry.rawYears[indicator.id] = years?.[indicator.id] ?? dataYear;
+        const month = months?.[indicator.id];
+        if (month !== undefined) entry.rawMonths[indicator.id] = month;
+        if (provisional?.includes(indicator.id)) entry.provisional.push(indicator.id);
+        if (unverified?.includes(indicator.id)) entry.unverified.push(indicator.id);
         weightedSum += score * indicator.weight;
         totalWeight += indicator.weight;
       }
@@ -95,18 +106,19 @@ function buildAggregates(): CountryAggregate[] {
       }
     }
 
-    // ── Previous year (for trends) ──
+    // ── Previous published values (for trends) ──
     if (seedDataPrev) {
       for (const row of seedDataPrev) {
-        const { geoCode, values } = row;
+        const { geoCode, values, dataYear, years, months } = row;
 
         if (!prevMap.has(geoCode)) {
-          prevMap.set(geoCode, { domainScores: {}, indicatorScores: {} });
+          prevMap.set(geoCode, { domainScores: {}, indicatorScores: {}, values: {} });
         }
 
         const prev = prevMap.get(geoCode)!;
         let totalWeight = 0;
         let weightedSum = 0;
+        let comparable = false;
 
         for (const indicator of definition.indicators) {
           const rawValue = values[indicator.id];
@@ -114,6 +126,11 @@ function buildAggregates(): CountryAggregate[] {
           if (rawValue !== undefined) {
             score = computeScore(rawValue, indicator);
             prev.indicatorScores[indicator.id] = score;
+            prev.values[indicator.id] = {
+              value: rawValue,
+              period: months?.[indicator.id] ?? String(years?.[indicator.id] ?? dataYear),
+            };
+            comparable = true;
           } else {
             // No comparable previous value: stay neutral in the domain trend
             score = countryMap.get(geoCode)?.indicatorScores[indicator.id];
@@ -123,7 +140,7 @@ function buildAggregates(): CountryAggregate[] {
           totalWeight += indicator.weight;
         }
 
-        if (totalWeight > 0) {
+        if (comparable && totalWeight > 0) {
           prev.domainScores[definition.id] = Math.round(weightedSum / totalWeight);
         }
       }
@@ -145,9 +162,13 @@ function buildAggregates(): CountryAggregate[] {
 
     // Compute previous global score for trend
     const prev = prevMap.get(entry.geoCode);
-    const prevDomainValues = prev ? Object.values(prev.domainScores) : [];
+    // Domains without an earlier value stay neutral: both averages cover the same domains
+    const prevDomainValues =
+      prev && Object.keys(prev.domainScores).length > 0
+        ? Object.entries(entry.domainScores).map(([id, score]) => prev.domainScores[id] ?? score)
+        : [];
     const prevGlobalScore =
-      prevDomainValues.length > 0
+      globalScore !== -1 && prevDomainValues.length > 0
         ? Math.round(prevDomainValues.reduce((a, b) => a + b, 0) / prevDomainValues.length)
         : undefined;
 
@@ -176,6 +197,10 @@ function buildAggregates(): CountryAggregate[] {
       indicatorScores: entry.indicatorScores,
       rawValues: entry.rawValues,
       rawYears: entry.rawYears,
+      rawMonths: entry.rawMonths,
+      provisional: entry.provisional,
+      unverified: entry.unverified,
+      previous: prev?.values ?? {},
       dataYear: entry.dataYear,
       globalTrend: classifyTrend(globalScore, prevGlobalScore),
       domainTrends,
