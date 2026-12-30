@@ -1,0 +1,58 @@
+/**
+ * Room kept around the countries for what is written over the map: the year at the top, the legend
+ * at the bottom. The library stops the map where the world ends, so the northernmost countries could
+ * never come out from under the year. Here it stops where the land meets the edge of that text.
+ */
+export interface Margins { top: number; bottom: number; left: number; right: number }
+interface Size { width: number; height: number }
+
+const TILE_SIZE = 512;
+/** Further out, the countries are too small to be touched */
+export const MIN_ZOOM = 0.4;
+/** Share of the world's width that must stay visible at start: the Americas to Japan */
+const VISIBLE_WORLD = 0.86;
+
+/** From the pole (0) to the other (1), as drawn on the map */
+export const yOfLat = (lat: number): number =>
+  0.5 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI);
+export const latOfY = (y: number): number =>
+  (Math.atan(Math.exp((0.5 - y) * 2 * Math.PI)) * 360) / Math.PI - 90;
+
+/** North of Greenland, and Cape Horn: Antarctica is not drawn */
+const NORTH = yOfLat(83.7);
+const SOUTH = yOfLat(-56);
+
+const freeHeight = (size: Size, { top, bottom }: Margins): number => Math.max(1, size.height - top - bottom);
+
+/** Zoom at which the land fills the height between the margins, without showing any country twice */
+function zoomOfWholeLand(size: Size, margins: Margins): number {
+  const world = Math.max(size.width, freeHeight(size, margins) / (SOUTH - NORTH));
+  return Math.max(MIN_ZOOM, Math.log2(world / TILE_SIZE));
+}
+
+/** The whole height of the land, unless the Americas to Japan already fill the width */
+export function initialZoom(size: Size, margins: Margins): number {
+  const byWidth = Math.log2(size.width / (TILE_SIZE * VISIBLE_WORLD));
+  // On a phone the width never holds the world: the height decides
+  return size.width < size.height * 0.75
+    ? zoomOfWholeLand(size, margins)
+    : Math.max(MIN_ZOOM, Math.min(byWidth, zoomOfWholeLand(size, margins)));
+}
+
+/** The map can be zoomed out until the world fills its height, or the land the room between the margins */
+export function lowestZoom(size: Size, margins: Margins): number {
+  return Math.min(Math.max(0.6, Math.log2(size.height / TILE_SIZE)), zoomOfWholeLand(size, margins));
+}
+
+/**
+ * Nearest latitude the map can be centred on, between the margins. Zoomed in, neither end of the land
+ * goes further than its margin; zoomed out, the land stays between the two.
+ */
+export function constrainLat(lat: number, zoom: number, size: Size, margins: Margins): number {
+  const half = freeHeight(size, margins) / 2 / (TILE_SIZE * 2 ** zoom);
+  const northAtMargin = NORTH + half;
+  const southAtMargin = SOUTH - half;
+  const y = yOfLat(lat);
+  const held = Math.min(Math.max(y, Math.min(northAtMargin, southAtMargin)), Math.max(northAtMargin, southAtMargin));
+  return held === y ? lat : latOfY(held);
+}

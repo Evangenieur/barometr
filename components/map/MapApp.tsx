@@ -77,6 +77,8 @@ function MapAppInner() {
   }), [isInfoWide, rememberInfoSize]);
   useEffect(() => { if (!isInfoOpen) setInfoWide(false); }, [isInfoOpen]);
   const camera = useRef<Camera | null>(left?.camera ?? null);
+  const mapTopRef = useRef<HTMLDivElement>(null);
+  const mapLegendRef = useRef<HTMLDivElement>(null);
 
   // Track which right panel is active: 'stats' or 'country'
   type RightPanel = 'stats' | 'country' | null;
@@ -458,6 +460,8 @@ function MapAppInner() {
             scoreMap={pastFrame?.scores ?? scoreMap}
             fadeMs={reducedMotion ? 0 : timeline?.fadeMs ?? 300}
             rankOf={rankOf}
+            topRef={mapTopRef}
+            bottomRef={mapLegendRef}
             coveredShare={sheet === 'info' ? INFO_SHARE : sheet ? SHEET_SHARE : 0}
             yearOf={pastFrame ? (code) => pastFrame.valueYears[code] ?? pastFrame.year : undefined}
             onReady={showMap}
@@ -472,7 +476,7 @@ function MapAppInner() {
           />
 
           {/* On mobile its shade also carries the header */}
-          <div className={cn('map-overlay map-overlay-top', rightPanel === 'stats' && yearFilter && 'lg:hidden')}>
+          <div ref={mapTopRef} className={cn('map-overlay map-overlay-top', rightPanel === 'stats' && yearFilter && 'lg:hidden')}>
             {timeline && <MapTimeline timeline={timeline} reducedMotion={reducedMotion} note={globalNote(!timeline.isLatest)} locale={locale} />}
             {!timeline && <div className={TOP_STRIP} />}
             {/* The year never leaves its place, whether or not there are others to turn to */}
@@ -485,11 +489,13 @@ function MapAppInner() {
             <div className="map-overlay map-overlay-bottom">
               <div className="flex items-end justify-between gap-2.5">
                 <div className="map-legend-shade">
-                  <MapLegend
-                    title={viewTitle ?? ui('globalScore', locale)}
-                    locale={locale}
-                    {...(activeIndicator ? { indicator: activeIndicator } : {})}
-                  />
+                  <div ref={mapLegendRef}>
+                    <MapLegend
+                      title={viewTitle ?? ui('globalScore', locale)}
+                      locale={locale}
+                      {...(activeIndicator ? { indicator: activeIndicator } : {})}
+                    />
+                  </div>
                 </div>
                 {/* The source ends on the line of the legend's figures */}
                 <div className="flex flex-col items-end gap-2 min-w-0 pe-4">

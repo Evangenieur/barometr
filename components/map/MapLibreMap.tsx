@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useCallback, useState } from 'react';
+import type { RefObject } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapTooltip } from '@/components/map/MapTooltip';
@@ -9,6 +10,8 @@ import { BAND_COLORS, MAP_COLOR_STOPS } from '@/lib/scoring';
 import { countryName } from '@/lib/utils/countries';
 import { ui } from '@/lib/utils/i18n';
 import { currentView, keepView, stopWritingView } from '@/lib/mapView';
+import { MIN_ZOOM, constrainLat, initialZoom, lowestZoom } from '@/lib/mapMargins';
+import type { Margins } from '@/lib/mapMargins';
 import type { Camera } from '@/lib/mapMemory';
 import type { Bounds } from '@/lib/mapView';
 import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
@@ -45,23 +48,23 @@ const UPPER_FILL = 'countries-fill-above';
 /** Antarctica has no data and would fill a quarter of the view */
 const INHABITED: maplibregl.FilterSpecification = ['!=', ['get', 'ISO3166-1-Alpha-2'], 'AQ'];
 
-/** Share of the world's width that must stay visible at start: the Americas to Japan */
-const VISIBLE_WORLD = 0.86;
-const TILE_SIZE = 512;
-
-/** Zoom at which that share fills the container; phones get a closer view centred on Europe and Africa */
-function initialZoom(containerWidth: number): number {
-  return Math.max(0.95, Math.log2(containerWidth / (TILE_SIZE * VISIBLE_WORLD)));
-}
-
 const CENTERS = countryCenters as unknown as Record<string, [number, number]>;
-/** Height of the year dial, over the top of the map */
-const DIAL_PX = 104;
+const START_CENTER: [number, number] = [15, 29];
+/** For a link that opens on a country, over a sheet: close enough to see it with its neighbours */
+const ZOOM_UNDER_SHEET = 0.95;
+/** Between the countries and what is written over the map */
+const GAP_PX = 6;
 
 /** Part of the map that lies behind Safari's bar, below the page */
 function hiddenBelow(container: HTMLElement): number {
   return Math.max(0, container.clientHeight - (container.parentElement?.clientHeight ?? container.clientHeight));
 }
+
+const sizeOf = (container: HTMLElement) => ({ width: container.clientWidth, height: container.clientHeight });
+
+/** Where the map's centre is drawn, between the margins */
+const middle = (container: HTMLElement, { top, bottom, left, right }: Margins): [number, number] =>
+  [(left + container.clientWidth - right) / 2, (top + container.clientHeight - bottom) / 2];
 
 /** What shows between the year dial, the sheet and the edges of the screen */
 function visibleBounds(map: maplibregl.Map): Bounds {
@@ -70,6 +73,15 @@ function visibleBounds(map: maplibregl.Map): Bounds {
   const northWest = map.unproject([left, top]);
   const southEast = map.unproject([clientWidth - right, clientHeight - bottom]);
   return [northWest.lng, southEast.lat, southEast.lng, northWest.lat];
+}
+
+const homeView = (container: HTMLElement, margins: Margins) =>
+  ({ center: START_CENTER, zoom: initialZoom(sizeOf(container), margins) });
+
+function openOn(map: maplibregl.Map, bounds: Bounds, padding: Margins): void {
+  map.setPadding(padding);
+  const camera = map.cameraForBounds(bounds);
+  if (camera) map.jumpTo(camera);
 }
 
 interface TooltipState {
@@ -88,6 +100,9 @@ export interface MapLibreMapProps {
   onReady?: () => void;
   onCountryClick?: (geoCode: string) => void;
   selectedCode: string | null;
+  /** What is written over the top of the map, and the legend at its bottom: the countries can be moved clear of both */
+  topRef: RefObject<HTMLElement>;
+  bottomRef: RefObject<HTMLElement>;
   /** Share of the map's height under a sheet: a country chosen meanwhile is brought above it */
   coveredShare?: number;
   rawValueMap?: Record<string, number>;
@@ -109,6 +124,8 @@ export function MapLibreMap({
   onReady,
   onCountryClick,
   selectedCode,
+  topRef,
+  bottomRef,
   coveredShare = 0,
   rawValueMap,
   yearOf,
@@ -186,6 +203,31 @@ export function MapLibreMap({
   /** Set until the map is drawn: the panels that open meanwhile must not move it elsewhere */
   const opening = useRef(opensOn);
 
+  /** Until the visitor moves the map, or came to a given place, it follows the size of the screen */
+  const isHome = useRef(!startsAt && !opensOn);
+  /** Screen and margins the view was last worked out for */
+  const fittedTo = useRef('');
+  /** Margins the map is on its way to, while its destination is worked out */
+  const nextMargins = useRef<Margins | null>(null);
+
+  const readMargins = useCallback((): Margins => {
+    const container = containerRef.current;
+    if (!container) return { top: 0, bottom: 0, left: 0, right: 0 };
+    const box = container.getBoundingClientRect();
+    const below = hiddenBelow(container);
+    let top = 0;
+    const head = topRef.current;
+    if (head && head.offsetHeight > 0) {
+      // Its padding at the bottom only holds the end of the shade
+      top = head.getBoundingClientRect().bottom - parseFloat(getComputedStyle(head).paddingBottom) - box.top + GAP_PX;
+    }
+    const legend = bottomRef.current;
+    const bottom = coveredShare > 0
+      ? below + (container.clientHeight - below) * coveredShare
+      : legend ? box.bottom - legend.getBoundingClientRect().top + GAP_PX : below;
+    return { top: Math.round(top), bottom: Math.round(bottom), left: 0, right: 0 };
+  }, [coveredShare, topRef, bottomRef]);
+
   // Initialize map
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -193,9 +235,9 @@ export function MapLibreMap({
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: MAP_STYLE,
-      center: startsAt?.center ?? [15, 29],
-      zoom: startsAt?.zoom ?? initialZoom(containerRef.current.clientWidth),
-      minZoom: 0.6,
+      center: startsAt?.center ?? START_CENTER,
+      zoom: startsAt?.zoom ?? 1,
+      minZoom: MIN_ZOOM,
       maxZoom: 7,
       // Beyond two, a phone draws twice as many points for no visible gain, and drops frames when the years play
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
@@ -206,8 +248,19 @@ export function MapLibreMap({
     });
 
     mapRef.current = map;
+    // Replaces the library's own limits, which know nothing of the margins
+    map.transform.getConstrained = (center, zoom) => {
+      const size = sizeOf(map.getContainer());
+      const { top = 0, bottom = 0, left = 0, right = 0 } = nextMargins.current ?? map.transform.padding;
+      const margins = { top, bottom, left, right };
+      const held = Math.min(Math.max(zoom, lowestZoom(size, margins)), map.getMaxZoom());
+      return { center: new maplibregl.LngLat(center.lng, constrainLat(center.lat, held, size, margins)), zoom: held };
+    };
+    // The margins first: they decide where the centre may be
+    map.setPadding(startsAt?.padding ?? readMargins());
     if (startsAt) map.jumpTo(startsAt);
-    else map.setPadding({ top: 0, bottom: hiddenBelow(containerRef.current), left: 0, right: 0 });
+    else if (coveredShare > 0) map.jumpTo({ center: START_CENTER, zoom: ZOOM_UNDER_SHEET });
+    else map.jumpTo(homeView(map.getContainer(), readMargins()));
     map.on('move', () => {
       const { lng, lat } = map.getCenter();
       const { top = 0, bottom = 0, left = 0, right = 0 } = map.getPadding();
@@ -218,6 +271,7 @@ export function MapLibreMap({
     let isPlaced = false;
     const place = () => {
       isPlaced = true;
+      isHome.current = false;
       opening.current = null;
     };
     const placeByGesture = (e: object) => { if ('originalEvent' in e && e.originalEvent) place(); };
@@ -376,28 +430,58 @@ export function MapLibreMap({
       wasCovered.current = coveredShare > 0;
       return;
     }
-    const container = map.getContainer();
-    const below = hiddenBelow(container);
-    const padding = coveredShare > 0
-      ? {
-          top: DIAL_PX + (parseFloat(getComputedStyle(container).getPropertyValue('--map-top')) || 0),
-          bottom: below + (container.clientHeight - below) * coveredShare,
-          left: 0,
-          right: 0,
-        }
-      : { top: 0, bottom: below, left: 0, right: 0 };
+    const padding = readMargins();
+    const moveTo = (options: maplibregl.EaseToOptions) => {
+      nextMargins.current = padding;
+      map.easeTo({ padding, ...options });
+      nextMargins.current = null;
+    };
     if (opening.current) {
-      map.setPadding(padding);
-      const camera = map.cameraForBounds(opening.current);
-      if (camera) map.jumpTo(camera);
+      openOn(map, opening.current, padding);
     } else if (coveredShare > 0) {
       const center = selectedCode ? CENTERS[selectedCode] : undefined;
-      map.easeTo({ padding, ...(center ? { center } : {}), duration: 500 });
+      if (center) isHome.current = false;
+      moveTo({ ...(center ? { center } : {}), duration: 500 });
     } else if (wasCovered.current) {
-      map.easeTo({ padding, duration: 500 });
+      moveTo({ ...(isHome.current ? homeView(map.getContainer(), padding) : {}), duration: 500 });
     }
     wasCovered.current = coveredShare > 0;
-  }, [coveredShare, selectedCode]);
+  }, [coveredShare, selectedCode, readMargins]);
+
+  // The year, the legend and the screen change size: the margins follow
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const follow = () => {
+      const container = map.getContainer();
+      const padding = readMargins();
+      const fitted = [container.clientWidth, container.clientHeight, padding.top, padding.bottom].join();
+      if (map.isMoving() || fitted === fittedTo.current) return;
+      fittedTo.current = fitted;
+      if (opening.current) {
+        openOn(map, opening.current, padding);
+      } else if (isHome.current && coveredShare === 0) {
+        map.setPadding(padding);
+        map.jumpTo(homeView(container, padding));
+      } else if (!map.transform.isPaddingEqual(padding)) {
+        // The countries stay where they are, unless the new margins push them
+        const center = map.unproject(middle(container, padding));
+        map.setPadding(padding);
+        map.jumpTo({ center });
+      }
+    };
+    const sizes = new ResizeObserver(follow);
+    if (topRef.current) sizes.observe(topRef.current);
+    if (bottomRef.current) sizes.observe(bottomRef.current);
+    map.on('resize', follow);
+    // Put off while the map was moving
+    map.on('moveend', follow);
+    return () => {
+      sizes.disconnect();
+      map.off('resize', follow);
+      map.off('moveend', follow);
+    };
+  }, [coveredShare, readMargins, topRef, bottomRef]);
 
   const tooltipRank = tooltip && rankOf(tooltip.countryCode);
 
