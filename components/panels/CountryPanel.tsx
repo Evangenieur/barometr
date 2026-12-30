@@ -20,7 +20,7 @@ import { AGGREGATE_DATA, computeGlobalStats, getCountryRank, isWholeSeries } fro
 import { getOutlook, getOutlookRow, getOutlookYear, outlookDomainId, OUTLOOK_YEARS } from '@/lib/outlook';
 import { GLOBAL_PAST, loadArchive } from '@/lib/history';
 import { useNavigation } from '@/lib/context/NavigationContext';
-import { domainMark, indicatorMark, isRowMark } from '@/lib/marks';
+import { circlesRank, domainMark, indicatorMark, isRowMark, markOfView, marksOfCountry } from '@/lib/marks';
 import { markMember, mixId } from '@/lib/mix';
 import { MotionContext } from '@/lib/motion';
 import { placeOf, rankColor } from '@/lib/standing';
@@ -153,7 +153,7 @@ export const CountryPanel = memo(function CountryPanel({
 
   // A rank speaks to more people than a raw figure; the choice is kept for the next visits
   // unless the link circles some of these figures: they show as they did when they were circled.
-  const { nav: { marks, showsValues }, toggleMark, setShowsValues } = useNavigation();
+  const { nav: { marks, showsValues }, setMarks, setShowsValues } = useNavigation();
   const [linkMarks] = useState(marks);
   const [display, setDisplay] = useState<DisplayMode>(linkMarks.length > 0 && showsValues ? 'value' : 'rank');
   useEffect(() => {
@@ -185,21 +185,33 @@ export const CountryPanel = memo(function CountryPanel({
   quarterRef.current = quarter;
   const scroller = useRef<HTMLDivElement>(null);
 
-  // A tap on a figure circles it, or takes its circle off
+  // A tap on a figure circles it, or takes its circle off. The last one circled decides the colours of the map.
   const circle = (e: SyntheticEvent) => {
     const figure = (e.target as Element).closest<HTMLElement>('[data-mark]');
     const id = figure?.dataset.mark;
-    // The line of the global score opens its map
-    if (!id || id === 'global') return;
+    if (!id) return;
     e.preventDefault();
     e.stopPropagation();
-    toggleMark(id, display === 'value');
-    if (!isRowMark(id)) return;
-    // The map takes the colours of the circled row, or of the average of several
-    const rows = (marks.includes(id) ? marks.filter((m) => m !== id) : [...marks, id]).filter(isRowMark);
-    const only = rows.length === 1 ? markMember(rows[0]!) : null;
-    if (rows.length > 1) onFigureSelect(mixId(rows), null);
-    else onFigureSelect(only?.domain.id ?? null, only?.indicator?.id ?? null);
+    const isOn = marks.includes(id);
+    const others = marks.filter((m) => m !== id);
+    const showsValues = display === 'value';
+    const members = marksOfCountry(marks);
+    if (marksOfCountry([id]).length === 0) {
+      // At the top of the panel. Already circled while the map shows the other scale: it takes the map back first.
+      const viewMark = markOfView(activeDomainId, activeIndicatorId);
+      const decides = circlesRank(marks, showsValues, viewMark) === (id === 'rank');
+      setMarks(isOn && decides ? others : [...others, id], showsValues);
+    } else {
+      // Figures circled at the top enter the average: their row takes the circle over
+      const own = markOfView(activeDomainId, activeIndicatorId);
+      if (members.length < marks.length && own !== null && own !== id && !members.includes(own)) members.push(own);
+      const next = isOn ? members.filter((m) => m !== id) : [...members, id];
+      const only = next.length === 1 ? markMember(next[0]!) : null;
+      if (next.length > 1) onFigureSelect(mixId(next), null);
+      else onFigureSelect(only?.domain?.id ?? null, only?.indicator?.id ?? null);
+      // The global score alone has its own gauge at the top
+      setMarks(next.length === 1 && next[0] === 'global' ? ['score'] : next, showsValues);
+    }
     // On a phone, the panel can hide the map: it makes room, and brings the row back in view
     if (!panelSize?.showMap?.()) return;
     touched.current = null;
@@ -408,7 +420,7 @@ export const CountryPanel = memo(function CountryPanel({
                 </span>
                 <span className="relative flex-shrink-0">
                   {shownGlobal === -1 && <span className="absolute end-0">–</span>}
-                  <Markable id="global" className={whenShown(shownGlobal !== -1)}>
+                  <Markable id="global" isTight className={whenShown(shownGlobal !== -1)}>
                     <span dir="ltr"><span className="font-semibold text-text-secondary"><Rolling value={shownGlobal === -1 ? null : shownGlobal} format={wholeNumber} /></span>/100</span>
                     {(keepsPlace || globalPosition) && (
                       <> · {hasRaisedOrdinals(locale)

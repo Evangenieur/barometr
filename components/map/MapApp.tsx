@@ -13,7 +13,8 @@ import { GlobalStatsPanel } from '@/components/panels/GlobalStatsPanel';
 import { MapLibreMap } from '@/components/map/MapLibreMap';
 import { MapLegend } from '@/components/map/MapLegend';
 import { MapSource } from '@/components/map/MapSource';
-import { circlesRank } from '@/lib/marks';
+import { circlesRank, markOfView } from '@/lib/marks';
+import { mixesGlobal } from '@/lib/mix';
 import { rankScore } from '@/lib/standing';
 import { MapTimeline, MapYear } from '@/components/map/MapTimeline';
 import { TOP_STRIP } from '@/components/map/YearDial';
@@ -221,7 +222,7 @@ function MapAppInner() {
   const rankOf = (code: string) => getCountryRank(code, nav.domainId, nav.indicatorId, pastFrame ?? undefined);
 
   // A circled rank: the map takes the colour of each country's rank
-  const isRankMap = nav.countryCode !== null && circlesRank(nav.marks, nav.showsValues);
+  const isRankMap = nav.countryCode !== null && circlesRank(nav.marks, nav.showsValues, markOfView(nav.domainId, nav.indicatorId));
   const shownScores = pastFrame?.scores ?? scoreMap;
   const rankMap = useMemo(() => {
     if (!isRankMap) return null;
@@ -242,7 +243,7 @@ function MapAppInner() {
     : undefined;
 
   // The past global score rests on fewer domains than today's: said next to the year it changes
-  const globalNote = (isPast: boolean) => nav.domainId !== null || nav.indicatorId !== null ? null
+  const globalNote = (isPast: boolean) => (nav.domainId !== null && !mixesGlobal(nav.domainId)) || nav.indicatorId !== null ? null
     : isPast ? ui('globalPast', locale, { n: GLOBAL_PAST.domains, year: GLOBAL_PAST.from })
     : ui('globalNow', locale, { n: GLOBAL_PAST.allDomains });
 

@@ -11,12 +11,25 @@ export const indicatorMark = (id: string) => `i-${id}`;
 /** Rows of the panel, as opposed to the figures at its top */
 export const isRowMark = (mark: string) => /^[di]-/.test(mark);
 
-/** What stays circled when the map shows something else: the figures at the top are no longer the same */
+/** What stays circled when the map shows something else: the figures at the top are no longer the same.
+    These are also the ones that enter the average of several. */
 export const marksOfCountry = (marks: string[]) => marks.filter((mark) => isRowMark(mark) || mark === 'global');
 
-/** Whether a circled figure is a rank: the map then takes the colours of the ranking. The rows show ranks, or values. */
-export const circlesRank = (marks: string[], showsValues: boolean) =>
-  marks.some((mark) => mark === 'rank' || (isRowMark(mark) && !showsValues));
+export const MIX_PREFIX = 'mix-';
+
+/** The mark that stands for the figures at the top of the panel once the map shows something else; null: an average, made of marks already */
+export const markOfView = (domainId: string | null, indicatorId: string | null): string | null =>
+  indicatorId !== null ? indicatorMark(indicatorId)
+  : domainId === null ? 'global'
+  : domainId.startsWith(MIX_PREFIX) ? null
+  : domainMark(domainId);
+
+/** The last figure circled decides what colours the map: true for a rank, false for a score or a value. The rows show ranks, or values. */
+export function circlesRank(marks: string[], showsValues: boolean, viewMark: string | null): boolean {
+  const last = marks[marks.length - 1];
+  if (last === undefined) return false;
+  return last === 'rank' || (isRowMark(last) && !showsValues && (viewMark === null || viewMark === last));
+}
 
 /** Ids the panel does not know are harmless: they circle nothing */
 export function readMarks(text: string | null): string[] {
