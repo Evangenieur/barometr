@@ -139,18 +139,20 @@ export function buildGlobalSeries(seriesOf: (id: string) => SeriesFile): SeriesF
   return { years, values };
 }
 
+function pastGlobalFrame({ values }: SeriesFile, year: number, i: number): HistoryFrame {
+  const frame = emptyFrame(year);
+  for (const [geoCode, scores] of Object.entries(values)) {
+    const score = scores[i];
+    if (score === null || score === undefined) continue;
+    frame.scores[geoCode] = score;
+    frame.countries++;
+  }
+  return frame;
+}
+
 async function globalFrames(): Promise<HistoryFrame[]> {
-  const { years, values } = await loadSeries('global');
-  const past = years.map((year, i) => {
-    const frame = emptyFrame(year);
-    for (const [geoCode, scores] of Object.entries(values)) {
-      const score = scores[i];
-      if (score === null || score === undefined) continue;
-      frame.scores[geoCode] = score;
-      frame.countries++;
-    }
-    return frame;
-  });
+  const series = await loadSeries('global');
+  const past = series.years.map((year, i) => pastGlobalFrame(series, year, i));
   const current = emptyFrame(getCurrentYears(null, null)!.to);
   for (const { geoCode, globalScore } of AGGREGATE_DATA) {
     if (globalScore === -1) continue;
@@ -317,6 +319,7 @@ export interface Archive {
   /** null: no figures for that year. The year of each value is in valueYears. */
   indicator: (id: string, year: number) => HistoryFrame | null;
   domain: (id: string, year: number) => HistoryFrame | null;
+  global: (year: number) => HistoryFrame | null;
   /** Works out the domains of these years a little at a time, between two screen refreshes. Returns how to stop. */
   prepare: (years: number[]) => () => void;
 }
@@ -348,6 +351,11 @@ export function loadArchive(): Promise<Archive> {
         if (year >= domainLastYear(id)) return currentDomainFrame(id, year);
         const frame = pastDomainFrame(id, (i) => series.get(i)!, year);
         return isWideEnough(frame, id) ? frame : null;
+      }),
+      global: (year) => cached(`g/${year}`, () => {
+        const file = series.get('global')!;
+        const i = file.years.indexOf(year);
+        return i === -1 ? null : pastGlobalFrame(file, year, i);
       }),
     };
     return {

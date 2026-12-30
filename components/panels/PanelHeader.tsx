@@ -25,8 +25,8 @@ export function PanelHeader({ title, context, icon, action, onClose, locale }: P
           {context && <p className="text-xs text-text-muted">{context}</p>}
           <h2 className="text-md font-semibold text-text-primary text-balance">{title}</h2>
         </div>
-        <ShareButton locale={locale} className="lg:hidden ms-auto" />
       </div>
+      <ShareButton locale={locale} className="lg:hidden" />
       {action}
       <PanelSizeButton locale={locale} className="-me-2" />
       <button

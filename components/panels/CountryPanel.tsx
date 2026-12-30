@@ -15,7 +15,7 @@ import { PanelHeader } from '@/components/panels/PanelHeader';
 import { DOMAIN_GROUPS, getDomain, getDomainsByGroup, getGroupLabel } from '@/lib/domains/registry';
 import { AGGREGATE_DATA, computeGlobalStats, getCountryRank, isWholeSeries } from '@/lib/aggregate';
 import { getOutlook, getOutlookRow, getOutlookYear, outlookDomainId, OUTLOOK_YEARS } from '@/lib/outlook';
-import { loadArchive } from '@/lib/history';
+import { GLOBAL_PAST, loadArchive } from '@/lib/history';
 import { MotionContext } from '@/lib/motion';
 import { placeOf, rankColor } from '@/lib/standing';
 import { getScoreColor } from '@/lib/scoring';
@@ -115,8 +115,10 @@ export const CountryPanel = memo(function CountryPanel({
     if (!archive || firstYear === null || latestYear === null) return;
     return archive.prepare(Array.from({ length: latestYear - firstYear + 1 }, (_, i) => firstYear + i));
   }, [archive, firstYear, latestYear]);
-  const shownGlobal = pastGlobal ? pastGlobal.scores[countryCode] ?? -1 : aggregate?.globalScore ?? -1;
-  const globalPosition = pastGlobal ? getCountryRank(countryCode, null, null, pastGlobal) : position;
+  // undefined: the latest score; null: none that year
+  const globalFrame = activeDomainId === null ? pastGlobal ?? undefined : pastYear === null ? undefined : archive?.global(pastYear) ?? null;
+  const shownGlobal = (globalFrame === undefined ? aggregate?.globalScore : globalFrame?.scores[countryCode]) ?? -1;
+  const globalPosition = globalFrame === undefined ? position : globalFrame && getCountryRank(countryCode, null, null, globalFrame);
 
   // A rank speaks to more people than a raw figure; the choice is kept for the next visits
   const [display, setDisplay] = useState<DisplayMode>('rank');
@@ -284,16 +286,32 @@ export const CountryPanel = memo(function CountryPanel({
                   <div className={cn('flex-shrink-0', whenShown(activeView.score !== -1))}><ScoreDial score={activeView.score} locale={locale} compact /></div>
                 )}
               </div>
-              {/* Does not depend on the view nor on its year: said as such */}
+              {/* For the same year as the view */}
               <p className="flex items-baseline justify-between gap-2 mt-3 pt-2.5 border-t border-border-subtle text-xs text-text-muted tabular-nums">
-                <span>{ui('globalScore', locale)}{hasDial && ` · ${ui('latestFigures', locale)}`}</span>
-                <span className="flex-shrink-0">
-                  <span dir="ltr"><span className="font-semibold text-text-secondary">{aggregate.globalScore === -1 ? '–' : aggregate.globalScore}</span>/100</span>
-                  {position && (hasRaisedOrdinals(locale)
-                    ? <> · {position.rank}<sup>{ordinalSuffix(position.rank, locale)}</sup> {ui('of', locale)} {position.total}</>
-                    : <> · {ui('rank', locale)} <span dir="ltr">{position.rank}/{position.total}</span></>)}
+                <span className="min-w-0 truncate">
+                  {ui('globalScore', locale)}
+                  {hasDial && <> · {pastYear !== null || playing ? <Rolling value={year} format={wholeYear} /> : ui('latestFigures', locale)}</>}
+                </span>
+                <span className="relative flex-shrink-0">
+                  {shownGlobal === -1 && <span className="absolute end-0">–</span>}
+                  <span className={cn('block', whenShown(shownGlobal !== -1))}>
+                    <span dir="ltr"><span className="font-semibold text-text-secondary"><Rolling value={shownGlobal === -1 ? null : shownGlobal} format={wholeNumber} /></span>/100</span>
+                    {(keepsPlace || globalPosition) && (
+                      <> · {hasRaisedOrdinals(locale)
+                        ? <><RollingRank rank={globalPosition?.rank ?? null} locale={locale} /> {ui('of', locale)} <Rolling value={globalPosition?.total ?? null} format={wholeNumber} /></>
+                        : <>{ui('rank', locale)} <span dir="ltr"><RollingRank rank={globalPosition?.rank ?? null} bare locale={locale} />/<Rolling value={globalPosition?.total ?? null} format={wholeNumber} /></span></>}</>
+                    )}
+                  </span>
                 </span>
               </p>
+              {/* Past scores rest on fewer domains than today's */}
+              {hasDial && (
+                <p className="mt-0.5 text-2xs text-text-muted">
+                  {pastYear !== null
+                    ? ui('globalPast', locale, { n: GLOBAL_PAST.domains, year: GLOBAL_PAST.from })
+                    : ui('globalNow', locale, { n: GLOBAL_PAST.allDomains })}
+                </p>
+              )}
             </div>
           ) : (
             <>
