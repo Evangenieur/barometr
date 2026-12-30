@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { PanelSizeButton } from '@/components/panels/PanelSize';
 import { ShareButton } from '@/components/ui/ShareButton';
 import { ui } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
@@ -27,6 +28,7 @@ export function PanelHeader({ title, context, icon, action, onClose, locale }: P
         <ShareButton locale={locale} className="lg:hidden ms-auto" />
       </div>
       {action}
+      <PanelSizeButton locale={locale} className="-me-2" />
       <button
         onClick={onClose}
         className="w-[28px] h-[28px] flex items-center justify-center rounded-md text-text-muted hover:text-text-primary hover:bg-elevated transition-colors flex-shrink-0"
