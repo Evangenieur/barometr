@@ -35,7 +35,8 @@ import { useRecorder } from '@/lib/replay/useRecorder';
 import { useReplay } from '@/lib/replay/useReplay';
 import { useTimeline } from '@/lib/useTimeline';
 import type { OutlookYear } from '@/lib/outlook';
-import { Trophy } from 'lucide-react';
+import { Info, Trophy } from 'lucide-react';
+import { Flag } from '@/components/ui/Flag';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { cn } from '@/lib/utils/cn';
 import { countryName } from '@/lib/utils/countries';
@@ -76,6 +77,7 @@ function MapAppInner() {
     },
     onNav: (next) => {
       if (next.domainId !== nav.domainId || next.indicatorId !== nav.indicatorId) keepPanel.current = true;
+      if (next.countryCode !== null && next.countryCode !== nav.countryCode) setTucked(false);
     },
   });
   const [startBearing] = useState(() => restingBearing(
@@ -84,6 +86,13 @@ function MapAppInner() {
   ));
   const { orientation, canTurn, setQuarter } = useOrientation(startBearing);
   const { quarter, isLow } = orientation;
+  // On a low screen the open panel steps aside, leaving its tab, each time the interface turns
+  const [isTucked, setTucked] = useState(true);
+  const [tuckedFor, setTuckedFor] = useState(orientation);
+  if (tuckedFor !== orientation) {
+    setTuckedFor(orientation);
+    if (isLow) setTucked(true);
+  }
   const [isMobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const menuRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -302,12 +311,14 @@ function MapAppInner() {
   const currentYears = useMemo(() => getCurrentYears(nav.domainId, nav.indicatorId), [nav.domainId, nav.indicatorId]);
 
   const handleCountryClick = useCallback((code: string) => {
+    setTucked(false);
     setCountry(code);
     setMobileStatsOpen(false);
     setInfoOpen(false);
   }, [setCountry]);
 
   const handleCountrySelect = useCallback((code: string) => {
+    setTucked(false);
     setCountry(code);
     setMobileSidebarOpen(false);
     setMobileStatsOpen(false);
@@ -477,6 +488,10 @@ function MapAppInner() {
   );
   const sheet = isDesktop ? null : infoPanel ? 'info' : isMobileStatsOpen ? 'stats' : countryPanel ? 'country' : null;
 
+  /** Open next to the map, on a low screen */
+  const isBeside = isLow && sheet !== null && !isTucked;
+  const tuck = { isTucked, onTuck: setTucked };
+
   return (
     <MotionContext.Provider value={motion}>
     <OrientationContext.Provider value={orientation}>
@@ -486,10 +501,13 @@ function MapAppInner() {
         ref={menuButtonRef}
         view={viewTitle ?? ui('globalScore', locale)}
         isMenuOpen={isMobileSidebarOpen}
-        isTight={isLow && sheet !== null}
+        isTight={isBeside}
         onMenuToggle={() => setMobileSidebarOpen((v) => !v)}
         isInfoOpen={isInfoOpen}
-        onInfoToggle={() => setInfoOpen((v) => !v)}
+        onInfoToggle={() => {
+          setInfoOpen(!isInfoOpen || (isLow && isTucked));
+          setTucked(false);
+        }}
       />
 
       <div className="flex flex-1 min-h-0 relative">
@@ -516,6 +534,7 @@ function MapAppInner() {
             bottomRef={mapLegendRef}
             coveredShare={sheet === 'info' ? INFO_SHARE : sheet ? SHEET_SHARE : 0}
             sideWidth={sideSheetWidth}
+            isBeside={isBeside}
             canTurn={canTurn}
             onTurn={setQuarter}
             startBearing={startBearing}
@@ -533,9 +552,9 @@ function MapAppInner() {
           />
 
           {/* On mobile its shade also carries the header */}
-          <div ref={mapTopRef} data-turns className={cn('map-overlay map-overlay-top', rightPanel === 'stats' && yearFilter && 'lg:hidden')}
+          <div ref={mapTopRef} data-turns className={cn('map-overlay map-overlay-top low:transition-[left,right] low:duration-[420ms]', rightPanel === 'stats' && yearFilter && 'lg:hidden')}
             // Between the logo and the panel beside the map
-            style={isLow && sheet !== null ? { [localeInfo(locale).dir === 'rtl' ? 'left' : 'right']: SIDE_SHEET } : undefined}>
+            style={isLow ? { [localeInfo(locale).dir === 'rtl' ? 'left' : 'right']: isBeside ? SIDE_SHEET : '0px' } : undefined}>
             {dial && <MapTimeline timeline={dial} reducedMotion={reducedMotion} note={globalNote(!dial.isLatest)} locale={locale} />}
             {!timeline && <div className={TOP_STRIP} />}
             {/* The year never leaves its place, whether or not there are others to turn to */}
@@ -544,7 +563,7 @@ function MapAppInner() {
             {yearFilter && <div className={cn('pointer-events-auto w-[264px]', rightPanel === 'stats' && !isInfoOpen && 'lg:hidden')}>{yearFilter}</div>}
           </div>
 
-          {sheet === null && (
+          {(sheet === null || isLow) && (
             <div data-turns className="map-overlay map-overlay-bottom">
               <div className="flex items-end justify-between gap-2.5">
                 <div className="map-legend-shade">
@@ -561,7 +580,7 @@ function MapAppInner() {
                 <div className="flex flex-col items-end gap-2 min-w-0 pe-4">
                   <button
                     className={cn(mapButton, 'lg:hidden pointer-events-auto')}
-                    onClick={() => setMobileStatsOpen(true)}
+                    onClick={() => { setMobileStatsOpen(true); setInfoOpen(false); setTucked(false); }}
                     aria-label={ui('fullRanking', locale)}
                   >
                     <Trophy size={20} aria-hidden="true" />
@@ -586,17 +605,17 @@ function MapAppInner() {
 
           {/* Below the desktop width, the panels open over part of the map: the year dial stays in reach */}
           {sheet === 'info' && (
-            <MobileSheet key="info" label={ui('about', locale)} share={INFO_SHARE} followsDial={false} startSize={infoMemory.current.size} onResize={rememberInfoSize} locale={locale}>
+            <MobileSheet key="info" {...tuck} tab={<Info size={18} aria-hidden="true" />} label={ui('about', locale)} share={INFO_SHARE} followsDial={false} startSize={infoMemory.current.size} onResize={rememberInfoSize} locale={locale}>
               {infoPanel}
             </MobileSheet>
           )}
           {sheet === 'stats' && (
-            <MobileSheet key="stats" label={ui('fullRanking', locale)} locale={locale}>
+            <MobileSheet key="stats" {...tuck} tab={<Trophy size={18} aria-hidden="true" />} label={ui('fullRanking', locale)} locale={locale}>
               {renderStats(() => setMobileStatsOpen(false))}
             </MobileSheet>
           )}
           {sheet === 'country' && (
-            <MobileSheet key="country" label={countryName(nav.countryCode ?? '', '', locale)} locale={locale}>
+            <MobileSheet key="country" {...tuck} tab={<Flag code={nav.countryCode ?? ''} />} label={countryName(nav.countryCode ?? '', '', locale)} locale={locale}>
               {countryPanel}
             </MobileSheet>
           )}

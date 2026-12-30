@@ -62,6 +62,15 @@ const START_CENTER_LOW: [number, number] = [15, 38];
 const ZOOM_UNDER_SHEET = 0.95;
 /** Between the countries and what is written over the map */
 const GAP_PX = 6;
+/** A country this close to the edge is not really in view */
+const IN_VIEW_PX = 40;
+const LAYING_MS = 700;
+/** Width of the tab of a sheet beside the map */
+const TAB_PX = 34;
+
+/** A shift along the lines of the interface, as one on the screen */
+const alongScreen = (shift: number, quarter: Quarter): [number, number] =>
+  (quarter === 0 ? [shift, 0] : [0, quarter === 90 ? -shift : shift]);
 
 /** Part of the map that lies behind Safari's bar, below the page */
 function hiddenBelow(container: HTMLElement, quarter: Quarter): number {
@@ -138,6 +147,8 @@ export interface MapLibreMapProps {
   coveredShare?: number;
   /** On a low screen the sheet stands beside the map instead: its width in px, for a map this wide */
   sideWidth: (mapWidth: number) => number;
+  /** It does, and is not reduced to its tab */
+  isBeside: boolean;
   /** The screen is higher than wide: turned enough, the map lays the interface on its side */
   canTurn: boolean;
   onTurn: (quarter: Quarter) => void;
@@ -169,6 +180,7 @@ export function MapLibreMap({
   bottomRef,
   coveredShare = 0,
   sideWidth,
+  isBeside,
   canTurn,
   onTurn,
   rawValueMap,
@@ -289,6 +301,12 @@ export function MapLibreMap({
   const isHome = useRef(!startsAt && !opensOn);
   /** Screen and margins the view was last worked out for */
   const fittedTo = useRef('');
+  /** Layout and width, at the same time */
+  const wasLaidFor = useRef('');
+  /** A phone was just laid down or taken up: its margins change several times, the same point stays in the middle */
+  const laying = useRef<{ focus: [number, number]; until: number }>({ focus: START_CENTER, until: 0 });
+  /** The map is about to move by itself to its new margins */
+  const isSettling = useRef(false);
   /** Margins the map is on its way to, while its destination is worked out */
   const nextMargins = useRef<Margins | null>(null);
 
@@ -304,20 +322,36 @@ export function MapLibreMap({
 
     let bottom = under;
     const legend = bottomRef.current;
-    if (coveredShare > 0) {
-      if (!isLow) bottom += pane.clientHeight * coveredShare;
+    // A sheet beside the map comes and goes without moving it
+    if (coveredShare > 0 && !isLow) {
+      bottom += pane.clientHeight * coveredShare;
     } else if (legend) {
       bottom += GAP_PX + pane.clientHeight - offsetIn(pane, legend)[1];
     }
 
     // On its side, what goes on behind Safari's bar is at the left of the interface, or at its right
     const sides = { left: quarter === 90 ? below : 0, right: quarter === -90 ? below : 0 };
-    if (isLow && coveredShare > 0) sides[document.documentElement.dir === 'rtl' ? 'left' : 'right'] += sideWidth(pane.clientWidth);
     const margins = { top: Math.round(top), bottom: Math.round(bottom), left: Math.round(sides.left), right: Math.round(sides.right) };
     return toScreen(margins, quarter);
-  }, [coveredShare, topRef, bottomRef, quarter, isLow, sideWidth]);
-  const readMarginsRef = useRef(readMargins);
-  useLayoutEffect(() => { readMarginsRef.current = readMargins; }, [readMargins]);
+  }, [coveredShare, topRef, bottomRef, quarter, isLow]);
+  const isBesideRef = useRef(isBeside);
+  isBesideRef.current = isBeside;
+  /** What matters goes this far from the middle, so that the sheet can open beside the map without hiding it */
+  const shift = useRef(0);
+  const clearOfSheet = useCallback((): [number, number] => {
+    const width = containerRef.current?.parentElement?.clientWidth ?? 0;
+    const room = isLow && coveredShare > 0 ? Math.max(0, width / 2 - (width - sideWidth(width) - TAB_PX - IN_VIEW_PX)) : 0;
+    shift.current = document.documentElement.dir === 'rtl' ? room : -room;
+    return alongScreen(shift.current, quarter);
+  }, [isLow, coveredShare, sideWidth, quarter]);
+  /** What was put there, or else the middle of the map */
+  const focusOf = useCallback((map: maplibregl.Map): [number, number] => {
+    const { lng, lat } = map.getCenter();
+    return [lng + (shift.current * 360) / (map.transform.tileSize * 2 ** map.getZoom()), lat];
+  }, []);
+  /** For the map's own events, set once */
+  const measures = useRef({ readMargins, clearOfSheet });
+  useLayoutEffect(() => { measures.current = { readMargins, clearOfSheet }; }, [readMargins, clearOfSheet]);
 
   const turnPageRef = useRef<(next: Quarter) => void>(() => {});
 
@@ -378,13 +412,14 @@ export function MapLibreMap({
       isHome.current = false;
       opening.current = null;
       isLanded.current = false;
+      laying.current.until = 0;
       recorder.touch();
     };
     /** How things were when the fingers took the map */
-    let before: { isHome: boolean; quarter: Quarter } | null = null;
+    let before: { isHome: boolean; quarter: Quarter; center: [number, number] } | null = null;
     const placeByGesture = (e: object) => {
       if (!('originalEvent' in e && e.originalEvent)) return;
-      before ??= { isHome: isHome.current, quarter: quarterRef.current };
+      before ??= { isHome: isHome.current, quarter: quarterRef.current, center: focusOf(map) };
       place();
     };
     // At once: what follows measures the page
@@ -401,17 +436,23 @@ export function MapLibreMap({
       const bearing = map.getBearing();
       const { canTurn: isFree } = turnRef.current;
       const rest = restingBearing(bearing, isFree);
+      isSettling.current = true;
       turnPage(isFree ? quarterAt(rest) : 0);
+      isSettling.current = false;
       const now = quarterRef.current;
       // The whole world stays whole when the interface turns around it
       const staysHome = held !== null && held.isHome && held.quarter !== now;
+      const isTurned = held !== null && held.quarter !== now && !staysHome;
       if (staysHome) isHome.current = true;
       if (!staysHome && Math.abs(rest - bearing) < 0.05) return false;
-      const padding = readMarginsRef.current();
+      const padding = measures.current.readMargins();
       const container = map.getContainer();
-      const target = staysHome ? homeView(container, padding, now) : { center: map.unproject(middle(container, padding)) };
+      const target = staysHome ? homeView(container, padding, now) : { center: isTurned
+        // What was in the middle comes back there: the fingers turned the map around themselves
+        ? held.center
+        : map.unproject(middle(container, padding)) };
       nextMargins.current = padding;
-      map.easeTo({ ...target, bearing: rest, padding, duration: 450 });
+      map.easeTo({ ...target, bearing: rest, padding, duration: 450, ...(isTurned ? { offset: measures.current.clearOfSheet() } : {}) });
       nextMargins.current = null;
       return true;
     };
@@ -571,6 +612,25 @@ export function MapLibreMap({
   const wasCovered = useRef(false);
   const isBack = useRef(startsAt !== null);
   const movedFor = useRef<string | null>(null);
+  const lastCode = useRef<string | null>(null);
+  /** Beside a sheet: a country chosen out of sight comes into view, any other leaves the map where it is */
+  const reveal = useCallback((map: maplibregl.Map, center: [number, number], padding: Margins, always: boolean) => {
+    const pane = map.getContainer().parentElement!;
+    const { clientWidth: width, clientHeight: height } = pane;
+    const side = isBesideRef.current ? sideWidth(width) : 0;
+    const [from, to] = document.documentElement.dir === 'rtl' ? [side, width] : [0, width - side];
+    const { x, y } = map.project(center);
+    const at = quarter === 90 ? { x: width - y, y: x } : quarter === -90 ? { x: y, y: height - x } : { x, y };
+    const isSeen = at.x > from + IN_VIEW_PX && at.x < to - IN_VIEW_PX
+      && at.y > toInterface(padding, quarter).top && at.y < height - IN_VIEW_PX;
+    if (isSeen && !always) return;
+    let offset = clearOfSheet();
+    if (isBesideRef.current) {
+      shift.current = (from + to - width) / 2;
+      offset = alongScreen(shift.current, quarter);
+    }
+    map.easeTo({ center, padding, offset, duration: 500 });
+  }, [quarter, sideWidth, clearOfSheet]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -583,6 +643,9 @@ export function MapLibreMap({
     // The interface only turned: see below
     const reason = `${coveredShare}/${selectedCode ?? ''}`;
     if (movedFor.current === reason && !opening.current) return;
+    const isFirst = movedFor.current === null;
+    const isNewCode = selectedCode !== lastCode.current;
+    lastCode.current = selectedCode;
     movedFor.current = reason;
     const padding = readMargins();
     if (pilotRef.current) {
@@ -597,6 +660,12 @@ export function MapLibreMap({
     };
     if (opening.current) {
       openOn(map, opening.current, padding, quarter);
+    } else if (isLow) {
+      const center = selectedCode && isNewCode ? CENTERS[selectedCode] : undefined;
+      if (center) {
+        isHome.current = false;
+        reveal(map, center, padding, isFirst);
+      }
     } else if (coveredShare > 0) {
       const center = selectedCode ? CENTERS[selectedCode] : undefined;
       if (center) isHome.current = false;
@@ -605,33 +674,48 @@ export function MapLibreMap({
       moveTo({ ...(isHome.current ? homeView(map.getContainer(), padding, quarter) : {}), duration: 500 });
     }
     wasCovered.current = coveredShare > 0;
-  }, [coveredShare, selectedCode, readMargins, quarter]);
+  }, [coveredShare, selectedCode, readMargins, quarter, isLow, reveal]);
 
   // The year, the legend and the screen change size: the margins follow
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     const follow = (e?: { type?: string }) => {
+      if (isSettling.current) return;
       const container = map.getContainer();
       if (pilotRef.current) {
         // A move of the replay itself changes nothing to the margins
         if (!e || e.type !== 'moveend') pilotMargins.current = readMargins();
+        wasLaidFor.current = `${isLow}/${container.clientWidth}`;
         return;
       }
+      // The page has its new size, the map not yet: it says so once it has
+      if (map.transform.width !== container.clientWidth || map.transform.height !== container.clientHeight) return;
       const padding = readMargins();
       const fitted = [quarter, container.clientWidth, container.clientHeight, ...Object.values(padding)].join();
       if (map.isMoving() || fitted === fittedTo.current) return;
       fittedTo.current = fitted;
+      // A phone laid down changes width first, then layout
+      const laidFor = `${isLow}/${container.clientWidth}`;
+      const now = performance.now();
+      if (wasLaidFor.current !== '' && wasLaidFor.current !== laidFor) {
+        const focus = now < laying.current.until ? laying.current.focus : focusOf(map);
+        laying.current = { focus, until: now + LAYING_MS };
+      }
+      const isTurned = now < laying.current.until;
+      wasLaidFor.current = laidFor;
       if (opening.current) {
         openOn(map, opening.current, padding, quarter);
-      } else if (isHome.current && coveredShare === 0) {
+      } else if (isHome.current && (coveredShare === 0 || isLow)) {
         map.setPadding(padding);
         map.jumpTo(homeView(container, padding, quarter));
       } else if (!map.transform.isPaddingEqual(padding)) {
-        // The countries stay where they are, unless the new margins push them
-        const center = map.unproject(middle(container, padding));
+        // The countries stay where they are, unless the new margins push them. On a screen that was
+        // turned, what was in the middle stays there.
+        const center = isTurned ? laying.current.focus : map.unproject(middle(container, padding));
         map.setPadding(padding);
-        map.jumpTo({ center });
+        if (isTurned) map.easeTo({ center, offset: clearOfSheet(), duration: 0 });
+        else map.jumpTo({ center });
       }
     };
     const sizes = new ResizeObserver(() => follow());
@@ -646,14 +730,14 @@ export function MapLibreMap({
       map.off('resize', follow);
       map.off('moveend', follow);
     };
-  }, [coveredShare, readMargins, topRef, bottomRef, quarter]);
+  }, [coveredShare, readMargins, topRef, bottomRef, quarter, isLow, clearOfSheet, focusOf]);
 
   /** The replay is over, or the visitor took over */
   const release = (map: maplibregl.Map, over: Pilot) => {
     record(map, quarterRef.current);
     const { landing } = over;
     const side = quarterRef.current;
-    const padding = readMarginsRef.current();
+    const padding = measures.current.readMargins();
     if (!landing) {
       // The visitor took over: the address holds the place they are at
       keepView(boundsAround(map.getCenter(), map.getZoom(), sizeOf(map.getContainer(), side), toInterface(paddingOf(map), side)), map.getBearing());
@@ -685,7 +769,7 @@ export function MapLibreMap({
     map.stop();
     let shown = '';
     let margins = { from: paddingOf(map), to: paddingOf(map), since: -Infinity };
-    pilotMargins.current = margins.to = readMarginsRef.current();
+    pilotMargins.current = margins.to = measures.current.readMargins();
     margins.from = margins.to;
     let ratio: { value: number; at: number } | null = null;
     let frame = 0;
