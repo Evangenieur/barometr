@@ -32,6 +32,8 @@ import { getDomain } from '@/lib/domains/registry';
 import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
 import { getCurrentYears, getSeriesInfo, GLOBAL_PAST, loadArchive } from '@/lib/history';
 import { MotionContext } from '@/lib/motion';
+import { useRecorder } from '@/lib/replay/useRecorder';
+import { useReplay } from '@/lib/replay/useReplay';
 import { useTimeline } from '@/lib/useTimeline';
 import type { OutlookYear } from '@/lib/outlook';
 import { Info, Trophy } from 'lucide-react';
@@ -57,7 +59,7 @@ const DESKTOP = '(min-width: 1024px) and (min-height: 500px)';
 // ─── Inner app (uses NavigationContext) ───────────────────────────────────────
 
 function MapAppInner() {
-  const { nav, setDomain, setIndicator, setView, setCountry, setYear, locale, isReady } = useNavigation();
+  const { nav, setDomain, setIndicator, setView, setCountry, changeNav, setYear, locale, isReady } = useNavigation();
 
   // Back from the About page: everything as it was left, unless the address asks for another view
   const [left] = useState(() => {
@@ -67,7 +69,22 @@ function MapAppInner() {
   useEffect(forgetMap, []);
   // A shared link can hold a part of the map
   const [linkView] = useState(() => (left ? null : openingView()));
-  const [startBearing] = useState(() => restingBearing(left ? left.camera?.bearing ?? 0 : linkView ? currentAngle() : 0, isUpright()));
+  // Or what someone did while the years played, shown again before the map settles on that part
+  const replay = useReplay(left === null, {
+    changeNav,
+    onStart: () => {
+      setMobileStatsOpen(false);
+      setInfoOpen(false);
+    },
+    onNav: (next) => {
+      if (next.domainId !== nav.domainId || next.indicatorId !== nav.indicatorId) keepPanel.current = true;
+      if (next.countryCode !== null && next.countryCode !== nav.countryCode) setTucked(false);
+    },
+  });
+  const [startBearing] = useState(() => restingBearing(
+    left ? left.camera?.bearing ?? 0 : replay.replay ? replay.replay.keys[0]!.bearing : linkView ? currentAngle() : 0,
+    isUpright()
+  ));
   const { orientation, canTurn, setQuarter } = useOrientation(startBearing);
   const { quarter, isLow } = orientation;
   // On a low screen the open panel steps aside, leaving its tab, each time the interface turns
@@ -178,7 +195,15 @@ function MapAppInner() {
 
   // Past years: played when a map opens, once it is drawn and the menu no longer covers it
   const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isMobileSidebarOpen || !isMapReady || !isDetailReady, { year: nav.year, setYear },
-    left && left.year !== null ? { view: `${left.nav.domainId ?? ''}/${left.nav.indicatorId ?? ''}`, year: left.year, isPlaying: left.isPlaying } : null);
+    left && left.year !== null ? { view: `${left.nav.domainId ?? ''}/${left.nav.indicatorId ?? ''}`, year: left.year, isPlaying: left.isPlaying } : null,
+    replay.isOn);
+  replay.live.current = { nav, timeline, status: historyStatus, isReady: isReady && isMapReady };
+  useRecorder(timeline, nav, replay.isOn);
+  // At the end of a replay, the button of the dial shows it all again
+  const dial = useMemo(
+    () => (timeline && replay.restart && timeline.isLatest && !timeline.isPlaying ? { ...timeline, toggle: replay.restart } : timeline),
+    [timeline, replay.restart]
+  );
   const latestFrame = timeline?.frames[timeline.frames.length - 1];
   const pastFrame = timeline && timeline.mapFrame !== latestFrame ? timeline.mapFrame : null;
   // The panels follow the dial without holding back the map: a slow phone skips some of their years.
@@ -442,6 +467,7 @@ function MapAppInner() {
       pastGlobal={nav.domainId === null ? panelFrame : null}
       globalNote={timeline ? globalNote(panelFrame !== null) : null}
       isMapReady={isMapReady}
+      isReplaying={replay.isOn}
       onClose={closeCountryPanel}
       onFigureSelect={openFigure}
       onDomainSelect={openDomain}
@@ -518,7 +544,8 @@ function MapAppInner() {
             onCountryClick={handleCountryClick}
             selectedCode={nav.countryCode}
             startsAt={left?.camera ?? null}
-            opensOn={linkView}
+            opensOn={replay.isOn ? null : linkView}
+            pilot={replay.pilot}
             onMove={(next) => { camera.current = next; }}
             locale={locale}
             {...(rawValueMap !== undefined ? { rawValueMap: pastFrame?.rawValues ?? rawValueMap } : {})}
@@ -529,7 +556,7 @@ function MapAppInner() {
           <div ref={mapTopRef} data-turns className={cn('map-overlay map-overlay-top low:transition-[left,right] low:duration-[420ms]', rightPanel === 'stats' && yearFilter && 'lg:hidden')}
             // Between the logo and the panel beside the map
             style={isLow ? { [localeInfo(locale).dir === 'rtl' ? 'left' : 'right']: isBeside ? SIDE_SHEET : '0px' } : undefined}>
-            {timeline && <MapTimeline timeline={timeline} reducedMotion={reducedMotion} note={globalNote(!timeline.isLatest)} locale={locale} />}
+            {dial && <MapTimeline timeline={dial} reducedMotion={reducedMotion} note={globalNote(!dial.isLatest)} locale={locale} />}
             {!timeline && <div className={TOP_STRIP} />}
             {/* The year never leaves its place, whether or not there are others to turn to */}
             {!timeline && outlookYear === null && currentYears && <MapYear status={historyStatus} years={currentYears} onRetry={retry} locale={locale} />}

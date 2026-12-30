@@ -23,6 +23,8 @@ const ADDRESS_MS = 300;
  * screen refresh, so that it neither waits for the panels nor stops at each edition of a series.
  */
 export interface Clock {
+  /** When play was asked for: the first year stays a while before the others pass */
+  setAt: number;
   startedAt: number;
   from: number;
   yearMs: number;
@@ -88,7 +90,9 @@ export function useTimeline(
   hidden: boolean,
   address: { year: number | null; setYear: (year: number | null) => void },
   /** Takes the dial up again where the visitor left it, instead of playing from the start */
-  left: { view: string; year: number; isPlaying: boolean } | null = null
+  left: { view: string; year: number; isPlaying: boolean } | null = null,
+  /** Someone else turns the dial: nothing plays by itself when a view opens */
+  isDriven = false
 ): TimelineState {
   const view = `${domainId ?? ''}/${indicatorId ?? ''}`;
   const available = hasHistory(domainId, indicatorId);
@@ -102,6 +106,8 @@ export function useTimeline(
   const { year: askedYear, setYear } = address;
   const leftRef = useRef(left);
   const isArrival = useRef(left === null);
+  const drivenRef = useRef(isDriven);
+  drivenRef.current = isDriven;
   /** Where the animation stops, before the latest year */
   const [stopAt, setStopAt] = useState<number | null>(null);
   const stopRef = useRef(stopAt);
@@ -122,11 +128,11 @@ export function useTimeline(
         const asked = wanted === null ? -1 : frames.findLastIndex((f) => f.year <= wanted);
         const arrives = isArrival.current && asked > 0;
         isArrival.current = false;
-        const autoplay = (back?.isPlaying ?? (asked === -1 || arrives)) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const autoplay = !drivenRef.current && (back?.isPlaying ?? (asked === -1 || arrives)) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         setLoaded({ view, frames });
         const plays = autoplay && arrives;
         setStopAt(plays ? asked : null);
-        setPosition(settled(asked !== -1 && !plays ? asked : autoplay ? 0 : frames.length - 1));
+        setPosition(settled(asked !== -1 && !plays ? asked : autoplay || drivenRef.current ? 0 : frames.length - 1));
         setPlaying(autoplay && frames.length > 1);
       },
       () => { if (!stale) setLoaded({ view, frames: null }); }
@@ -145,6 +151,9 @@ export function useTimeline(
   const indexRef = useRef(index);
   indexRef.current = index;
 
+  /** The next year, while playing: called off at once by a stop, or it could still pass before the page is drawn again */
+  const timerRef = useRef<ReturnType<typeof setTimeout>>();
+
   // A slow phone skips years rather than play for longer
   useEffect(() => {
     if (!isPlaying || hidden || !frames || last < 1) return;
@@ -153,13 +162,14 @@ export function useTimeline(
     if (start >= end) { setPlaying(false); return; }
     const from = frames[start]!.year;
     const span = frames[last]!.year - frames[0]!.year;
+    const setAt = performance.now();
     const running: Clock = {
-      startedAt: performance.now() + (start === 0 ? FIRST_FRAME_MS : 0),
+      setAt,
+      startedAt: setAt + (start === 0 ? FIRST_FRAME_MS : 0),
       from,
       yearMs: Math.min(MAX_YEAR_MS, Math.max(MIN_YEAR_MS, DURATION_MS / span)),
     };
     const dueAt = (i: number) => running.startedAt + (frames[i]!.year - from) * running.yearMs;
-    let timer: ReturnType<typeof setTimeout>;
     let panelDue = -Infinity;
     const advance = () => {
       const now = performance.now();
@@ -182,17 +192,18 @@ export function useTimeline(
         panel = { index: ahead, ms: panelDue - now, playing: true };
       }
       setPosition((p) => ({ index: next, toward: next + 1, panel: panel ?? p.panel, fadeMs: due - now }));
-      timer = setTimeout(advance, due - now);
+      timerRef.current = setTimeout(advance, due - now);
     };
     setClock(running);
-    timer = setTimeout(advance, Math.max(0, running.startedAt - performance.now()));
+    timerRef.current = setTimeout(advance, Math.max(0, running.startedAt - performance.now()));
     return () => {
-      clearTimeout(timer);
+      clearTimeout(timerRef.current);
       setClock(null);
     };
   }, [isPlaying, hidden, frames, last, stopAt]);
 
   const seek = useCallback((next: number) => {
+    clearTimeout(timerRef.current);
     setPlaying(false);
     setStopAt(null);
     setPosition(settled(next));
@@ -200,6 +211,7 @@ export function useTimeline(
 
   const toggle = useCallback(() => {
     if (isPlaying) {
+      clearTimeout(timerRef.current);
       // Stops on the nearest year with figures
       const year = clock ? yearAt(clock, performance.now()) : -Infinity;
       setPosition((p) => {

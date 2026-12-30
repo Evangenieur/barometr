@@ -1,0 +1,252 @@
+/**
+ * What the visitor did while the years played: one stack of actions per year at most, written as short as possible in the part of the address
+ * after the # sign: it never reaches the server. The rest of the address is the view they ended on.
+ * Links live longer than code: never change what a VERSION means, add another one.
+ */
+import { getAllDomains } from '@/lib/domains/registry';
+import { MARK_SEPARATOR } from '@/lib/marks';
+import { BitReader, BitWriter } from '@/lib/replay/bits';
+import { pickKeys, rounded, STEP, worldPx } from '@/lib/replay/path';
+import type { NavState } from '@/lib/domains/types';
+import type { Key, Pose } from '@/lib/replay/path';
+
+const VERSION = 1;
+const PARAM = 'r=';
+/** Longer addresses get cut by some messaging apps */
+const MAX_LENGTH = 800;
+/** Part of the screen's half diagonal by which the replayed map can stray */
+const TOLERANCE = 0.014;
+
+/** Room left to the map by the sheet, the year and the legend, in px */
+export interface FrameSize { width: number; height: number }
+
+/** All that happened in one year of the dial: the view it left, and the room the panels left to the map */
+export interface Stack { year: number; nav: NavState; frame: FrameSize }
+
+export interface Replay {
+  /** The first one is the start; each holds the whole view, whatever changed that year */
+  stacks: Stack[];
+  keys: Key[];
+}
+/** As recorded: one position per year, from the year of the first stack */
+export interface Recorded { stacks: Stack[]; positions: Pose[] }
+
+// ─── Names ───────────────────────────────────────────────────────────────────
+
+const HASH_BITS = 16;
+const MIX = 'mix-';
+
+function hashOf(text: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return (hash ^ (hash >>> 16)) & 0xffff;
+}
+
+/** Not their place in a list, which moves when an indicator is added. 'd-…' for a domain, 'i-…' for an indicator. */
+let names: Map<number, string> | null = null;
+function namesByHash(): Map<number, string> {
+  if (names) return names;
+  names = new Map();
+  const all = ['value', 'rank', 'score', 'global', ...getAllDomains().flatMap(({ definition }) =>
+    [`d-${definition.id}`, ...definition.indicators.map((i) => `i-${i.id}`)])];
+  for (const name of all) if (!names.has(hashOf(name))) names.set(hashOf(name), name);
+  return names;
+}
+
+function writeName(out: BitWriter, name: string): void {
+  const hash = hashOf(name);
+  const isShort = namesByHash().get(hash) === name;
+  out.flag(isShort);
+  if (isShort) { out.bits(hash, HASH_BITS); return; }
+  out.natural(name.length, 4);
+  for (const letter of name) out.bits(letter.charCodeAt(0) & 127, 7);
+}
+function readName(input: BitReader): string {
+  if (input.flag()) {
+    const name = namesByHash().get(input.bits(HASH_BITS));
+    // Withdrawn since: the view the link ends on shows instead
+    if (!name) throw new Error('Unknown name');
+    return name;
+  }
+  const name = Array.from({ length: input.natural(4) }, () => String.fromCharCode(input.bits(7))).join('');
+  if (!/^[\w.-]+$/.test(name)) throw new Error('Not a name');
+  return name;
+}
+
+function writeNames(out: BitWriter, list: string[]): void {
+  out.natural(list.length, 0);
+  list.forEach((name) => writeName(out, name));
+}
+const readNames = (input: BitReader): string[] => Array.from({ length: input.natural(0) }, () => readName(input));
+
+function writeView(out: BitWriter, domainId: string | null, indicatorId: string | null): void {
+  out.flag(domainId !== null);
+  if (domainId === null) return;
+  const isMix = domainId.startsWith(MIX);
+  out.flag(isMix);
+  if (isMix) { writeNames(out, domainId.slice(MIX.length).split(MARK_SEPARATOR)); return; }
+  writeName(out, `d-${domainId}`);
+  out.flag(indicatorId !== null);
+  if (indicatorId !== null) writeName(out, `i-${indicatorId}`);
+}
+function readView(input: BitReader): { domainId: string | null; indicatorId: string | null } {
+  if (!input.flag()) return { domainId: null, indicatorId: null };
+  if (input.flag()) return { domainId: MIX + readNames(input).join(MARK_SEPARATOR), indicatorId: null };
+  const domainId = readName(input).slice(2);
+  return { domainId, indicatorId: input.flag() ? readName(input).slice(2) : null };
+}
+
+const BASE_YEAR = 1990;
+function writeCountry(out: BitWriter, code: string | null): void {
+  const known = code !== null && /^[A-Z]{2}$/.test(code);
+  out.flag(known);
+  if (known) for (const letter of code) out.bits(letter.charCodeAt(0) - 65, 5);
+}
+function readCountry(input: BitReader): string | null {
+  if (!input.flag()) return null;
+  return String.fromCharCode(65 + input.bits(5), 65 + input.bits(5));
+}
+
+const FRAME_PX = 8;
+function writeFrame(out: BitWriter, { width, height }: FrameSize): void {
+  out.natural(width / FRAME_PX, 6);
+  out.natural(height / FRAME_PX, 6);
+}
+const readFrame = (input: BitReader): FrameSize =>
+  ({ width: Math.max(1, input.natural(6)) * FRAME_PX, height: Math.max(1, input.natural(6)) * FRAME_PX });
+
+// ─── The whole ───────────────────────────────────────────────────────────────
+
+/** The first key is written from here */
+const ORIGIN: Pose = { x: 0.5, y: 0.5, zoom: 1, bearing: 0 };
+
+const isSameFrame = (a: FrameSize, b: FrameSize) => Math.abs(a.width - b.width) < FRAME_PX && Math.abs(a.height - b.height) < FRAME_PX;
+const isSameView = (a: NavState, b: NavState) => a.domainId === b.domainId && a.indicatorId === b.indicatorId;
+
+/** Each name in turn takes the circle off, or adds it at the end */
+const toggleAll = (marks: string[], names: string[]) =>
+  names.reduce((list, name) => (list.includes(name) ? list.filter((m) => m !== name) : [...list, name]), marks);
+
+/** What to toggle to get from one list to the other. Their order counts, the last circle decides the colours: a mark moved to the end is there twice. */
+function togglesBetween(before: string[], after: string[]): string[] {
+  const kept = before.filter((m) => after.includes(m));
+  let same = 0;
+  while (same < kept.length && kept[same] === after[same]) same++;
+  return [...before.filter((m) => !after.includes(m)), ...kept.slice(same), ...after.slice(same)];
+}
+
+/** Only what the year changed */
+function writeNav(out: BitWriter, nav: NavState, before: NavState): void {
+  const isOther = nav.countryCode !== before.countryCode;
+  out.flag(isOther);
+  if (isOther) writeCountry(out, nav.countryCode);
+  out.flag(!isSameView(nav, before));
+  if (!isSameView(nav, before)) writeView(out, nav.domainId, nav.indicatorId);
+  out.flag(nav.showsValues);
+  writeNames(out, togglesBetween(before.marks, nav.marks));
+}
+function readNavChange(input: BitReader, before: NavState, year: number | null): NavState {
+  const countryCode = input.flag() ? readCountry(input) : before.countryCode;
+  const view = input.flag() ? readView(input) : { domainId: before.domainId, indicatorId: before.indicatorId };
+  const showsValues = input.flag();
+  return { ...view, countryCode, year, showsValues, marks: toggleAll(before.marks, readNames(input)) };
+}
+const isSameNav = (a: NavState, b: NavState) =>
+  isSameView(a, b) && a.countryCode === b.countryCode && a.showsValues === b.showsValues && togglesBetween(a.marks, b.marks).length === 0;
+
+const EMPTY: NavState = { domainId: null, indicatorId: null, countryCode: null, year: null, marks: [], showsValues: false };
+
+function write({ stacks, positions }: Recorded, tolerance: number): string {
+  const out = new BitWriter();
+  out.bits(VERSION, 3);
+  const { year: first, nav: start, frame: firstFrame } = stacks[0]!;
+  out.signed(first - BASE_YEAR, 5);
+  // null: from the first year of the dial, whichever it is by then
+  out.flag(start.year !== null);
+
+  const reach = Math.hypot(firstFrame.width, firstFrame.height) / 2;
+  const keys = new Map(pickKeys(positions, first, reach, tolerance * reach).map((key) => [key.year, key]));
+  let nav = EMPTY;
+  let frame: FrameSize = { width: 0, height: 0 };
+  let pose: Pose = ORIGIN;
+  let year = first - 1;
+  const changes = new Map<number, Stack>();
+  let seen: Stack | null = null;
+  for (const stack of stacks) {
+    if (!seen || !isSameNav(stack.nav, seen.nav) || !isSameFrame(stack.frame, seen.frame)) changes.set(stack.year, seen = stack);
+  }
+  const years = [...new Set([...keys.keys(), ...changes.keys()])].sort((a, b) => a - b);
+  out.natural(years.length, 3);
+  for (const next of years) {
+    const [key, stack] = [keys.get(next), changes.get(next)];
+    out.natural(next - year - 1, 1);
+    year = next;
+    out.flag(key !== undefined);
+    if (key) {
+      const { key: read, steps } = rounded(key, pose);
+      pose = read;
+      out.signed(steps.zoom, 2);
+      out.signed(steps.x, 4);
+      out.signed(steps.y, 4);
+      out.flag(steps.bearing !== 0);
+      if (steps.bearing !== 0) out.signed(steps.bearing, 4);
+    }
+    out.flag(stack !== undefined);
+    if (stack) {
+      writeNav(out, stack.nav, nav);
+      nav = stack.nav;
+      const isResized = !isSameFrame(stack.frame, frame);
+      out.flag(isResized);
+      if (isResized) writeFrame(out, frame = stack.frame);
+    }
+  }
+  return out.toString();
+}
+
+/** Many years with something in each follow the gestures less closely, rather than make the address too long */
+export function encodeReplay(recorded: Recorded): string {
+  let text = '';
+  for (let tolerance = TOLERANCE; tolerance < 0.3; tolerance *= 1.6) {
+    text = write(recorded, tolerance);
+    if (text.length <= MAX_LENGTH) break;
+  }
+  return PARAM + text;
+}
+
+/** null: no replay in this address, or one that can't be read; the link still opens on its view */
+export function decodeReplay(hash: string): Replay | null {
+  const text = hash.replace(/^#/, '');
+  if (!text.startsWith(PARAM)) return null;
+  try {
+    const input = new BitReader(text.slice(PARAM.length));
+    if (input.bits(3) !== VERSION) return null;
+    let year = BASE_YEAR + input.signed(5);
+    const startYear = input.flag() ? year : null;
+    year--;
+    const stacks: Stack[] = [];
+    const keys: Key[] = [];
+    let nav = EMPTY;
+    let frame: FrameSize = { width: 0, height: 0 };
+    let pose: Pose = ORIGIN;
+    for (let left = input.natural(3); left > 0; left--) {
+      year += input.natural(1) + 1;
+      if (input.flag()) {
+        const zoom = pose.zoom + input.signed(2) * STEP.zoom;
+        const unit = STEP.px / worldPx(zoom);
+        const x = pose.x + input.signed(4) * unit;
+        const y = pose.y + input.signed(4) * unit;
+        const bearing = pose.bearing + (input.flag() ? input.signed(4) * STEP.bearing : 0);
+        pose = { x, y, zoom, bearing };
+        keys.push({ year, ...pose });
+      }
+      if (input.flag()) {
+        nav = readNavChange(input, nav, stacks.length === 0 ? startYear : year);
+        if (input.flag()) frame = readFrame(input);
+        stacks.push({ year, nav, frame });
+      }
+    }
+    return keys.length > 0 && stacks.length > 0 ? { stacks, keys } : null;
+  } catch {
+    return null;
+  }
+}

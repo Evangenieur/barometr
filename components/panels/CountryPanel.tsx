@@ -99,6 +99,8 @@ interface CountryPanelProps {
   globalNote: string | null;
   /** The map is drawn: the circles of a shared link can be drawn too */
   isMapReady: boolean;
+  /** A replay leads: the figures it circles come into view */
+  isReplaying: boolean;
   onClose: () => void;
   /** Shows a figure on the map; null, null: the global score */
   onFigureSelect: (domainId: string | null, indicatorId: string | null) => void;
@@ -117,6 +119,7 @@ export const CountryPanel = memo(function CountryPanel({
   pastGlobal,
   globalNote,
   isMapReady,
+  isReplaying,
   onClose,
   onFigureSelect,
   onDomainSelect,
@@ -235,6 +238,26 @@ export const CountryPanel = memo(function CountryPanel({
     };
     reveal();
   }, [linkMarks]);
+
+  // During a replay, each row comes into view as it is circled
+  const seenMarks = useRef(marks);
+  useEffect(() => {
+    const added = marks.filter((id) => isRowMark(id) && !seenMarks.current.includes(id));
+    seenMarks.current = marks;
+    if (!isReplaying || added.length === 0) return;
+    setExpandedDomains((open) => new Set([...open, ...getDomainsWith(added)]));
+    // Once the panel has its new shape
+    const timer = setTimeout(() => {
+      const box = scroller.current;
+      const row = box?.querySelector(`[data-mark="${added[added.length - 1]}"]`);
+      if (!box || !row) return;
+      box.scrollBy({ top: middleGap(quarter, row.getBoundingClientRect(), box.getBoundingClientRect()), behavior: 'smooth' });
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [marks, isReplaying, quarter]);
+  useEffect(() => {
+    if (isReplaying) setDisplay(showsValues ? 'value' : 'rank');
+  }, [isReplaying, showsValues]);
 
   // The top of the panel changes with the view: the row under the finger stays where it is
   const touched = useRef<{ row: Element; box: DOMRect } | null>(null);

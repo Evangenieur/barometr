@@ -27,6 +27,9 @@ const SOUTH = yOfLat(-56);
 const freeWidth = (size: Size, { left, right }: Margins): number => Math.max(1, size.width - left - right);
 const freeHeight = (size: Size, { top, bottom }: Margins): number => Math.max(1, size.height - top - bottom);
 
+/** What the interface leaves to the map */
+export const freeSize = (size: Size, margins: Margins): Size => ({ width: freeWidth(size, margins), height: freeHeight(size, margins) });
+
 /** Zoom at which the land fills the height between the margins, without showing any country twice */
 function zoomOfWholeLand(size: Size, margins: Margins): number {
   const world = Math.max(size.width, freeHeight(size, margins) / (SOUTH - NORTH));
