@@ -8,7 +8,7 @@ import { Flag } from '@/components/ui/Flag';
 import { CountryRankingList } from '@/components/panels/CountryRankingList';
 import { AGGREGATE_DATA } from '@/lib/aggregate';
 import { getDomain, getDomainForIndicator } from '@/lib/domains/registry';
-import { useFavorites } from '@/lib/favorites';
+import { useFavorites, useFavoritesOpen } from '@/lib/favorites';
 import { cn } from '@/lib/utils/cn';
 import { countryName } from '@/lib/utils/countries';
 import { formatValue } from '@/lib/utils/format';
@@ -81,6 +81,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
 
   // Starred countries, best rank first; those without a figure here stay listed, at the end
   const favoriteCodes = useFavorites();
+  const [showFavorites, toggleFavorites] = useFavoritesOpen();
   const favorites = [
     ...rankedCountries.filter((c) => favoriteCodes.includes(c.geoCode)),
     ...AGGREGATE_DATA
@@ -168,15 +169,27 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
           <div className="py-1">
             {rankingNote && <p className="px-4 pt-1 pb-0.5 text-2xs text-text-muted first-letter:uppercase">{rankingNote}</p>}
             {favorites.length > 0 && (
-              <div className="mb-1 pb-1 border-b border-border-subtle bg-base" role="group" aria-label={ui('favorites', locale)}>
-                <p className="px-4 pt-1.5 pb-0.5 text-xs text-text-muted">{ui('favorites', locale)}</p>
-                <CountryRankingList
-                  entries={favorites}
-                  ranking={rankedCountries}
-                  activeCountryCode={activeCountryCode}
-                  onCountrySelect={onCountrySelect}
-                  locale={locale}
-                />
+              <div className="mb-1 border-b border-border-subtle bg-base" role="group" aria-label={ui('favorites', locale)}>
+                <button
+                  onClick={toggleFavorites}
+                  className="w-full h-[34px] flex items-center gap-2 px-4 text-left text-xs text-text-secondary hover:bg-elevated hover:text-text-primary transition-colors"
+                  aria-expanded={showFavorites}
+                >
+                  {ui('favorites', locale)}
+                  <span className="text-text-muted tabular-nums">{favorites.length}</span>
+                  <ChevronDown size={14} className={cn('text-text-muted transition-transform', !showFavorites && '-rotate-90')} aria-hidden="true" />
+                </button>
+                {showFavorites && (
+                  <div className="pb-1">
+                    <CountryRankingList
+                      entries={favorites}
+                      ranking={rankedCountries}
+                      activeCountryCode={activeCountryCode}
+                      onCountrySelect={onCountrySelect}
+                      locale={locale}
+                    />
+                  </div>
+                )}
               </div>
             )}
             <CountryRankingList

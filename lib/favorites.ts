@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 const KEY = 'barometr.favorites';
 const EMPTY: string[] = [];
@@ -42,4 +42,25 @@ export function toggleFavorite(geoCode: string): void {
     localStorage.setItem(KEY, JSON.stringify(favorites));
   } catch { /* storage blocked: the list lasts for this visit */ }
   listeners.forEach((l) => l());
+}
+
+const OPEN_KEY = 'barometr.favorites.open';
+let isOpen = false;
+
+/** Whether the favourites are unfolded in the rankings: folded at first, then as last left on this device */
+export function useFavoritesOpen(): [boolean, () => void] {
+  const [open, setOpen] = useState(() => {
+    try {
+      isOpen = localStorage.getItem(OPEN_KEY) === '1';
+    } catch { /* storage blocked: the choice lasts for this visit */ }
+    return isOpen;
+  });
+  const toggle = () => {
+    isOpen = !open;
+    setOpen(isOpen);
+    try {
+      localStorage.setItem(OPEN_KEY, isOpen ? '1' : '0');
+    } catch { /* storage blocked: the choice lasts for this visit */ }
+  };
+  return [open, toggle];
 }
