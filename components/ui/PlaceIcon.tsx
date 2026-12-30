@@ -71,6 +71,8 @@ const LAST: Record<Locale, ReactNode> = {
   zh: SNAIL,
 };
 
+const STROKES = { fill: 'currentColor', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
+
 interface PlaceIconProps {
   place: Place | null;
   size: number;
@@ -78,29 +80,45 @@ interface PlaceIconProps {
   locale: Locale;
 }
 
-/** Cup of the first three, or mark of the last. Always there, so that it can fade in and out without moving anything. */
+/** Cup of the first three. Always there, so that it can fade in and out without moving anything. */
 export function PlaceIcon({ place, size, className, locale }: PlaceIconProps) {
-  // The cup keeps its metal while it fades
+  const isShown = isCup(place);
+  // It keeps its metal while it fades
   const cup = useRef<1 | 2 | 3>(1);
-  if (place !== null && place !== 'last') cup.current = place;
-  const layers = [
-    { id: 'cup',  isShown: place !== null && place !== 'last', color: CUPS[cup.current].color, key: CUPS[cup.current].key, drawing: CUP },
-    { id: 'last', isShown: place === 'last', color: LAST_COLOR, key: 'lastPlace', drawing: LAST[locale] },
-  ] as const;
+  if (isShown) cup.current = place;
+  const { color, key } = CUPS[cup.current];
   return (
     <span className={cn('relative inline-block flex-shrink-0', className)} style={{ width: size, height: size }}>
-      {layers.map(({ id, isShown, color, key, drawing }) => (
-        <span
-          key={id}
-          className={cn('absolute inset-0 transition duration-300 motion-reduce:transition-none', isShown ? 'place-in' : 'opacity-0 scale-50')}
-          style={{ color }}
-          {...(isShown ? { role: 'img', 'aria-label': ui(key, locale), title: ui(key, locale) } : { 'aria-hidden': true })}
-        >
-          <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            {drawing}
-          </svg>
-        </span>
-      ))}
+      <span
+        className={cn('absolute inset-0 transition duration-300 motion-reduce:transition-none', isShown ? 'place-in' : 'opacity-0 scale-50')}
+        style={{ color }}
+        {...(isShown ? { role: 'img', 'aria-label': ui(key, locale), title: ui(key, locale) } : { 'aria-hidden': true })}
+      >
+        <svg viewBox="0 0 24 24" width={size} height={size} {...STROKES}>{CUP}</svg>
+      </span>
+    </span>
+  );
+}
+
+export const isCup = (place: Place | null): place is 1 | 2 | 3 => place !== null && place !== 'last';
+
+const SPARKS = 'M7 3 2.5 1M6 8H1M7 13l-4.5 2';
+
+/** Around the rank: when it becomes the last one, its mark drops onto the figure, rocks, and flies off */
+export function LastMark({ place, locale, children }: { place: Place | null; locale: Locale; children: ReactNode }) {
+  return (
+    <span className="relative inline-block">
+      {children}
+      {place === 'last' && (
+        <>
+          <span className="sr-only"> {ui('lastPlace', locale)} </span>
+          <span className="last-mark" style={{ color: LAST_COLOR }} aria-hidden="true">
+            <svg viewBox="0 0 24 24" className="last-hat" {...STROKES}>{LAST[locale]}</svg>
+            <svg viewBox="0 0 8 16" className="last-spark end-full" {...STROKES}><path d={SPARKS} pathLength={1} /></svg>
+            <svg viewBox="0 0 8 16" className="last-spark start-full -scale-x-100" {...STROKES}><path d={SPARKS} pathLength={1} /></svg>
+          </span>
+        </>
+      )}
     </span>
   );
 }

@@ -6,7 +6,7 @@ import { DomainIcon } from '@/components/ui/DomainIcon';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { Flag } from '@/components/ui/Flag';
 import { Markable, MarksContext } from '@/components/ui/Markable';
-import { PlaceIcon } from '@/components/ui/PlaceIcon';
+import { isCup, LastMark, PlaceIcon } from '@/components/ui/PlaceIcon';
 import { RankText } from '@/components/ui/RankText';
 import { Rolling, RollingRank, wholeNumber, wholeYear } from '@/components/ui/Rolling';
 import { ScoreBar } from '@/components/ui/ScoreBar';
@@ -52,7 +52,7 @@ function Rank({ position, locale }: RankProps) {
   return (
     <span dir="ltr">
       <span className={cn('font-semibold text-text-primary', COLOR_GLIDE)} style={{ color: rankColor(position) }}>
-        <RollingRank rank={position?.rank ?? null} bare locale={locale} />
+        <LastMark place={placeOf(position)} locale={locale}><RollingRank rank={position?.rank ?? null} bare locale={locale} /></LastMark>
       </span>
       {/* Fixed width: the slashes line up from one row to the next */}
       <span className="inline-block w-[26px] text-start text-2xs font-normal text-text-secondary">
@@ -361,6 +361,7 @@ export const CountryPanel = memo(function CountryPanel({
                       <RankText
                         rank={activeView.position?.rank ?? null}
                         total={activeView.position?.total ?? null}
+                        place={placeOf(activeView.position)}
                         rankClassName={cn('font-semibold text-text-primary', COLOR_GLIDE)}
                         rankStyle={{ color: rankColor(activeView.position) }}
                         locale={locale}
@@ -428,6 +429,7 @@ export const CountryPanel = memo(function CountryPanel({
                     <RankText
                       rank={globalPosition?.rank ?? null}
                       total={globalPosition?.total ?? null}
+                      place={placeOf(globalPosition)}
                       label="rankOfRanked"
                       rankClassName={cn('font-semibold', COLOR_GLIDE)}
                       rankStyle={{ color: rankColor(globalPosition) }}
@@ -521,9 +523,9 @@ export const CountryPanel = memo(function CountryPanel({
                           className="relative flex items-center gap-2 flex-shrink-0 h-full"
                         >
                           <span className={cn('absolute end-0 text-2xs text-text-muted', whenShown(domainScore === undefined))} aria-hidden={domainScore !== undefined}>–</span>
-                          {/* A cup or a last place says it all: its mark takes the place of the bar */}
+                          {/* A cup says it all: it takes the place of the bar */}
                           <span className={cn('relative flex items-center', display === 'rank' ? 'w-[28px]' : 'w-[48px]')}>
-                            <ScoreBar score={domainScore ?? 0} className={cn('w-full', whenShown(domainScore !== undefined && domainPlace === null))} />
+                            <ScoreBar score={domainScore ?? 0} className={cn('w-full', whenShown(domainScore !== undefined && !isCup(domainPlace)))} />
                             <PlaceIcon place={domainPlace} size={18} className="!absolute end-0" locale={locale} />
                           </span>
                           <span className={cn('text-end font-semibold text-text-primary tabular-nums', display === 'rank' ? 'w-[62px]' : 'w-[24px]', whenShown(domainScore !== undefined))}>
@@ -572,7 +574,7 @@ export const CountryPanel = memo(function CountryPanel({
                               onClick={() => onFigureSelect(definition.id, ind.id)}
                             >
                               <span className="relative w-[15px] flex justify-center pt-[5px] flex-shrink-0">
-                                <span className={cn('w-[7px] h-[7px] rounded-[2px] transition duration-300 motion-reduce:transition-none', indPlace && 'opacity-0')} style={{ backgroundColor: getScoreColor(indScore) }} aria-hidden="true" />
+                                <span className={cn('w-[7px] h-[7px] rounded-[2px] transition duration-300 motion-reduce:transition-none', isCup(indPlace) && 'opacity-0')} style={{ backgroundColor: getScoreColor(indScore) }} aria-hidden="true" />
                                 <PlaceIcon place={indPlace} size={16} className="!absolute top-0" locale={locale} />
                               </span>
                               <span className="flex-1 min-w-0 text-text-secondary">
