@@ -23,7 +23,7 @@
   "A score out of 100": "100-এর মধ্যে একটি স্কোর",
   "The figure is placed on a scale, from critical to excellent.": "সংখ্যাটি সংকটজনক থেকে চমৎকার পর্যন্ত একটি মাপকাঠিতে বসানো হয়।",
   "A score for each domain": "প্রতিটি ক্ষেত্রের একটি স্কোর",
-  "The scores of the same domain are brought together. The most important ones weigh more.": "একই ক্ষেত্রের স্কোরগুলো একত্র করা হয়। সবচেয়ে গুরুত্বপূর্ণগুলোর ভার বেশি।",
+  "The scores of the same domain are brought together. The most important ones weigh more.": "একই ক্ষেত্রের স্কোরগুলো একত্র করা হয়। সবচেয়ে গুরুত্বপূর্ণগুলোর গুরুত্ব বেশি।",
   "A global score and a rank": "একটি সামগ্রিক বৈশ্বিক স্কোর ও একটি অবস্থান",
   "Each square is a domain. Their average gives the global score.": "প্রতিটি বর্গ একটি ক্ষেত্র। এগুলোর গড়ই সামগ্রিক বৈশ্বিক স্কোর।",
   "No source, no figure": "উৎস নেই, তো সংখ্যাও নেই",
