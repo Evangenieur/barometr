@@ -29,12 +29,16 @@ export function InfoMap({ domainId, indicatorId, onDomainSelect, onIndicatorSele
   return <AboutGlobal onDomainSelect={onDomainSelect} locale={locale} />;
 }
 
-function Heading({ context, title, children }: { context?: string; title: string; children: ReactNode }) {
+/** From this many letters on, the tab may cut the title */
+const LONG_TITLE = 32;
+
+/** Its title is on the tab, and here too when it is long */
+function Lead({ context, title = '', children }: { context?: string; title?: string; children: ReactNode }) {
   return (
     <header>
-      {context && <p className="text-xs text-text-muted">{context}</p>}
-      <h2 className="text-lg font-semibold text-text-primary text-balance">{title}</h2>
-      <p className="mt-1.5 text-base text-text-secondary text-pretty">{children}</p>
+      {context && <p className="mb-1 text-xs text-text-muted">{context}</p>}
+      {title.length > LONG_TITLE && <h2 className="mb-1 text-base font-semibold text-text-primary text-pretty">{title}</h2>}
+      <p className="text-base text-text-secondary text-pretty">{children}</p>
     </header>
   );
 }
@@ -87,7 +91,7 @@ function AboutIndicator({ mod, indicator, locale }: { mod: DomainModule; indicat
 
   return (
     <div className="space-y-4">
-      <Heading context={t(definition.label, locale)} title={t(indicator.label, locale)}>{t(measure, locale)}</Heading>
+      <Lead context={t(definition.label, locale)} title={t(indicator.label, locale)}>{t(measure, locale)}</Lead>
 
       <section>
         <h3 className="text-sm font-semibold text-text-primary mb-2">{tx(indicator.direction === 'higher_is_better' ? 'higher' : 'lower')}</h3>
@@ -119,7 +123,7 @@ function AboutDomain({ mod, onIndicatorSelect, locale }: { mod: DomainModule; on
   const heaviest = Math.max(...definition.indicators.map((i) => shareOf(i, mod)));
   return (
     <div className="space-y-4">
-      <Heading title={t(definition.label, locale)}>{t(definition.description, locale)}</Heading>
+      <Lead>{t(definition.description, locale)}</Lead>
       <section>
         <h3 className="text-sm font-semibold text-text-primary mb-1">{tx('madeOf')}</h3>
         <ul className="-mx-2">
@@ -158,9 +162,9 @@ function AboutGlobal({ onDomainSelect, locale }: { onDomainSelect: (id: string) 
   const ranked = AGGREGATE_DATA.filter((a) => a.globalScore !== -1).length;
   return (
     <div className="space-y-4">
-      <Heading title={ui('globalScore', locale)} context={ui('nCountriesRanked', locale, { n: ranked })}>
+      <Lead context={ui('nCountriesRanked', locale, { n: ranked })}>
         {tx('globalLead', { n: domains.length })}
-      </Heading>
+      </Lead>
       <ul className="grid grid-cols-2 -mx-2">
         {domains.map(({ definition }) => (
           <li key={definition.id}>

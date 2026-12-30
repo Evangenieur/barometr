@@ -2,9 +2,20 @@
 import type { Text } from '@/lib/info/notes';
 
 export const INFO_TEXT = {
-  tabMap:       { fr: 'Cette carte',             en: 'This map',                 es: 'Este mapa'                   },
+  tabAbout: { fr: 'À propos', en: 'About', es: 'Acerca de' },
   tabHow:       { fr: 'Comment ça marche',       en: 'How it works',             es: 'Cómo funciona'               },
-  tabMore:      { fr: 'Plus loin',               en: 'More',                     es: 'Más'                         },
+  tabMore: { fr: 'Plus en détail', en: 'In more detail', es: 'Más en detalle' },
+
+  // About
+  aboutLead: { fr: 'Barometr montre comment vont les pays du monde, avec des chiffres publiés traduits en scores qui se lisent comme un bulletin météo.', en: 'Barometr shows how the countries of the world are doing, with published figures turned into scores that read like a weather report.', es: 'Barometr muestra cómo les va a los países del mundo, con cifras publicadas convertidas en puntuaciones que se leen como un parte meteorológico.' },
+  countries: { fr: 'pays', en: 'countries', es: 'países' },
+  domains: { fr: 'domaines', en: 'domains', es: 'dominios' },
+  indicators: { fr: 'indicateurs', en: 'indicators', es: 'indicadores' },
+  aboutWhy: { fr: 'Les données sur la santé, l’économie, l’éducation ou le climat existent, mais elles sont dispersées entre de nombreux organismes, chacun avec ses unités. Barometr les réunit sur une même carte, avec une même échelle de 0 à 100.', en: 'Data on health, the economy, education or the climate exist, but they are scattered among many organisations, each with its own units. Barometr brings them together on one map, on the same scale from 0 to 100.', es: 'Los datos sobre salud, economía, educación o clima existen, pero están dispersos entre muchos organismos, cada uno con sus unidades. Barometr los reúne en un mismo mapa, con una misma escala de 0 a 100.' },
+  useMap: { fr: 'Comparez les pays sur la carte, ou ouvrez-en un pour voir ses forces et ses faiblesses.', en: 'Compare countries on the map, or open one to see its strengths and weaknesses.', es: 'Compare los países en el mapa, o abra uno para ver sus puntos fuertes y débiles.' },
+  useYears: { fr: 'Remontez les années pour suivre l’évolution d’un pays, quand des chiffres passés existent.', en: 'Go back through the years to follow how a country changes, where past figures exist.', es: 'Retroceda en los años para seguir la evolución de un país, cuando existen cifras pasadas.' },
+  useSources: { fr: 'Retrouvez la source de chaque indicateur, pour vérifier par vous-même.', en: 'Find the source of each indicator, to check for yourself.', es: 'Encuentre la fuente de cada indicador, para comprobarlo usted mismo.' },
+  aboutOpen: { fr: 'Le projet est ouvert : son code est public, et chacun peut signaler une erreur ou proposer une source.', en: 'The project is open: its code is public, and anyone can report an error or suggest a source.', es: 'El proyecto es abierto: su código es público y cualquiera puede señalar un error o proponer una fuente.' },
 
   // This map
   higher:       { fr: 'Plus c’est haut, meilleure est la note', en: 'The higher the figure, the better the score', es: 'Cuanto más alta la cifra, mejor la puntuación' },
