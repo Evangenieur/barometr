@@ -73,6 +73,8 @@ export interface MapLibreMapProps {
   /** How long the colours take to reach a new scoreMap, in ms */
   fadeMs?: number;
   rankOf: (geoCode: string) => { rank: number; total: number } | null;
+  /** The countries are drawn, in their colours */
+  onReady?: () => void;
   onCountryClick?: (geoCode: string) => void;
   selectedCode: string | null;
   /** Share of the map's height under a sheet: a country chosen meanwhile is brought above it */
@@ -91,6 +93,7 @@ export function MapLibreMap({
   scoreMap,
   fadeMs = 0,
   rankOf,
+  onReady,
   onCountryClick,
   selectedCode,
   coveredShare = 0,
@@ -109,6 +112,9 @@ export function MapLibreMap({
   // Ref to keep the click handler up-to-date without re-registering it
   const onCountryClickRef = useRef<((geoCode: string) => void) | undefined>(onCountryClick);
   useEffect(() => { onCountryClickRef.current = onCountryClick; }, [onCountryClick]);
+
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
 
   // Colours: write the scores in the hidden fill, then fade to it
   const fade = useRef({ showsAbove: false, frame: 0, written: { below: {}, above: {} } as Record<'below' | 'above', Record<string, number>> });
@@ -250,6 +256,8 @@ export function MapLibreMap({
       geojsonLoaded.current = true;
       applyRef.current.applyScores();
       applyRef.current.applySelection();
+      // Nothing left to download nor to draw
+      map.once('idle', () => onReadyRef.current?.());
     });
 
     // Hover

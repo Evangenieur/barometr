@@ -42,6 +42,7 @@ import type { Camera, SheetSize } from '@/lib/mapMemory';
 const InfoPanel = dynamic(() => import('@/components/info/InfoPanel'), { ssr: false });
 /** It is read more than it is glanced at: a little more room than the other sheets */
 const INFO_SHARE = 0.56;
+const MAP_WAIT_MS = 15000;
 
 // ─── Inner app (uses NavigationContext) ───────────────────────────────────────
 
@@ -132,8 +133,16 @@ function MapAppInner() {
     ? t(activeDomain.label, locale)
     : null;
 
-  // Past years: played when a map opens, once the menu no longer covers it
-  const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isMobileSidebarOpen, { year: nav.year, setYear },
+  // The years wait for the countries to be drawn; not forever, should the map fail
+  const [isMapReady, setMapReady] = useState(false);
+  const showMap = useCallback(() => setMapReady(true), []);
+  useEffect(() => {
+    const timer = setTimeout(showMap, MAP_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [showMap]);
+
+  // Past years: played when a map opens, once it is drawn and the menu no longer covers it
+  const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isMobileSidebarOpen || !isMapReady, { year: nav.year, setYear },
     left && left.year !== null ? { view: `${left.nav.domainId ?? ''}/${left.nav.indicatorId ?? ''}`, year: left.year, isPlaying: left.isPlaying } : null);
   const latestFrame = timeline?.frames[timeline.frames.length - 1];
   const pastFrame = timeline && timeline.mapFrame !== latestFrame ? timeline.mapFrame : null;
@@ -432,6 +441,7 @@ function MapAppInner() {
             rankOf={rankOf}
             coveredShare={sheet === 'info' ? INFO_SHARE : sheet ? SHEET_SHARE : 0}
             yearOf={pastFrame ? (code) => pastFrame.valueYears[code] ?? pastFrame.year : undefined}
+            onReady={showMap}
             onCountryClick={handleCountryClick}
             selectedCode={nav.countryCode}
             startsAt={left?.camera ?? null}

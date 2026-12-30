@@ -79,7 +79,7 @@ export interface TimelineState {
 
 /**
  * Plays the years of a view when it opens, from the first to the latest, unless the address asks for one of them.
- * `hidden`: the map is covered by a panel, the animation waits.
+ * `hidden`: the map is covered by a panel or not drawn yet, the animation waits.
  */
 export function useTimeline(
   domainId: string | null,
