@@ -11,6 +11,7 @@
  * scripts/data/official-2026-12.json (see apply-official-data.mjs) also counts as sourced.
  *   replaced: [indicatorId] — the measure or its scale changed: old values without a source are deleted
  *
+ * Countries left without any value are removed.
  * Countries that have a sourced figure but no value (or no row) in a domain are added.
  *
  * `seedDataPrev` is rebuilt from sourced figures only: no source, no trend.
@@ -24,6 +25,8 @@ const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 const { data, prevOnly, replaced } = read('scripts/data/verified-2026-12.json');
 const official = read('scripts/data/official-2026-12.json');
 const REPLACED = new Set(replaced ?? []);
+/** Marks the rows to drop: every value they had came from a measure that changed */
+const GONE = '@@gone@@';
 const HAND_MAINTAINED = new Set(['pmi']);
 
 const parse = (s) =>
@@ -111,9 +114,10 @@ for (const name of fs.readdirSync('lib/domains')) {
     present.add(cc);
     const months = new Map(parse(monthsRaw).map(([k, v]) => [k, v.replaceAll("'", '')]));
     const row = buildRow(head, cc, rowYear, new Map(parse(yearsRaw)), months, new Map(parse(valuesRaw)));
-    if (!row) throw new Error(`${file}: nothing left for ${cc}`);
-    return row;
+    if (!row) console.log('  removed, nothing left for', cc);
+    return row ?? `${GONE}{ values: {}`;
   });
+  current = current.split('\n').filter((line) => !line.includes(GONE)).join('\n');
   const expected = (src.slice(src.indexOf('\n  seedData: ['), cut).match(/geoCode:/g) ?? []).length;
   if (rows !== expected) throw new Error(`${file}: ${rows} rows read, ${expected} expected`);
 
