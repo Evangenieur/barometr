@@ -7,6 +7,7 @@ import { AppHeader, MENU_ID } from '@/components/layout/AppHeader';
 import { DomainSidebar } from '@/components/navigation/DomainSidebar';
 import { CountryPanel } from '@/components/panels/CountryPanel';
 import { MobileSheet, SHEET_SHARE } from '@/components/panels/MobileSheet';
+import { PanelSize } from '@/components/panels/PanelSize';
 import { PanelHeader } from '@/components/panels/PanelHeader';
 import { GlobalStatsPanel } from '@/components/panels/GlobalStatsPanel';
 import { MapLibreMap } from '@/components/map/MapLibreMap';
@@ -34,7 +35,7 @@ import { cn } from '@/lib/utils/cn';
 import { countryName } from '@/lib/utils/countries';
 import { forgetMap, freshInfo, isSameNav, keepMap, readNav, recallMap } from '@/lib/mapMemory';
 import { t, ui } from '@/lib/utils/i18n';
-import type { Camera } from '@/lib/mapMemory';
+import type { Camera, SheetSize } from '@/lib/mapMemory';
 
 // Its texts are long and few visitors need them at once
 const InfoPanel = dynamic(() => import('@/components/info/InfoPanel'), { ssr: false });
@@ -61,7 +62,14 @@ function MapAppInner() {
   const infoMemory = useRef(left?.info ?? freshInfo());
   // Closed by the visitor, it opens again on its first tab
   useEffect(() => { if (!isInfoOpen) infoMemory.current = freshInfo(); }, [isInfoOpen]);
-  const rememberInfoSize = useCallback((isLarge: boolean) => { infoMemory.current.isLarge = isLarge; }, []);
+  const rememberInfoSize = useCallback((size: SheetSize) => { infoMemory.current.size = size; }, []);
+  // Beside the map, it can cover the map too
+  const [isInfoWide, setInfoWide] = useState(left?.info?.size === 'full');
+  const infoSize = useMemo(() => ({
+    isFull: isInfoWide,
+    toggleFull: () => { setInfoWide(!isInfoWide); rememberInfoSize(isInfoWide ? 'part' : 'full'); },
+  }), [isInfoWide, rememberInfoSize]);
+  useEffect(() => { if (!isInfoOpen) setInfoWide(false); }, [isInfoOpen]);
   const camera = useRef<Camera | null>(left?.camera ?? null);
 
   // Track which right panel is active: 'stats' or 'country'
@@ -476,7 +484,7 @@ function MapAppInner() {
 
           {/* Below the desktop width, the panels open over part of the map: the year dial stays in reach */}
           {sheet === 'info' && (
-            <MobileSheet key="info" label={ui('about', locale)} share={INFO_SHARE} startsLarge={infoMemory.current.isLarge} onResize={rememberInfoSize} locale={locale}>
+            <MobileSheet key="info" label={ui('about', locale)} share={INFO_SHARE} followsDial={false} startSize={infoMemory.current.size} onResize={rememberInfoSize} locale={locale}>
               {infoPanel}
             </MobileSheet>
           )}
@@ -494,8 +502,8 @@ function MapAppInner() {
 
         {/* Right panel — single slot, same width */}
         {isDesktop && (infoPanel || rightPanel !== null) && (
-          <div className="hidden lg:flex flex-col w-[344px] flex-shrink-0 bg-surface border-s border-border-subtle z-10">
-            {infoPanel}
+          <div className={cn('hidden lg:flex flex-col bg-surface', infoPanel && isInfoWide ? 'absolute inset-0 z-[50]' : 'w-[344px] flex-shrink-0 border-s border-border-subtle z-10')}>
+            {infoPanel && <PanelSize.Provider value={infoSize}>{infoPanel}</PanelSize.Provider>}
 
             {!infoPanel && rightPanel === 'stats' && renderStats(() => setRightPanel(null))}
 

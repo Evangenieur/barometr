@@ -12,9 +12,11 @@ import { cn } from '@/lib/utils/cn';
 interface DomainAccordionProps {
   mod: DomainModule;
   locale?: Locale;
+  /** Narrow and without frames */
+  inPanel?: boolean | undefined;
 }
 
-export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
+export function DomainAccordion({ mod, locale = 'fr', inPanel = false }: DomainAccordionProps) {
   const [open, setOpen] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
 
@@ -34,14 +36,15 @@ export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
   return (
     <div
       id={`domain-${definition.id}`}
-      className="border border-border-default rounded-lg overflow-hidden"
+      className={cn(!inPanel && 'border border-border-default rounded-lg overflow-hidden')}
     >
       {/* Header */}
       <button
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          'flex items-center gap-3 w-full px-4 py-3 text-start transition-colors duration-100',
-          open
+          'flex items-center gap-3 w-full text-start transition-colors duration-100',
+          inPanel ? 'min-h-[48px] px-2 py-1.5 rounded-md hover:bg-white/5' : 'px-4 py-3',
+          inPanel ? null : open
             ? 'bg-elevated border-b border-border-subtle'
             : 'bg-surface hover:bg-elevated'
         )}
@@ -71,65 +74,85 @@ export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
           transition: 'max-height 300ms ease-out',
         }}
       >
-        <div className="bg-surface">
+        {/* Out of reach of the keyboard while closed */}
+        <div className={cn(!inPanel && 'bg-surface', !open && 'invisible')}>
+          {inPanel && (
+            <ul className="px-2 pt-1 space-y-2">
+              {definition.indicators.map((ind) => (
+                <li key={ind.id} className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="min-w-0">
+                    <span className="block text-text-primary">{t(ind.label, locale)}</span>
+                    <span className="block text-xs text-text-muted">
+                      {t(ind.unitLabel, locale)} · {ui(ind.direction === 'higher_is_better' ? 'higherBetter' : 'lowerBetter', locale)}
+                    </span>
+                  </span>
+                  <span className="flex-shrink-0 text-text-muted tabular-nums">
+                    {ind.weight === 0 ? ui('notScored', locale) : formatPercent(Math.round((ind.weight / totalWeight) * 100), locale)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
           {/* Indicators table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b border-border-subtle">
-                  <th className="text-start px-4 py-2 text-text-muted font-medium">{ui('indicator', locale)}</th>
-                  <th className="text-start px-3 py-2 text-text-muted font-medium">{ui('unit', locale)}</th>
-                  <th className="text-start px-3 py-2 text-text-muted font-medium">{ui('direction', locale)}</th>
-                  <th className="text-end px-3 py-2 text-text-muted font-medium">{ui('weight', locale)}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {definition.indicators.map((ind, i) => {
-                  const pct = totalWeight > 0 ? Math.round((ind.weight / totalWeight) * 100) : 0;
-                  return (
-                    <tr
-                      key={ind.id}
-                      className={cn(
-                        'border-b border-border-subtle last:border-b-0',
-                        i % 2 === 0 ? 'bg-surface' : 'bg-base/30'
-                      )}
-                    >
-                      <td className="px-4 py-2 text-text-primary font-medium">
-                        {t(ind.label, locale)}
-                      </td>
-                      <td className="px-3 py-2 text-text-secondary">
-                        {t(ind.unitLabel, locale)}
-                      </td>
-                      <td className="px-3 py-2">
-                        <span className="whitespace-nowrap text-text-secondary">
-                          {ind.direction === 'higher_is_better' ? ui('higherBetter', locale) : ui('lowerBetter', locale)}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-end">
-                        {ind.weight === 0 ? (
-                          <span className="whitespace-nowrap text-text-muted">{ui('notScored', locale)}</span>
-                        ) : (
-                        <div className="flex items-center justify-end gap-1.5">
-                          {/* Weight bar */}
-                          <div className="w-12 h-1 rounded-full bg-border-default overflow-hidden">
-                            <div
-                              className="h-full bg-accent-blue rounded-full"
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                          <span className="text-text-primary tabular-nums">{formatPercent(pct, locale)}</span>
-                        </div>
+          {!inPanel && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-border-subtle">
+                    <th className="text-start px-4 py-2 text-text-muted font-medium">{ui('indicator', locale)}</th>
+                    <th className="text-start px-3 py-2 text-text-muted font-medium">{ui('unit', locale)}</th>
+                    <th className="text-start px-3 py-2 text-text-muted font-medium">{ui('direction', locale)}</th>
+                    <th className="text-end px-3 py-2 text-text-muted font-medium">{ui('weight', locale)}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {definition.indicators.map((ind, i) => {
+                    const pct = totalWeight > 0 ? Math.round((ind.weight / totalWeight) * 100) : 0;
+                    return (
+                      <tr
+                        key={ind.id}
+                        className={cn(
+                          'border-b border-border-subtle last:border-b-0',
+                          i % 2 === 0 ? 'bg-surface' : 'bg-base/30'
                         )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      >
+                        <td className="px-4 py-2 text-text-primary font-medium">
+                          {t(ind.label, locale)}
+                        </td>
+                        <td className="px-3 py-2 text-text-secondary">
+                          {t(ind.unitLabel, locale)}
+                        </td>
+                        <td className="px-3 py-2">
+                          <span className="whitespace-nowrap text-text-secondary">
+                            {ind.direction === 'higher_is_better' ? ui('higherBetter', locale) : ui('lowerBetter', locale)}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-end">
+                          {ind.weight === 0 ? (
+                            <span className="whitespace-nowrap text-text-muted">{ui('notScored', locale)}</span>
+                          ) : (
+                          <div className="flex items-center justify-end gap-1.5">
+                            {/* Weight bar */}
+                            <div className="w-12 h-1 rounded-full bg-border-default overflow-hidden">
+                              <div
+                                className="h-full bg-accent-blue rounded-full"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span className="text-text-primary tabular-nums">{formatPercent(pct, locale)}</span>
+                          </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
 
           {/* Sources */}
-          <div className="px-4 py-3 border-t border-border-subtle">
+          <div className={inPanel ? 'px-2 pt-3 pb-4' : 'px-4 py-3 border-t border-border-subtle'}>
             <div className="text-xs text-text-muted mb-2">{ui('sources', locale)}</div>
             <ul className="space-y-1">
               {definition.seedSources.map((url) => (
@@ -141,7 +164,7 @@ export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
                     className="text-xs text-accent-blue hover:underline flex-1 min-w-0 truncate flex items-center gap-1"
                   >
                     <ExternalLink size={11} aria-hidden="true" className="flex-shrink-0" />
-                    <span className="truncate">{url}</span>
+                    <span dir="ltr" className="truncate">{url}</span>
                   </a>
                   <button
                     onClick={() => void handleCopy(url)}

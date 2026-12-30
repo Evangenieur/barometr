@@ -12,13 +12,22 @@ export interface Camera {
 
 export const INFO_TABS = ['tabMap', 'tabHow', 'tabMore'] as const;
 
+/** The long texts, read inside the panel */
+export const INFO_PAGES = ['method', 'domains', 'sources', 'guide'] as const;
+export type InfoPage = (typeof INFO_PAGES)[number];
+
+/** Part of the map, all of it but the year dial, or the whole screen */
+export type SheetSize = 'part' | 'dial' | 'full';
+
 /** The information panel as it was left */
 export interface InfoMemory {
   tab: (typeof INFO_TABS)[number];
-  scroll: number;
-  isLarge: boolean;
+  page: InfoPage | null;
+  /** How far each text was read */
+  scroll: Record<string, number>;
+  size: SheetSize;
 }
-export const freshInfo = (): InfoMemory => ({ tab: 'tabMap', scroll: 0, isLarge: false });
+export const freshInfo = (): InfoMemory => ({ tab: 'tabMap', page: null, scroll: {}, size: 'part' });
 
 export interface MapMemory {
   nav: NavState;
