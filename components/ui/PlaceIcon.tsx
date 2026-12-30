@@ -1,13 +1,75 @@
-import { ArrowDownToLine, Crown } from 'lucide-react';
+import { useRef } from 'react';
 import { ui } from '@/lib/utils/i18n';
 import { cn } from '@/lib/utils/cn';
+import type { ReactNode } from 'react';
 import type { Place } from '@/lib/standing';
 import type { Locale } from '@/lib/domains/types';
 
-const PLACES = {
-  first: { icon: Crown,           color: '#FFD666', key: 'firstPlace' },
-  last:  { icon: ArrowDownToLine, color: '#F0757D', key: 'lastPlace'  },
+const CUPS = {
+  1: { color: '#FFD666', key: 'firstPlace'  },
+  2: { color: '#CBD5E1', key: 'secondPlace' },
+  3: { color: '#D98E5A', key: 'thirdPlace'  },
 } as const;
+const LAST_COLOR = '#F0757D';
+
+const CUP = (
+  <g strokeWidth="1.8">
+    <path fillOpacity=".35" d="M6 2.5h12v7a6 6 0 0 1-12 0z" />
+    <path fill="none" d="M6 4.500H2.800V7a3.500 3.500 0 0 0 3.500 3.500M18 4.500h3.200V7a3.500 3.500 0 0 1-3.500 3.500M12 15.500v4" />
+    <path d="M7.500 20h9v1.500h-9z" />
+  </g>
+);
+
+/** Cap with a donkey's ears */
+const DONKEY = (
+  <>
+    <path fillOpacity=".3" d="M8.600 13.200C6 11.200 3.400 6.600 4 2.400c3.300 1 6 4.600 6.500 8.700M15.400 13.200C18 11.200 20.600 6.600 20 2.400c-3.300 1-6 4.600-6.500 8.700" />
+    <path fillOpacity=".3" d="M5.500 18.500c0-5 2.700-8 6.500-8s6.500 3 6.500 8z" />
+    <path d="M4 18.500h16v3H4z" />
+  </>
+);
+const DUNCE_CAP = (
+  <>
+    <path fillOpacity=".3" d="M12 1.800 18.200 19H5.800z" />
+    <path fill="none" d="M3 19c3 2.700 15 2.700 18 0M10.300 10.500V16h1.200a2.750 2.750 0 0 0 0-5.500z" />
+  </>
+);
+const ROOSTER = (
+  <>
+    <path fillOpacity=".3" d="M8 8.500C8 6 9.200 4.800 11 4.800s3 1.300 3.200 3.400c.3 2.400 1.500 3.300 3 2.700 1.300-.5 1.700-2 1.200-4.100 2.700 1.300 3.800 4 3 7-1 3.600-4 5.400-7.400 5.400-4 0-6.600-2.300-6.800-6z" />
+    <path d="M8 8 4.800 9.300 8 10.600zM8.800 4.700l-.5-2.100 1.700.8 1-1.800 1 1.800 1.700-.8-.5 2.300zM8 11.500c-1.500.6-1.700 2.700-.4 3.300z" />
+    <path fill="none" d="M12.500 19.500V22h-2M16 19.500V22h-2" />
+  </>
+);
+const KEY = (
+  <g strokeWidth="2.2">
+    <circle cx="7.5" cy="15.5" r="5" fillOpacity=".3" />
+    <path fill="none" d="m11.200 11.800 9.300-9.300M15.500 7.500l3.200 3.200 3-3-3.200-3.200" />
+  </g>
+);
+const SNAIL = (
+  <>
+    <circle cx="9.5" cy="11.5" r="6.7" fillOpacity=".3" />
+    <path fill="none" d="M12.600 12a2.700 2.700 0 1 1-2.700-2.900M2.500 20.500h13.700c2.700 0 4.300-1.700 4.300-4.300V9.500l1.800-4M20.500 9.500l-2.300-4" />
+  </>
+);
+
+/** The last of the class, as each language pictures it */
+const LAST: Record<Locale, ReactNode> = {
+  fr: DONKEY,
+  es: DONKEY,
+  pt: DONKEY,
+  ar: DONKEY,
+  en: DUNCE_CAP,
+  // 'Murga', the punished pupil who squats like a rooster
+  hi: ROOSTER,
+  ur: ROOSTER,
+  bn: ROOSTER,
+  // 'Juru kunci', the keeper of the keys: the last of a league table
+  id: KEY,
+  // The 'snail award' given to the slowest administrations
+  zh: SNAIL,
+};
 
 interface PlaceIconProps {
   place: Place | null;
@@ -16,23 +78,29 @@ interface PlaceIconProps {
   locale: Locale;
 }
 
-/** First or last of a ranking. Always there, so that it can fade in and out without moving anything. */
+/** Cup of the first three, or mark of the last. Always there, so that it can fade in and out without moving anything. */
 export function PlaceIcon({ place, size, className, locale }: PlaceIconProps) {
+  // The cup keeps its metal while it fades
+  const cup = useRef<1 | 2 | 3>(1);
+  if (place !== null && place !== 'last') cup.current = place;
+  const layers = [
+    { id: 'cup',  isShown: place !== null && place !== 'last', color: CUPS[cup.current].color, key: CUPS[cup.current].key, drawing: CUP },
+    { id: 'last', isShown: place === 'last', color: LAST_COLOR, key: 'lastPlace', drawing: LAST[locale] },
+  ] as const;
   return (
     <span className={cn('relative inline-block flex-shrink-0', className)} style={{ width: size, height: size }}>
-      {(['first', 'last'] as const).map((id) => {
-        const { icon: Icon, color, key } = PLACES[id];
-        const isShown = place === id;
-        return (
-          <span
-            key={id}
-            className={cn('absolute inset-0 transition duration-300 motion-reduce:transition-none', isShown ? 'opacity-100' : 'opacity-0 scale-50')}
-            {...(isShown ? { role: 'img', 'aria-label': ui(key, locale), title: ui(key, locale) } : { 'aria-hidden': true })}
-          >
-            <Icon size={size} strokeWidth={2.25} color={color} {...(id === 'first' ? { fill: color, fillOpacity: 0.3 } : {})} aria-hidden="true" />
-          </span>
-        );
-      })}
+      {layers.map(({ id, isShown, color, key, drawing }) => (
+        <span
+          key={id}
+          className={cn('absolute inset-0 transition duration-300 motion-reduce:transition-none', isShown ? 'opacity-100' : 'opacity-0 scale-50')}
+          style={{ color }}
+          {...(isShown ? { role: 'img', 'aria-label': ui(key, locale), title: ui(key, locale) } : { 'aria-hidden': true })}
+        >
+          <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {drawing}
+          </svg>
+        </span>
+      ))}
     </span>
   );
 }

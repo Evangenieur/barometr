@@ -172,6 +172,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
                 <p className="px-4 pt-1.5 pb-0.5 text-xs text-text-muted">{ui('favorites', locale)}</p>
                 <CountryRankingList
                   entries={favorites}
+                  ranking={rankedCountries}
                   activeCountryCode={activeCountryCode}
                   onCountrySelect={onCountrySelect}
                   locale={locale}

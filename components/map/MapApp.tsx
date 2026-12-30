@@ -47,7 +47,7 @@ const MAP_WAIT_MS = 15000;
 // ─── Inner app (uses NavigationContext) ───────────────────────────────────────
 
 function MapAppInner() {
-  const { nav, setDomain, setIndicator, setCountry, setYear, locale, isReady } = useNavigation();
+  const { nav, setDomain, setIndicator, setView, setCountry, setYear, locale, isReady } = useNavigation();
 
   // Back from the About page: everything as it was left, unless the address asks for another view
   const [left] = useState(() => {
@@ -114,8 +114,9 @@ function MapAppInner() {
       setRightPanel('stats');
     }
     prevDomainRef.current = nav.domainId;
-    keepPanel.current = false;
   }, [nav.domainId, rightPanel]);
+  // Once both have run
+  useEffect(() => { keepPanel.current = false; }, [nav.domainId, nav.indicatorId]);
 
   // Computed maps
   // Kept between renders: a new object would start the colour fade again
@@ -269,10 +270,13 @@ function MapAppInner() {
     setRightPanel(nav.domainId ? 'stats' : null);
   }, [handleClose, nav.domainId]);
 
-  const openIndicator = useCallback((domainId: string, indicatorId: string) => {
-    setDomain(domainId);
-    setIndicator(indicatorId);
-  }, [setDomain, setIndicator]);
+  /** From a figure of the country panel: its map, for the year of the figure. The panel stays. */
+  const panelYear = panelFrame?.year ?? null;
+  const openFigure = useCallback((domainId: string | null, indicatorId: string | null) => {
+    if (domainId === nav.domainId && indicatorId === nav.indicatorId) return;
+    keepPanel.current = true;
+    setView(domainId, indicatorId, panelYear ?? new Date().getFullYear());
+  }, [nav.domainId, nav.indicatorId, panelYear, setView]);
 
   const openDomain = useCallback((domainId: string) => {
     setDomain(domainId);
@@ -398,7 +402,7 @@ function MapAppInner() {
       pastGlobal={nav.domainId === null ? panelFrame : null}
       globalNote={timeline ? globalNote(panelFrame !== null) : null}
       onClose={closeCountryPanel}
-      onIndicatorSelect={openIndicator}
+      onFigureSelect={openFigure}
       onDomainSelect={openDomain}
       locale={locale}
     />

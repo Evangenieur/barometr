@@ -1,11 +1,14 @@
 import { memo } from 'react';
+import { PlaceIcon } from '@/components/ui/PlaceIcon';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { Flag } from '@/components/ui/Flag';
 import { ScoreBar } from '@/components/ui/ScoreBar';
+import { placeOf } from '@/lib/standing';
 import { cn } from '@/lib/utils/cn';
 import { countryName } from '@/lib/utils/countries';
 import { formatValue } from '@/lib/utils/format';
 import { ui } from '@/lib/utils/i18n';
+import type { Place } from '@/lib/standing';
 import type { Locale } from '@/lib/domains/types';
 
 export interface RankEntry {
@@ -19,6 +22,8 @@ export interface RankEntry {
 
 interface CountryRankingListProps {
   entries: RankEntry[];
+  /** All the countries, when the list shows only some of them */
+  ranking?: RankEntry[];
   activeCountryCode: string | null;
   onCountrySelect: (geoCode: string) => void;
   locale: Locale;
@@ -26,13 +31,14 @@ interface CountryRankingListProps {
 
 type RankRowProps = Omit<RankEntry, 'rawValue'> & {
   rawValue: number | undefined;
+  place: Place | null;
   isActive: boolean;
   onCountrySelect: CountryRankingListProps['onCountrySelect'];
   locale: Locale;
 };
 
 /** Drawn again only when its own figures change, and laid out only when in view: there are some 170, for each year */
-const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue, isActive, onCountrySelect, locale }: RankRowProps) {
+const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue, place, isActive, onCountrySelect, locale }: RankRowProps) {
   const name = countryName(geoCode, geoName, locale);
   return (
     <li className="flex items-stretch [content-visibility:auto] [contain-intrinsic-height:32px]">
@@ -46,7 +52,10 @@ const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue,
       >
         <span className="text-xs text-text-muted tabular-nums w-[22px] text-end flex-shrink-0">{rank ?? '–'}</span>
         <Flag code={geoCode} />
-        <span className="flex-1 min-w-0 truncate">{name}</span>
+        <span className="flex-1 min-w-0 flex items-center gap-1.5">
+          <span className="truncate">{name}</span>
+          {place !== null && <PlaceIcon place={place} size={17} locale={locale} />}
+        </span>
         {rank === null ? (
           <span className="text-xs text-text-muted flex-shrink-0">{ui('noData', locale)}</span>
         ) : (
@@ -63,7 +72,10 @@ const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue,
   );
 });
 
-export function CountryRankingList({ entries, activeCountryCode, onCountrySelect, locale }: CountryRankingListProps) {
+export function CountryRankingList({ entries, ranking = entries, activeCountryCode, onCountrySelect, locale }: CountryRankingListProps) {
+  const ties = new Map<number, number>();
+  for (const { rank } of ranking) if (rank !== null) ties.set(rank, (ties.get(rank) ?? 0) + 1);
+  const total = ranking.filter(({ rank }) => rank !== null).length;
   return (
     <ol>
       {entries.map(({ geoCode, geoName, score, rank, rawValue }) => (
@@ -74,6 +86,7 @@ export function CountryRankingList({ entries, activeCountryCode, onCountrySelect
           score={score}
           rank={rank}
           rawValue={rawValue}
+          place={rank === null ? null : placeOf({ rank, total, ties: ties.get(rank)! })}
           isActive={geoCode === activeCountryCode}
           onCountrySelect={onCountrySelect}
           locale={locale}

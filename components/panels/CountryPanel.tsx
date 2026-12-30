@@ -19,6 +19,7 @@ import { GLOBAL_PAST, loadArchive } from '@/lib/history';
 import { MotionContext } from '@/lib/motion';
 import { placeOf, rankColor } from '@/lib/standing';
 import { getScoreColor } from '@/lib/scoring';
+import { localeInfo } from '@/lib/i18n/locales';
 import { t, ui } from '@/lib/utils/i18n';
 import { formatChange, formatHeadline, formatPeriod, formatTurning, formatValue, hasRaisedOrdinals, ordinalSuffix } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
@@ -71,7 +72,8 @@ interface CountryPanelProps {
   /** What the global score of that year rests on */
   globalNote: string | null;
   onClose: () => void;
-  onIndicatorSelect?: (domainId: string, indicatorId: string) => void;
+  /** Shows a figure on the map; null, null: the global score */
+  onFigureSelect: (domainId: string | null, indicatorId: string | null) => void;
   onDomainSelect: (domainId: string) => void;
   locale: Locale;
 }
@@ -87,7 +89,7 @@ export const CountryPanel = memo(function CountryPanel({
   pastGlobal,
   globalNote,
   onClose,
-  onIndicatorSelect,
+  onFigureSelect,
   onDomainSelect,
   locale,
 }: CountryPanelProps) {
@@ -269,7 +271,7 @@ export const CountryPanel = memo(function CountryPanel({
                         rankStyle={{ color: rankColor(activeView.position) }}
                         locale={locale}
                       />
-                      <PlaceIcon place={placeOf(activeView.position)} size={15} className="ms-1.5 align-[-2px]" locale={locale} />
+                      <PlaceIcon place={placeOf(activeView.position)} size={20} className="ms-1.5 align-[-4px]" locale={locale} />
                     </p>
                   )}
                   {/* The change from the year before means nothing at this pace: it comes back once the dial stops */}
@@ -287,7 +289,10 @@ export const CountryPanel = memo(function CountryPanel({
                 )}
               </div>
               {/* For the same year as the view */}
-              <p className="flex items-baseline justify-between gap-2 mt-3 pt-2.5 border-t border-border-subtle text-xs text-text-muted tabular-nums">
+              <button
+                onClick={() => onFigureSelect(null, null)}
+                className="flex items-baseline justify-between gap-2 w-full mt-3 pt-2.5 border-t border-border-subtle text-start text-xs text-text-muted hover:text-text-secondary tabular-nums transition-colors"
+              >
                 <span className="min-w-0 truncate">
                   {ui('globalScore', locale)}
                   {hasDial && <> · {pastYear !== null || playing ? <Rolling value={year} format={wholeYear} /> : ui('latestFigures', locale)}</>}
@@ -303,7 +308,7 @@ export const CountryPanel = memo(function CountryPanel({
                     )}
                   </span>
                 </span>
-              </p>
+              </button>
               {/* Past scores rest on fewer domains than today's */}
               {hasDial && (
                 <p className="mt-0.5 text-2xs text-text-muted">
@@ -331,7 +336,7 @@ export const CountryPanel = memo(function CountryPanel({
                       rankStyle={{ color: rankColor(globalPosition) }}
                       locale={locale}
                     />
-                    <span className="absolute top-0 start-full ps-1.5 h-full flex items-center"><PlaceIcon place={placeOf(globalPosition)} size={14} locale={locale} /></span>
+                    <span className="absolute top-0 start-full ps-1.5 h-full flex items-center"><PlaceIcon place={placeOf(globalPosition)} size={18} locale={locale} /></span>
                   </span>
                 </p>
               )}
@@ -388,38 +393,48 @@ export const CountryPanel = memo(function CountryPanel({
                 const domainPlace = placeOf(domainPosition);
 
                 return (
-                  // Rows out of sight are not laid out: their figures turn too while the years play
-                  <div key={definition.id} className={cn(isExpanded && 'bg-base')}>
+                  <div key={definition.id} className={isExpanded ? 'bg-base' : undefined}>
+                    <div
+                      className={cn(
+                        'flex items-center gap-2 h-[34px] pe-3 text-sm transition-colors duration-100 hover:bg-elevated hover:text-text-primary',
+                        isActive || isExpanded ? 'text-text-primary' : 'text-text-secondary',
+                        isActive && activeIndicatorId === null && 'bg-elevated'
+                      )}
+                    >
                     <button
                       onClick={() => toggleDomain(definition.id)}
-                      className={cn(
-                        'flex items-center gap-2 w-full h-[34px] ps-4 pe-3 text-start text-sm transition-colors duration-100 hover:bg-elevated hover:text-text-primary',
-                        isActive || isExpanded ? 'text-text-primary' : 'text-text-secondary'
-                      )}
+                      className="flex items-center gap-2 flex-1 min-w-0 h-full ps-4 text-start"
                       aria-expanded={isExpanded}
                     >
                       <DomainIcon definition={definition} size={15} className="text-text-muted flex-shrink-0" />
                       <span className={cn('flex-1 min-w-0 truncate', isActive && 'font-medium')}>{t(definition.label, locale)}</span>
+                    </button>
                       {aggregate.domainScores[definition.id] === undefined ? (
                         // Too few figures for a score: the ones we have stay readable below
                         <span className="text-2xs text-text-muted flex-shrink-0">{pastYear !== null ? '–' : ui('partialData', locale)}</span>
                       ) : (
-                        <span className="relative flex items-center gap-2 flex-shrink-0">
+                        <button
+                          onClick={() => onFigureSelect(definition.id, null)}
+                          disabled={domainScore === undefined}
+                          aria-pressed={isActive && activeIndicatorId === null}
+                          aria-label={`${ui('showOnMap', locale)}${localeInfo(locale).colon}${t(definition.label, locale)}`}
+                          className="relative flex items-center gap-2 flex-shrink-0 h-full"
+                        >
                           <span className={cn('absolute end-0 text-2xs text-text-muted', whenShown(domainScore === undefined))} aria-hidden={domainScore !== undefined}>–</span>
-                          {/* A first or last place says it all: its mark takes the place of the bar */}
+                          {/* A cup or a last place says it all: its mark takes the place of the bar */}
                           <span className={cn('relative flex items-center', display === 'rank' ? 'w-[28px]' : 'w-[48px]')}>
                             <ScoreBar score={domainScore ?? 0} className={cn('w-full', whenShown(domainScore !== undefined && domainPlace === null))} />
-                            <PlaceIcon place={domainPlace} size={15} className="!absolute end-0" locale={locale} />
+                            <PlaceIcon place={domainPlace} size={18} className="!absolute end-0" locale={locale} />
                           </span>
                           <span className={cn('text-end font-semibold text-text-primary tabular-nums', display === 'rank' ? 'w-[62px]' : 'w-[24px]', whenShown(domainScore !== undefined))}>
                             {display === 'rank'
                               ? <Rank position={domainPosition} locale={locale} />
                               : <Rolling value={domainScore ?? null} format={wholeNumber} />}
                           </span>
-                        </span>
+                        </button>
                       )}
                       <TrendBadge trend={(pastYear === null && !playing && aggregate.domainTrends[definition.id]) || 'nodata'} locale={locale} />
-                    </button>
+                    </div>
 
                     {isExpanded && (
                       <div className="pb-2">
@@ -450,11 +465,11 @@ export const CountryPanel = memo(function CountryPanel({
                                 'flex items-start gap-2 w-full ps-4 pe-3 py-1.5 text-start text-xs transition-colors duration-100 hover:bg-elevated',
                                 isIndActive && 'bg-elevated'
                               )}
-                              onClick={() => onIndicatorSelect?.(definition.id, ind.id)}
+                              onClick={() => onFigureSelect(definition.id, ind.id)}
                             >
                               <span className="relative w-[15px] flex justify-center pt-[5px] flex-shrink-0">
                                 <span className={cn('w-[7px] h-[7px] rounded-[2px] transition duration-300 motion-reduce:transition-none', indPlace && 'opacity-0')} style={{ backgroundColor: getScoreColor(indScore) }} aria-hidden="true" />
-                                <PlaceIcon place={indPlace} size={14} className="!absolute top-[1px]" locale={locale} />
+                                <PlaceIcon place={indPlace} size={16} className="!absolute top-0" locale={locale} />
                               </span>
                               <span className="flex-1 min-w-0 text-text-secondary">
                                 {t(ind.label, locale)}

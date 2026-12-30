@@ -111,7 +111,9 @@ export function useTimeline(
         if (stale) return;
         const back = leftRef.current?.view === view ? leftRef.current : null;
         leftRef.current = null;
-        const asked = frames.findIndex((f) => f.year === (back?.year ?? askedRef.current));
+        const wanted = back?.year ?? askedRef.current;
+        // Not every year has an edition: the one before stands for it, as in the country panel
+        const asked = wanted === null ? -1 : frames.findLastIndex((f) => f.year <= wanted);
         const autoplay = (back?.isPlaying ?? asked === -1) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         setLoaded({ view, frames });
         setPosition(settled(asked !== -1 ? asked : autoplay ? 0 : frames.length - 1));

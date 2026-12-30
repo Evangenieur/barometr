@@ -7,7 +7,7 @@ export interface Position {
   ties: number;
 }
 
-export type Place = 'first' | 'last';
+export type Place = 1 | 2 | 3 | 'last';
 
 /** Being first of six countries, or with forty others, is nothing to point out */
 const MIN_COUNTRIES = 10;
@@ -15,7 +15,7 @@ const MAX_TIES = 3;
 
 export function placeOf(position: Position | null): Place | null {
   if (!position || position.total < MIN_COUNTRIES || position.ties > MAX_TIES) return null;
-  if (position.rank === 1) return 'first';
+  if (position.rank <= 3) return position.rank as Place;
   return position.rank + position.ties - 1 === position.total ? 'last' : null;
 }
 

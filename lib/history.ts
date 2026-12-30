@@ -329,6 +329,8 @@ let archive: Promise<Archive> | null = null;
 export function loadArchive(): Promise<Archive> {
   archive ??= download<Record<string, SeriesFile>>('all').then((all) => {
     const series = new Map(Object.entries(all));
+    // A map opened from the panel then shows at once
+    for (const [id, file] of series) files.set(id, Promise.resolve(file));
     // The year changes several times a second while the animation plays: keep what was computed
     const cache = new Map<string, HistoryFrame | null>();
     const cached = (key: string, compute: () => HistoryFrame | null) => {

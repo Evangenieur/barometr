@@ -11,6 +11,8 @@ export interface NavigationContextValue {
   nav: NavState;
   setDomain: (domainId: string | null) => void;
   setIndicator: (indicatorId: string | null) => void;
+  /** Domain, indicator and year at once */
+  setView: (domainId: string | null, indicatorId: string | null, year: number | null) => void;
   setCountry: (geoCode: string | null) => void;
   /** Written over the current address: no new entry in the history */
   setYear: (year: number | null) => void;
@@ -104,6 +106,11 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     setNav((prev) => ({ ...prev, indicatorId, year: null }));
   }, []);
 
+  const setView = useCallback((domainId: string | null, indicatorId: string | null, year: number | null) => {
+    shouldPushRef.current = true;
+    setNav((prev) => ({ ...prev, domainId, indicatorId, year }));
+  }, []);
+
   const setYear = useCallback((year: number | null) => {
     setNav((prev) => (prev.year === year ? prev : { ...prev, year }));
   }, []);
@@ -114,7 +121,7 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
   }, []);
 
   return (
-    <NavigationContext.Provider value={{ nav, setDomain, setIndicator, setCountry, setYear, locale, setLocale, isReady }}>
+    <NavigationContext.Provider value={{ nav, setDomain, setIndicator, setView, setCountry, setYear, locale, setLocale, isReady }}>
       {children}
     </NavigationContext.Provider>
   );
