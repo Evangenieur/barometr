@@ -1,0 +1,89 @@
+import { BANDS, BAND_COLORS, WEATHER_CONFIG, getWeatherBand } from '@/lib/scoring';
+import { WeatherIcon } from '@/components/ui/WeatherIcon';
+import type { Locale } from '@/lib/domains/types';
+
+interface ScoreDialProps {
+  score: number;
+  locale: Locale;
+  /** Score marked outside the arc for comparison, e.g. the world average */
+  reference?: { score: number; label: string };
+}
+
+const CX = 100;
+const CY = 96;
+const R = 78;
+const STROKE = 11;
+const GAP = 1.1; // degrees kept free on each side of a segment
+
+/** Point on the dial: score 0 at the left end, 100 at the right end */
+function point(score: number, radius: number, offsetDeg = 0): [number, number] {
+  const a = Math.PI - ((score / 100) * 180 + offsetDeg) * (Math.PI / 180);
+  return [CX + radius * Math.cos(a), CY - radius * Math.sin(a)];
+}
+
+function arc(from: number, to: number): string {
+  const [x1, y1] = point(from, R, from === 0 ? 0 : GAP);
+  const [x2, y2] = point(to, R, to === 100 ? 0 : -GAP);
+  return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${R} ${R} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+}
+
+/** Barometer dial: where a score sits on the five weather bands */
+export function ScoreDial({ score, locale, reference }: ScoreDialProps) {
+  const band = getWeatherBand(score);
+  const label = WEATHER_CONFIG[band].label[locale];
+  const hasScore = score >= 0;
+
+  const [nx1, ny1] = point(score, R - STROKE / 2 - 5);
+  const [nx2, ny2] = point(score, R + STROKE / 2 + 3);
+  const refTip = reference ? point(reference.score, R + STROKE / 2 + 3) : null;
+  const refAngle = reference ? (reference.score / 100) * 180 - 90 : 0;
+
+  return (
+    <div className="flex flex-col items-center">
+      <svg
+        viewBox="0 0 200 104"
+        className="w-[216px] h-auto"
+        role="img"
+        aria-label={`${hasScore ? score : '—'} / 100 — ${label}${reference ? ` · ${reference.label} ${reference.score}` : ''}`}
+      >
+        {BANDS.map(({ band: b, min, max }) => (
+          <path key={b} d={arc(min, max)} stroke={BAND_COLORS[b]} strokeWidth={STROKE} fill="none" />
+        ))}
+
+        {refTip && (
+          <path
+            d="M0 0L-4 -7H4Z"
+            className="fill-text-secondary"
+            transform={`translate(${refTip[0].toFixed(2)} ${refTip[1].toFixed(2)}) rotate(${refAngle.toFixed(1)})`}
+          />
+        )}
+
+        {hasScore && (
+          <>
+            <line x1={nx1} y1={ny1} x2={nx2} y2={ny2} className="stroke-surface" strokeWidth="8" strokeLinecap="round" />
+            <line x1={nx1} y1={ny1} x2={nx2} y2={ny2} className="stroke-text-primary" strokeWidth="3.5" strokeLinecap="round" />
+          </>
+        )}
+
+        <text x={CX} y={CY - 8} textAnchor="middle" className="fill-text-primary" style={{ fontSize: 44, fontWeight: 700, letterSpacing: '-0.03em' }}>
+          {hasScore ? score : '—'}
+          {hasScore && (
+            <tspan className="fill-text-muted" dx="4" style={{ fontSize: 15, fontWeight: 400, letterSpacing: 0 }}>/100</tspan>
+          )}
+        </text>
+      </svg>
+
+      <div className="flex items-center gap-1.5 mt-1">
+        <WeatherIcon band={band} size={20} />
+        <span className="text-sm font-medium text-text-primary">{label}</span>
+      </div>
+
+      {reference && (
+        <div className="flex items-center gap-1.5 mt-1 text-xs text-text-muted">
+          <svg width="8" height="7" viewBox="0 0 8 7" aria-hidden="true"><path d="M4 7L0 0H8Z" className="fill-text-secondary" /></svg>
+          {reference.label} {reference.score}
+        </div>
+      )}
+    </div>
+  );
+}

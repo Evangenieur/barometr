@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, Globe } from 'lucide-react';
 import { SearchInput } from '@/components/navigation/SearchInput';
-import { WeatherBadge } from '@/components/ui/WeatherBadge';
+import { DomainIcon } from '@/components/ui/DomainIcon';
 import { getAllDomains, getDomainsByGroup, getGroupLabel, DOMAIN_GROUPS } from '@/lib/domains/registry';
 import { AGGREGATE_DATA } from '@/lib/aggregate';
-import { t } from '@/lib/utils/i18n';
+import { t, ui } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
 import { cn } from '@/lib/utils/cn';
 
@@ -55,106 +55,76 @@ export function DomainSidebar({
     }
   };
 
+  const rowBase = 'flex items-center gap-2.5 w-full h-[34px] px-4 text-sm text-left transition-colors duration-100';
+  const rowIdle = 'text-text-secondary hover:bg-elevated hover:text-text-primary';
+  const rowActive = 'bg-elevated text-text-primary font-medium';
+
   return (
     <aside
-      className="w-full md:w-64 flex-shrink-0 h-full flex flex-col bg-surface border-r border-border-subtle overflow-hidden"
-      aria-label="Navigation domaines"
+      className="w-full flex-1 min-h-0 flex flex-col bg-surface md:border-r border-border-subtle overflow-hidden"
+      aria-label={ui('domains', locale)}
     >
-      {/* Search */}
       <div className="p-3 border-b border-border-subtle">
-        <SearchInput
-          countries={countries}
-          onSelect={onCountrySelect}
-          placeholder="Rechercher un pays…"
-        />
+        <SearchInput countries={countries} onSelect={onCountrySelect} />
       </div>
 
-      {/* Global view */}
-      <button
-        onClick={() => { onDomainSelect(null); onIndicatorSelect(null); }}
-        className={cn(
-          'flex items-center gap-2 w-full px-3 py-2.5 text-sm text-left transition-colors duration-100',
-          'border-b border-border-subtle',
-          activeDomainId === null
-            ? 'bg-elevated text-text-primary'
-            : 'text-text-secondary hover:bg-elevated hover:text-text-primary'
-        )}
-        aria-current={activeDomainId === null ? 'page' : undefined}
-      >
-        <span className="text-base" aria-hidden="true">🌍</span>
-        <span className="font-medium">Vue globale</span>
-        {activeDomainId === null && (
-          <span className="ml-auto w-1.5 h-1.5 rounded-full bg-accent-blue flex-shrink-0" />
-        )}
-      </button>
+      <div className="flex-1 overflow-y-auto py-2">
+        <button
+          onClick={() => { onDomainSelect(null); onIndicatorSelect(null); }}
+          className={cn(rowBase, activeDomainId === null ? rowActive : rowIdle)}
+          aria-current={activeDomainId === null ? 'page' : undefined}
+        >
+          <Globe size={16} strokeWidth={1.75} className={activeDomainId === null ? 'text-accent-blue' : 'text-text-muted'} aria-hidden="true" />
+          {ui('globalView', locale)}
+        </button>
 
-      {/* Domain groups */}
-      <div className="flex-1 overflow-y-auto">
         {DOMAIN_GROUPS.map((group) => {
           const domainsInGroup = domainsByGroup.get(group.id);
           if (!domainsInGroup || domainsInGroup.length === 0) return null;
           const isExpanded = expandedGroups.has(group.id);
 
           return (
-            <div key={group.id}>
-              {/* Group header */}
+            <div key={group.id} className="mt-2">
               <button
                 onClick={() => toggleGroup(group.id)}
-                className="flex items-center gap-2 w-full px-3 py-2 text-2xs font-semibold uppercase tracking-widest text-text-muted hover:text-text-secondary transition-colors duration-100 border-b border-border-subtle"
+                className="flex items-center justify-between w-full h-[28px] px-4 text-xs text-text-muted hover:text-text-primary transition-colors duration-100"
                 aria-expanded={isExpanded}
               >
-                {isExpanded
-                  ? <ChevronDown size={11} aria-hidden="true" />
-                  : <ChevronRight size={11} aria-hidden="true" />
-                }
                 {getGroupLabel(group.id, locale)}
+                <ChevronDown size={13} className={cn('transition-transform', !isExpanded && '-rotate-90')} aria-hidden="true" />
               </button>
 
-              {/* Domains */}
-              {isExpanded && domainsInGroup.map((mod) => {
-                const isActive = activeDomainId === mod.definition.id;
+              {isExpanded && domainsInGroup.map(({ definition }) => {
+                const isActive = activeDomainId === definition.id;
 
                 return (
-                  <div key={mod.definition.id}>
-                    {/* Domain row */}
+                  <div key={definition.id}>
                     <button
-                      onClick={() => handleDomainClick(mod.definition.id)}
-                      className={cn(
-                        'flex items-center gap-2 w-full px-3 py-2 text-sm text-left transition-colors duration-100',
-                        isActive
-                          ? 'bg-elevated text-text-primary border-l-2 border-accent-blue'
-                          : 'text-text-secondary hover:bg-elevated hover:text-text-primary border-l-2 border-transparent'
-                      )}
+                      onClick={() => handleDomainClick(definition.id)}
+                      className={cn(rowBase, isActive ? rowActive : rowIdle)}
                       aria-expanded={isActive}
                     >
-                      <span className="text-base" aria-hidden="true">{mod.definition.icon}</span>
-                      <span className="flex-1 min-w-0 truncate">{t(mod.definition.label, locale)}</span>
-                      {isActive
-                        ? <ChevronDown size={12} className="text-text-muted flex-shrink-0" aria-hidden="true" />
-                        : <ChevronRight size={12} className="text-text-muted flex-shrink-0" aria-hidden="true" />
-                      }
+                      <DomainIcon definition={definition} className={cn('flex-shrink-0', isActive ? 'text-accent-blue' : 'text-text-muted')} />
+                      <span className="flex-1 min-w-0 truncate">{t(definition.label, locale)}</span>
                     </button>
 
-                    {/* Indicators (when domain is active) */}
                     {isActive && (
-                      <div className="bg-void/50 border-b border-border-subtle">
-                        {mod.definition.indicators.map((ind) => {
+                      <div className="bg-base py-1">
+                        {definition.indicators.map((ind) => {
                           const isIndActive = activeIndicatorId === ind.id;
                           return (
                             <button
                               key={ind.id}
                               onClick={() => onIndicatorSelect(isIndActive ? null : ind.id)}
                               className={cn(
-                                'flex items-center gap-2 w-full pl-9 pr-3 py-1.5 text-xs text-left transition-colors duration-100',
+                                'block w-full pl-[42px] pr-4 py-1.5 text-xs text-left transition-colors duration-100',
                                 isIndActive
-                                  ? 'text-accent-blue bg-elevated'
-                                  : 'text-text-muted hover:text-text-secondary hover:bg-elevated'
+                                  ? 'text-accent-blue font-medium'
+                                  : 'text-text-secondary hover:text-text-primary hover:bg-elevated'
                               )}
                               aria-pressed={isIndActive}
                             >
-                              <span className="w-1 h-1 rounded-full bg-current flex-shrink-0" />
-                              <span className="flex-1 min-w-0 truncate">{t(ind.label, locale)}</span>
-                              <span className="text-2xs text-text-muted flex-shrink-0">{t(ind.unitLabel, locale)}</span>
+                              {t(ind.label, locale)}
                             </button>
                           );
                         })}
@@ -168,12 +138,9 @@ export function DomainSidebar({
         })}
       </div>
 
-      {/* Footer */}
-      <div className="p-3 border-t border-border-subtle">
-        <p className="text-2xs text-text-muted text-center">
-          {allDomains.length} domaines · {AGGREGATE_DATA.length} pays
-        </p>
-      </div>
+      <p className="px-4 py-2.5 border-t border-border-subtle text-xs text-text-muted">
+        {allDomains.length} {ui('domains', locale).toLowerCase()} · {AGGREGATE_DATA.length} {ui('countries', locale)}
+      </p>
     </aside>
   );
 }

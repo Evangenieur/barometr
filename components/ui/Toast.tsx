@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { BAND_COLORS } from '@/lib/scoring';
 import { cn } from '@/lib/utils/cn';
 
 interface ToastProps {
@@ -12,9 +13,9 @@ interface ToastProps {
 }
 
 const typeConfig = {
-  success: { bg: 'bg-surface border-score-excellent/40', icon: '✓', color: '#22C55E' },
-  info:    { bg: 'bg-surface border-border-accent/40',   icon: 'ℹ', color: '#3D8EF0' },
-  error:   { bg: 'bg-surface border-score-critical/40',  icon: '✕', color: '#EF4444' },
+  success: { bg: 'bg-surface border-score-excellent/40', icon: '✓', color: BAND_COLORS.good },
+  info:    { bg: 'bg-surface border-border-accent/40',   icon: 'ℹ', color: '#5CA4F5' },
+  error:   { bg: 'bg-surface border-score-critical/40',  icon: '✕', color: BAND_COLORS.critical },
 };
 
 export function Toast({ message, type = 'success', duration = 2000, onDismiss }: ToastProps) {

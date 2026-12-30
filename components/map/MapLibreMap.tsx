@@ -1,73 +1,79 @@
 'use client';
 
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapTooltip } from '@/components/map/MapTooltip';
-import { useState } from 'react';
+import { BAND_COLORS, MAP_COLOR_STOPS } from '@/lib/scoring';
+import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 const GEOJSON_URL = `${BASE_PATH}/geo/world-countries.geojson`;
-const MAP_STYLE = process.env.NEXT_PUBLIC_MAPLIBRE_STYLE ?? 'https://tiles.openfreemap.org/styles/dark';
 
-// Score → MapLibre fill-color interpolation stops (matches spec)
-const FILL_COLOR_EXPRESSION: maplibregl.ExpressionSpecification = [
-  'interpolate',
-  ['linear'],
-  ['coalesce', ['feature-state', 'score'], -1],
-  -1,  '#0A0F16',
-  0,   '#7F1D1D',
-  20,  '#9A3412',
-  40,  '#854D0E',
-  60,  '#365314',
-  80,  '#14532D',
-  100, '#16A34A',
-];
+const OCEAN = '#0B1219';
+
+/**
+ * Plain ocean by default: the countries are the map, and nothing is fetched from a tile server.
+ * Set NEXT_PUBLIC_MAPLIBRE_STYLE to draw them over a base map; its labels then stay on top.
+ */
+const MAP_STYLE: string | maplibregl.StyleSpecification = process.env.NEXT_PUBLIC_MAPLIBRE_STYLE || {
+  version: 8,
+  sources: {},
+  layers: [{ id: 'ocean', type: 'background', paint: { 'background-color': OCEAN } }],
+};
+
+const FILL_COLOR_EXPRESSION = [
+  'case',
+  ['<', ['coalesce', ['feature-state', 'score'], -1], 0],
+  BAND_COLORS.nodata,
+  ['interpolate', ['linear'], ['coalesce', ['feature-state', 'score'], 0], ...MAP_COLOR_STOPS.flat()],
+] as unknown as maplibregl.ExpressionSpecification;
+
+/** Antarctica has no data and would fill a quarter of the view */
+const INHABITED: maplibregl.FilterSpecification = ['!=', ['get', 'ISO3166-1-Alpha-2'], 'AQ'];
+
+/** Share of the world's width that must stay visible at start: the Americas to Japan */
+const VISIBLE_WORLD = 0.86;
+const TILE_SIZE = 512;
+
+/** Zoom at which that share fills the container; phones get a closer view centred on Europe and Africa */
+function initialZoom(containerWidth: number): number {
+  return Math.max(0.95, Math.log2(containerWidth / (TILE_SIZE * VISIBLE_WORLD)));
+}
 
 interface TooltipState {
   x: number;
   y: number;
   countryName: string;
   countryCode: string;
-  score: number;
-  rank: number;
-  rawValue?: number;
-  rawValueLabel?: string;
 }
 
 export interface MapLibreMapProps {
   scoreMap: Record<string, number>;
   rankMap: Record<string, number>;
-  totalCountries: number;
   onCountryClick?: (geoCode: string, geoName: string) => void;
+  selectedCode: string | null;
   rawValueMap?: Record<string, number>;
-  rawValueLabel?: string;
+  indicator?: IndicatorDefinition;
+  locale: Locale;
 }
 
 export function MapLibreMap({
   scoreMap,
   rankMap,
-  totalCountries,
   onCountryClick,
+  selectedCode,
   rawValueMap,
-  rawValueLabel,
+  indicator,
+  locale,
 }: MapLibreMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   const geojsonLoaded = useRef(false);
 
-  // Refs to keep handlers up-to-date without re-registering them
-  const scoreMapRef = useRef<Record<string, number>>(scoreMap);
-  const rankMapRef = useRef<Record<string, number>>(rankMap);
-  const rawValueMapRef = useRef<Record<string, number> | undefined>(rawValueMap);
-  const rawValueLabelRef = useRef<string | undefined>(rawValueLabel);
+  // Ref to keep the click handler up-to-date without re-registering it
   const onCountryClickRef = useRef<((geoCode: string, geoName: string) => void) | undefined>(onCountryClick);
-
-  useEffect(() => { scoreMapRef.current = scoreMap; }, [scoreMap]);
-  useEffect(() => { rankMapRef.current = rankMap; }, [rankMap]);
-  useEffect(() => { rawValueMapRef.current = rawValueMap; }, [rawValueMap]);
-  useEffect(() => { rawValueLabelRef.current = rawValueLabel; }, [rawValueLabel]);
   useEffect(() => { onCountryClickRef.current = onCountryClick; }, [onCountryClick]);
 
   // Apply feature states for all countries
@@ -83,6 +89,24 @@ export function MapLibreMap({
     }
   }, [scoreMap]);
 
+  // Outline the selected country
+  const selectedRef = useRef<string | null>(null);
+  const applySelection = useCallback(() => {
+    const map = mapRef.current;
+    if (!map || !geojsonLoaded.current) return;
+    if (selectedRef.current) {
+      map.setFeatureState({ source: 'countries', id: selectedRef.current }, { selected: false });
+    }
+    if (selectedCode) {
+      map.setFeatureState({ source: 'countries', id: selectedCode }, { selected: true });
+    }
+    selectedRef.current = selectedCode;
+  }, [selectedCode]);
+
+  // The map finishes loading after the first render: it then needs the latest versions
+  const applyRef = useRef({ applyScores, applySelection });
+  useEffect(() => { applyRef.current = { applyScores, applySelection }; }, [applyScores, applySelection]);
+
   // Initialize map
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -90,11 +114,14 @@ export function MapLibreMap({
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: MAP_STYLE,
-      center: [15, 20],
-      zoom: 1.8,
-      minZoom: 1,
-      maxZoom: 8,
-      attributionControl: false,
+      center: [15, 29],
+      zoom: initialZoom(containerRef.current.clientWidth),
+      minZoom: 0.6,
+      maxZoom: 7,
+      dragRotate: false,
+      pitchWithRotate: false,
+      // A base map brings its own credits; without one there is nothing to credit
+      attributionControl: process.env.NEXT_PUBLIC_MAPLIBRE_STYLE ? { compact: true } : false,
     });
 
     mapRef.current = map;
@@ -107,42 +134,48 @@ export function MapLibreMap({
         promoteId: 'ISO3166-1-Alpha-2',
       });
 
-      // Fill layer
+      const firstLabel = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
+
       map.addLayer({
         id: 'countries-fill',
         type: 'fill',
         source: 'countries',
-        paint: {
-          'fill-color': FILL_COLOR_EXPRESSION,
-          'fill-opacity': 0.9,
-        },
-      });
+        filter: INHABITED,
+        paint: { 'fill-color': FILL_COLOR_EXPRESSION },
+      }, firstLabel);
 
-      // Border layer
+      // Borders in the ocean colour: a thin gap between countries rather than an outline
       map.addLayer({
         id: 'countries-border',
         type: 'line',
         source: 'countries',
+        filter: INHABITED,
         paint: {
-          'line-color': '#1E2D3D',
-          'line-width': 0.8,
-          'line-opacity': 0.8,
+          'line-color': OCEAN,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 5, 1.4],
         },
-      });
+      }, firstLabel);
 
-      // Hover border layer
       map.addLayer({
-        id: 'countries-hover',
+        id: 'countries-outline',
         type: 'line',
         source: 'countries',
+        filter: INHABITED,
+        layout: { 'line-join': 'round' },
         paint: {
-          'line-color': '#253447',
-          'line-width': ['case', ['boolean', ['feature-state', 'hover'], false], 2, 0],
+          'line-color': '#FFFFFF',
+          'line-width': [
+            'case',
+            ['boolean', ['feature-state', 'selected'], false], 2.25,
+            ['boolean', ['feature-state', 'hover'], false], 1.25,
+            0,
+          ],
         },
-      });
+      }, firstLabel);
 
       geojsonLoaded.current = true;
-      applyScores();
+      applyRef.current.applyScores();
+      applyRef.current.applySelection();
     });
 
     // Hover
@@ -166,14 +199,12 @@ export function MapLibreMap({
         map.setFeatureState({ source: 'countries', id }, { hover: true });
       }
 
-      const score = scoreMapRef.current[geoCode] ?? -1;
-      const rank = rankMapRef.current[geoCode] ?? 0;
-
-      const base: TooltipState = { x: e.point.x, y: e.point.y, countryName: name, countryCode: geoCode, score, rank };
-      const rv = rawValueMapRef.current?.[geoCode];
-      if (rv !== undefined) base.rawValue = rv;
-      if (rawValueLabelRef.current !== undefined) base.rawValueLabel = rawValueLabelRef.current;
-      setTooltip(base);
+      setTooltip({
+        x: e.originalEvent.clientX,
+        y: e.originalEvent.clientY,
+        countryName: name,
+        countryCode: geoCode,
+      });
 
       map.getCanvas().style.cursor = 'pointer';
     });
@@ -209,12 +240,8 @@ export function MapLibreMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Re-apply scores when scoreMap changes
-  useEffect(() => {
-    if (geojsonLoaded.current) {
-      applyScores();
-    }
-  }, [applyScores]);
+  useEffect(() => { applyScores(); }, [applyScores]);
+  useEffect(() => { applySelection(); }, [applySelection]);
 
   return (
     <>
@@ -226,15 +253,13 @@ export function MapLibreMap({
       />
       {tooltip && (
         <MapTooltip
-          x={tooltip.x}
-          y={tooltip.y}
-          countryName={tooltip.countryName}
-          countryCode={tooltip.countryCode}
-          score={tooltip.score}
-          rank={tooltip.rank}
-          totalCountries={totalCountries}
-          {...(tooltip.rawValue !== undefined ? { rawValue: tooltip.rawValue } : {})}
-          {...(tooltip.rawValueLabel !== undefined ? { rawValueLabel: tooltip.rawValueLabel } : {})}
+          {...tooltip}
+          score={scoreMap[tooltip.countryCode] ?? -1}
+          rank={rankMap[tooltip.countryCode] ?? 0}
+          totalRanked={Object.keys(rankMap).length}
+          rawValue={rawValueMap?.[tooltip.countryCode]}
+          indicator={indicator}
+          locale={locale}
         />
       )}
     </>

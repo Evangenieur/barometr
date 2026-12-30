@@ -1,15 +1,15 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { NavigationProvider, useNavigation } from '@/lib/context/NavigationContext';
+import { useNavigation } from '@/lib/context/NavigationContext';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DomainSidebar } from '@/components/navigation/DomainSidebar';
 import { CountryPanel } from '@/components/panels/CountryPanel';
+import { PanelHeader } from '@/components/panels/PanelHeader';
 import { GlobalStatsPanel } from '@/components/panels/GlobalStatsPanel';
 import { MapLibreMap } from '@/components/map/MapLibreMap';
 import { MapLegend } from '@/components/map/MapLegend';
 import {
-  AGGREGATE_DATA,
   computeScoreMap,
   computeRankMap,
   computeRawValueMap,
@@ -19,9 +19,9 @@ import {
   getRankedCountries,
 } from '@/lib/aggregate';
 import { getDomain } from '@/lib/domains/registry';
-import { X } from 'lucide-react';
+import { BarChart3, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { ui } from '@/lib/utils/i18n';
+import { t, ui } from '@/lib/utils/i18n';
 
 // ─── Inner app (uses NavigationContext) ───────────────────────────────────────
 
@@ -77,16 +77,13 @@ function MapAppInner() {
     ? computeRawValueMap(nav.indicatorId)
     : undefined;
 
-  const rawValueEntries = rawValueMap ? Object.values(rawValueMap) : undefined;
-  const rawMin = rawValueEntries && rawValueEntries.length > 0 ? Math.min(...rawValueEntries) : undefined;
-  const rawMax = rawValueEntries && rawValueEntries.length > 0 ? Math.max(...rawValueEntries) : undefined;
-
-  const rawValueLabel: string | undefined = (() => {
-    if (!nav.indicatorId || !nav.domainId) return undefined;
-    const mod = getDomain(nav.domainId);
-    const ind = mod?.definition.indicators.find((i) => i.id === nav.indicatorId);
-    return ind ? (ind.unitLabel[locale] ?? ind.unitLabel['en']) : undefined;
-  })();
+  const activeDomain = nav.domainId ? getDomain(nav.domainId)?.definition : undefined;
+  const activeIndicator = activeDomain?.indicators.find((i) => i.id === nav.indicatorId);
+  const viewTitle = activeIndicator
+    ? t(activeIndicator.label, locale)
+    : activeDomain
+    ? t(activeDomain.label, locale)
+    : null;
 
   // Stats for the sidebar panel
   const stats = (() => {
@@ -138,15 +135,40 @@ function MapAppInner() {
     return () => document.removeEventListener('keydown', handler);
   }, [rightPanel, nav.domainId, handleClose, setDomain]);
 
+  const mapButton = 'bg-surface border border-border-default rounded-lg w-[44px] h-[44px] flex items-center justify-center shadow-md text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors';
+
+  // Same content for the desktop panel and the mobile overlay
+  const renderStats = (onClose: () => void, afterSelect?: () => void) => stats && (
+    <>
+      <PanelHeader
+        title={viewTitle ?? ui('worldStats', locale)}
+        context={activeIndicator && activeDomain ? t(activeDomain.label, locale) : undefined}
+        onClose={onClose}
+        locale={locale}
+      />
+      <div className="flex-1 overflow-y-auto">
+        <GlobalStatsPanel
+          stats={stats}
+          mode={statsMode}
+          locale={locale}
+          rankedCountries={rankedCountries}
+          activeCountryCode={nav.countryCode}
+          onCountrySelect={(code, name) => { handleCountrySelect(code, name); afterSelect?.(); }}
+          activeDomainId={nav.domainId}
+          activeIndicatorId={nav.indicatorId}
+          {...(activeIndicator ? { rawUnit: t(activeIndicator.unitLabel, locale) } : {})}
+        />
+      </div>
+    </>
+  );
+
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-void">
       <AppHeader />
 
       <div className="flex flex-1 overflow-hidden relative">
         {/* Left sidebar — hidden on mobile */}
-        <div className={cn(
-          'hidden md:flex flex-col overflow-hidden flex-shrink-0 z-10'
-        )}>
+        <div className="hidden md:flex w-[264px] flex-shrink-0 z-10">
           <DomainSidebar
             activeDomainId={nav.domainId}
             activeIndicatorId={nav.indicatorId}
@@ -162,91 +184,51 @@ function MapAppInner() {
           <MapLibreMap
             scoreMap={scoreMap}
             rankMap={rankMap}
-            totalCountries={AGGREGATE_DATA.length}
             onCountryClick={handleCountryClick}
+            selectedCode={nav.countryCode}
+            locale={locale}
             {...(rawValueMap !== undefined ? { rawValueMap } : {})}
-            {...(rawValueLabel !== undefined ? { rawValueLabel } : {})}
+            {...(activeIndicator ? { indicator: activeIndicator } : {})}
           />
 
-          {/* Legend */}
-          <div className="absolute bottom-8 left-4 z-10">
+          <div className="absolute bottom-4 left-4 z-10">
             <MapLegend
-              mode={nav.indicatorId !== null ? 'raw' : 'score'}
+              title={viewTitle ?? ui('globalScore', locale)}
               locale={locale}
-              {...(rawValueLabel !== undefined ? { rawValueLabel } : {})}
-              {...(rawMin !== undefined ? { rawMin } : {})}
-              {...(rawMax !== undefined ? { rawMax } : {})}
+              {...(activeIndicator ? { indicator: activeIndicator } : {})}
             />
           </div>
 
-          {/* Mobile buttons */}
-          <div className="md:hidden absolute bottom-8 right-4 z-10 flex flex-col gap-3">
-            {/* Stats button — only shown when a domain or indicator is active */}
-            {(nav.domainId !== null) && (
-              <button
-                className="bg-surface border border-border-default rounded-full w-12 h-12 flex items-center justify-center shadow-lg text-text-primary"
-                onClick={() => setMobileStatsOpen(true)}
-                aria-label={ui('worldStats', locale)}
-              >
-                <span className="text-lg" aria-hidden="true">📊</span>
-              </button>
-            )}
-            {/* Sidebar toggle */}
+          {/* Reopens the right panel once closed (desktop) */}
+          {rightPanel === null && (
             <button
-              className="bg-surface border border-border-default rounded-full w-12 h-12 flex items-center justify-center shadow-lg text-text-primary"
-              onClick={() => setMobileSidebarOpen((v) => !v)}
-              aria-label={ui('openNav', locale)}
+              className={cn(mapButton, 'hidden lg:flex absolute top-4 right-4 z-10')}
+              onClick={() => setRightPanel('stats')}
+              aria-label={ui('worldStats', locale)}
+              title={ui('worldStats', locale)}
             >
-              <span className="text-lg" aria-hidden="true">≡</span>
+              <BarChart3 size={20} aria-hidden="true" />
+            </button>
+          )}
+
+          <div className="absolute bottom-4 right-4 z-10 flex flex-col gap-2">
+            <button className={cn(mapButton, 'lg:hidden')} onClick={() => setMobileStatsOpen(true)} aria-label={ui('worldStats', locale)}>
+              <BarChart3 size={20} aria-hidden="true" />
+            </button>
+            <button className={cn(mapButton, 'md:hidden')} onClick={() => setMobileSidebarOpen((v) => !v)} aria-label={ui('openNav', locale)}>
+              <Menu size={20} aria-hidden="true" />
             </button>
           </div>
         </div>
 
         {/* Right panel — single slot, same width */}
         {rightPanel !== null && (
-          <div className="hidden lg:flex flex-col w-80 flex-shrink-0 bg-surface border-l border-border-subtle overflow-y-auto z-10">
-            {rightPanel === 'stats' && stats && (
-              <>
-                <div className="p-3 border-b border-border-subtle flex items-center justify-between">
-                  <h2 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                    {statsMode === 'global'
-                      ? ui('worldStats', locale)
-                      : statsMode === 'domain'
-                      ? (() => {
-                          const mod = nav.domainId ? getDomain(nav.domainId) : null;
-                          const name = mod?.definition.label[locale] ?? mod?.definition.label['en'];
-                          return name ?? ui('worldStats', locale);
-                        })()
-                      : (() => {
-                          const mod = nav.domainId ? getDomain(nav.domainId) : null;
-                          const name = mod?.definition.label[locale] ?? mod?.definition.label['en'];
-                          return name ? `${name} — ${ui('indicator', locale).toLowerCase()}` : ui('worldStats', locale);
-                        })()}
-                  </h2>
-                  <button
-                    onClick={() => setRightPanel(null)}
-                    className="text-text-muted hover:text-text-primary transition-colors"
-                    aria-label={ui('close', locale)}
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-                <GlobalStatsPanel
-                  stats={stats}
-                  mode={statsMode}
-                  locale={locale}
-                  rankedCountries={rankedCountries}
-                  activeCountryCode={nav.countryCode}
-                  onCountrySelect={handleCountrySelect}
-                  activeIndicatorId={nav.indicatorId}
-                  onClose={() => setRightPanel(null)}
-                  {...(rawValueLabel !== undefined ? { rawUnit: rawValueLabel } : {})}
-                />
-              </>
-            )}
+          <div className="hidden lg:flex flex-col w-[344px] flex-shrink-0 bg-surface border-l border-border-subtle z-10">
+            {rightPanel === 'stats' && renderStats(() => setRightPanel(null))}
 
             {rightPanel === 'country' && nav.countryCode !== null && nav.countryName !== null && (
               <CountryPanel
+                key={nav.countryCode}
                 countryCode={nav.countryCode}
                 countryName={nav.countryName}
                 activeDomainId={nav.domainId}
@@ -267,7 +249,7 @@ function MapAppInner() {
 
         {/* Mobile country panel — full-screen overlay */}
         {nav.countryCode !== null && nav.countryName !== null && (
-          <div className="lg:hidden fixed inset-0 z-40 bg-surface overflow-y-auto animate-slide-in-right">
+          <div className="lg:hidden fixed inset-0 z-40 bg-surface flex flex-col animate-slide-in-right">
             <CountryPanel
               countryCode={nav.countryCode}
               countryName={nav.countryName}
@@ -287,59 +269,16 @@ function MapAppInner() {
         )}
 
         {/* Mobile stats panel — full-screen overlay */}
-        {isMobileStatsOpen && stats && (
-          <div className="lg:hidden fixed inset-0 z-40 bg-surface overflow-y-auto animate-slide-in-right">
-            <div className="p-3 border-b border-border-subtle flex items-center justify-between">
-              <h2 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
-                {statsMode === 'global'
-                  ? ui('worldStats', locale)
-                  : statsMode === 'domain'
-                  ? (() => {
-                      const mod = nav.domainId ? getDomain(nav.domainId) : null;
-                      const name = mod?.definition.label[locale] ?? mod?.definition.label['en'];
-                      return name ?? ui('worldStats', locale);
-                    })()
-                  : (() => {
-                      const mod = nav.domainId ? getDomain(nav.domainId) : null;
-                      const name = mod?.definition.label[locale] ?? mod?.definition.label['en'];
-                      return name ? `${name} — ${ui('indicator', locale).toLowerCase()}` : ui('worldStats', locale);
-                    })()}
-              </h2>
-              <button
-                onClick={() => setMobileStatsOpen(false)}
-                className="text-text-muted hover:text-text-primary transition-colors"
-                aria-label={ui('close', locale)}
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <GlobalStatsPanel
-              stats={stats}
-              mode={statsMode}
-              locale={locale}
-              rankedCountries={rankedCountries}
-              activeCountryCode={nav.countryCode}
-              onCountrySelect={(code, name) => { handleCountrySelect(code, name); setMobileStatsOpen(false); }}
-              activeIndicatorId={nav.indicatorId}
-              onClose={() => setMobileStatsOpen(false)}
-              {...(rawValueLabel !== undefined ? { rawUnit: rawValueLabel } : {})}
-            />
+        {isMobileStatsOpen && (
+          <div className="lg:hidden fixed inset-0 z-40 bg-surface flex flex-col animate-slide-in-right">
+            {renderStats(() => setMobileStatsOpen(false), () => setMobileStatsOpen(false))}
           </div>
         )}
 
         {/* Mobile left panel */}
         {isMobileSidebarOpen && (
-          <div className="md:hidden fixed inset-y-0 left-0 z-40 w-72 max-w-[85vw] bg-surface border-r border-border-default overflow-y-auto animate-slide-in-left flex flex-col">
-            <div className="flex items-center justify-between p-3 border-b border-border-subtle flex-shrink-0">
-              <span className="text-sm font-semibold text-text-primary">{ui('domains', locale)}</span>
-              <button
-                onClick={() => setMobileSidebarOpen(false)}
-                className="text-text-muted hover:text-text-primary"
-                aria-label={ui('close', locale)}
-              >
-                ✕
-              </button>
-            </div>
+          <div className="md:hidden fixed inset-y-0 left-0 z-40 w-[300px] max-w-[85vw] bg-surface border-r border-border-default animate-slide-in-left flex flex-col">
+            <PanelHeader title={ui('domains', locale)} onClose={() => setMobileSidebarOpen(false)} locale={locale} />
             <DomainSidebar
               activeDomainId={nav.domainId}
               activeIndicatorId={nav.indicatorId}

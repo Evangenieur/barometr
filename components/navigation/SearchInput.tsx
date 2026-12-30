@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { Search, X } from 'lucide-react';
-import { getFlagUrl } from '@/lib/utils/flags';
+import { Flag } from '@/components/ui/Flag';
 import { cn } from '@/lib/utils/cn';
 import { useNavigation } from '@/lib/context/NavigationContext';
 import { ui } from '@/lib/utils/i18n';
@@ -91,7 +91,7 @@ export function SearchInput({ countries, onSelect, placeholder }: SearchInputPro
     <div data-search-root className="relative">
       <div className="relative">
         <Search
-          size={13}
+          size={15}
           className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
           aria-hidden="true"
         />
@@ -104,7 +104,7 @@ export function SearchInput({ countries, onSelect, placeholder }: SearchInputPro
           placeholder={placeholder ?? ui('searchPlaceholder', locale)}
           className={cn(
             'w-full pl-8 pr-8 py-2 rounded-md text-sm',
-            'bg-elevated border border-border-default',
+            'bg-base border border-border-default',
             'text-text-primary placeholder:text-text-muted',
             'focus:outline-none focus:border-border-accent focus:ring-1 focus:ring-accent-blue/30',
             'transition-colors duration-100'
@@ -121,7 +121,7 @@ export function SearchInput({ countries, onSelect, placeholder }: SearchInputPro
             className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary"
             aria-label={ui('clear', locale)}
           >
-            <X size={13} />
+            <X size={15} />
           </button>
         )}
       </div>
@@ -155,9 +155,9 @@ export function SearchInput({ countries, onSelect, placeholder }: SearchInputPro
               }}
               onMouseEnter={() => setActiveIndex(i)}
             >
-              <img src={getFlagUrl(country.geoCode)} alt={country.geoCode} className="w-5 h-3.5 object-cover rounded-[2px] shadow-sm border border-white/10 flex-shrink-0" />
+              <Flag code={country.geoCode} />
               <span>{country.geoName}</span>
-              <span className="ml-auto font-mono text-2xs text-text-muted">{country.geoCode}</span>
+              <span className="ml-auto text-2xs text-text-muted">{country.geoCode}</span>
             </li>
           ))}
         </ul>

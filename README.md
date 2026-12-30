@@ -66,7 +66,7 @@ All variables are optional. Copy `.env.example` to `.env.local` to customize:
 |---|---|---|
 | `NEXT_PUBLIC_BASE_PATH` | `""` | Base path for deployment under a subpath |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Canonical site URL |
-| `NEXT_PUBLIC_MAPLIBRE_STYLE` | OpenFreeMap dark | MapLibre style URL |
+| `NEXT_PUBLIC_MAPLIBRE_STYLE` | none (plain ocean) | Optional MapLibre style URL, drawn under the countries |
 
 ## Project structure
 

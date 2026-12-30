@@ -11,36 +11,36 @@ const config: Config = {
     extend: {
       // ── Palette ─────────────────────────────────────────────────────────
       colors: {
-        // Backgrounds
-        void:     '#05080C',
-        base:     '#0A0F16',
-        surface:  '#0F1923',
-        elevated: '#162130',
-        overlay:  '#1C2B3D',
+        // Backgrounds — void is also the ocean on the map
+        void:     '#0B1219',
+        base:     '#0E161F',
+        surface:  '#121B25',
+        elevated: '#1A2531',
+        overlay:  '#1F2C3A',
 
         // Borders
-        'border-subtle':  '#1E2D3D',
-        'border-default': '#253447',
-        'border-strong':  '#2E4460',
-        'border-accent':  '#3D8EF0',
+        'border-subtle':  '#202D3B',
+        'border-default': '#2C3C4E',
+        'border-strong':  '#3D5066',
+        'border-accent':  '#4C9AF2',
 
-        // Text
-        'text-primary':   '#E2EBF5',
-        'text-secondary': '#8BA4BE',
-        'text-muted':     '#4D6880',
-        'text-inverse':   '#05080C',
+        // Text — muted stays above 5:1 on surface and elevated
+        'text-primary':   '#EAF0F6',
+        'text-secondary': '#B4C3D2',
+        'text-muted':     '#8397AC',
+        'text-inverse':   '#0B1219',
 
         // Accent
-        'accent-blue':     '#3D8EF0',
+        'accent-blue':     '#5CA4F5',
         'accent-blue-dim': '#1F5A9E',
 
-        // Score / weather bands
-        'score-excellent': '#22C55E',
-        'score-good':      '#84CC16',
-        'score-fair':      '#EAB308',
-        'score-poor':      '#F97316',
-        'score-critical':  '#EF4444',
-        'score-nodata':    '#3A4A5C',
+        // Score / weather bands — keep in sync with BAND_COLORS in lib/scoring.ts
+        'score-excellent': '#129E84',
+        'score-good':      '#7ACB9C',
+        'score-fair':      '#F0CB57',
+        'score-poor':      '#F0863A',
+        'score-critical':  '#DB3F49',
+        'score-nodata':    '#1E2A37',
       },
 
       // ── Typography ────────────────────────────────────────────────────────
@@ -50,8 +50,8 @@ const config: Config = {
       },
 
       fontSize: {
-        '2xs': ['10px', { lineHeight: '1.4', fontWeight: '500' }],
-        xs:    ['11px', { lineHeight: '1.4', fontWeight: '400' }],
+        '2xs': ['11px', { lineHeight: '1.4', fontWeight: '400' }],
+        xs:    ['12px', { lineHeight: '1.45', fontWeight: '400' }],
         sm:    ['13px', { lineHeight: '1.5', fontWeight: '400' }],
         base:  ['14px', { lineHeight: '1.6', fontWeight: '400' }],
         md:    ['16px', { lineHeight: '1.4', fontWeight: '500' }],
@@ -88,7 +88,7 @@ const config: Config = {
         sm:     '0 2px 8px rgba(0,0,0,0.5)',
         md:     '0 4px 16px rgba(0,0,0,0.6), 0 1px 3px rgba(0,0,0,0.4)',
         lg:     '0 8px 32px rgba(0,0,0,0.7), 0 2px 8px rgba(0,0,0,0.5)',
-        accent: '0 0 0 1px #3D8EF0, 0 0 16px rgba(61,142,240,0.2)',
+        accent: '0 0 0 1px #4C9AF2',
       },
 
       // ── Transitions ───────────────────────────────────────────────────────

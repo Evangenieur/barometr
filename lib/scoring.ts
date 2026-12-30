@@ -1,4 +1,4 @@
-import type { IndicatorDefinition } from '@/lib/domains/types';
+import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
 
 /**
  * Piecewise-linear interpolation.
@@ -79,55 +79,56 @@ export function getWeatherBand(score: number): WeatherBand {
   return 'critical';
 }
 
-export const WEATHER_CONFIG: Record<WeatherBand, { emoji: string; color: string; bgColor: string; labelFr: string; labelEn: string }> = {
-  excellent: { emoji: '☀️',   color: '#22C55E', bgColor: '#22C55E1A', labelFr: 'Excellent',    labelEn: 'Excellent'  },
-  good:      { emoji: '🌤️',  color: '#84CC16', bgColor: '#84CC161A', labelFr: 'Bon',           labelEn: 'Good'       },
-  fair:      { emoji: '⛅️',  color: '#EAB308', bgColor: '#EAB3081A', labelFr: 'Passable',      labelEn: 'Fair'       },
-  poor:      { emoji: '🌧️',  color: '#F97316', bgColor: '#F973161A', labelFr: 'Faible',        labelEn: 'Poor'       },
-  critical:  { emoji: '⛈️',  color: '#EF4444', bgColor: '#EF44441A', labelFr: 'Critique',      labelEn: 'Critical'   },
-  nodata:    { emoji: '—',   color: '#3A4A5C', bgColor: '#3A4A5C1A', labelFr: 'Sans données',  labelEn: 'No data'    },
+/**
+ * Band colours — the single source used by the map, the legend and the panels.
+ * Red → amber → yellow → sea green → deep green, stepped so that neighbours stay
+ * distinguishable with red-green colour blindness (ΔE ≥ 9).
+ * Keep `score-*` in tailwind.config.ts in sync.
+ */
+export const BAND_COLORS: Record<WeatherBand, string> = {
+  excellent: '#129E84',
+  good:      '#7ACB9C',
+  fair:      '#F0CB57',
+  poor:      '#F0863A',
+  critical:  '#DB3F49',
+  nodata:    '#1E2A37',
+};
+
+/** Bands from worst to best, with their score range */
+export const BANDS: ReadonlyArray<{ band: Exclude<WeatherBand, 'nodata'>; min: number; max: number }> = [
+  { band: 'critical',  min: 0,  max: 20  },
+  { band: 'poor',      min: 20, max: 40  },
+  { band: 'fair',      min: 40, max: 60  },
+  { band: 'good',      min: 60, max: 80  },
+  { band: 'excellent', min: 80, max: 100 },
+];
+
+export const WEATHER_CONFIG: Record<WeatherBand, { color: string; label: Record<Locale, string> }> = {
+  excellent: { color: BAND_COLORS.excellent, label: { fr: 'Excellent',    en: 'Excellent', es: 'Excelente' } },
+  good:      { color: BAND_COLORS.good,      label: { fr: 'Bon',          en: 'Good',      es: 'Bueno'     } },
+  fair:      { color: BAND_COLORS.fair,      label: { fr: 'Passable',     en: 'Fair',      es: 'Regular'   } },
+  poor:      { color: BAND_COLORS.poor,      label: { fr: 'Faible',       en: 'Poor',      es: 'Bajo'      } },
+  critical:  { color: BAND_COLORS.critical,  label: { fr: 'Critique',     en: 'Critical',  es: 'Crítico'   } },
+  nodata:    { color: BAND_COLORS.nodata,    label: { fr: 'Sans données', en: 'No data',   es: 'Sin datos' } },
 };
 
 export function getScoreColor(score: number): string {
-  const band = getWeatherBand(score);
-  return WEATHER_CONFIG[band].color;
+  return WEATHER_CONFIG[getWeatherBand(score)].color;
 }
 
-/** Returns an interpolated map fill color based on the spec gradient */
-export function getMapFillColor(score: number): string {
-  if (score === -1) return '#0A0F16';
-  const stops: Array<[number, string]> = [
-    [0,   '#7F1D1D'],
-    [20,  '#9A3412'],
-    [40,  '#854D0E'],
-    [60,  '#365314'],
-    [80,  '#14532D'],
-    [100, '#052E16'],
-  ];
+/**
+ * Continuous scale for the map: each band colour sits at the middle of its band,
+ * so a country reads as the same colour on the map and in the panels.
+ */
+export const MAP_COLOR_STOPS: ReadonlyArray<readonly [score: number, color: string]> = [
+  [0,   BAND_COLORS.critical],
+  [10,  BAND_COLORS.critical],
+  [30,  BAND_COLORS.poor],
+  [50,  BAND_COLORS.fair],
+  [70,  BAND_COLORS.good],
+  [90,  BAND_COLORS.excellent],
+  [100, BAND_COLORS.excellent],
+];
 
-  if (score <= 0) return stops[0]?.[1] ?? '#7F1D1D';
-  if (score >= 100) return stops[stops.length - 1]?.[1] ?? '#052E16';
-
-  for (let i = 0; i < stops.length - 1; i++) {
-    const s0 = stops[i];
-    const s1 = stops[i + 1];
-    if (s0 === undefined || s1 === undefined) continue;
-    if (score >= s0[0] && score <= s1[0]) {
-      return interpolateHexColor(s0[1], s1[1], (score - s0[0]) / (s1[0] - s0[0]));
-    }
-  }
-  return '#0A0F16';
-}
-
-function interpolateHexColor(hex1: string, hex2: string, t: number): string {
-  const r1 = parseInt(hex1.slice(1, 3), 16);
-  const g1 = parseInt(hex1.slice(3, 5), 16);
-  const b1 = parseInt(hex1.slice(5, 7), 16);
-  const r2 = parseInt(hex2.slice(1, 3), 16);
-  const g2 = parseInt(hex2.slice(3, 5), 16);
-  const b2 = parseInt(hex2.slice(5, 7), 16);
-  const r = Math.round(r1 + (r2 - r1) * t);
-  const g = Math.round(g1 + (g2 - g1) * t);
-  const b = Math.round(b1 + (b2 - b1) * t);
-  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
-}
+/** The map scale as a CSS gradient, worst on the left */
+export const MAP_GRADIENT_CSS = `linear-gradient(to right, ${MAP_COLOR_STOPS.map(([v, c]) => `${c} ${v}%`).join(', ')})`;

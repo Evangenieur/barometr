@@ -1,66 +1,72 @@
-'use client';
-
-import { ui } from '@/lib/utils/i18n';
-import type { Locale } from '@/lib/domains/types';
+import { BANDS, MAP_GRADIENT_CSS, WEATHER_CONFIG, BAND_COLORS } from '@/lib/scoring';
+import { t, ui } from '@/lib/utils/i18n';
+import { formatValue } from '@/lib/utils/format';
+import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
 
 interface MapLegendProps {
-  mode: 'score' | 'raw';
-  rawValueLabel?: string;
-  rawMin?: number;
-  rawMax?: number;
-  className?: string;
-  locale?: Locale;
+  /** What the map shows: "Santé", "Dette publique (% PIB)"… */
+  title: string;
+  /** Set when the map shows a raw indicator: the scale is then labelled in its unit */
+  indicator?: IndicatorDefinition;
+  locale: Locale;
 }
 
-const SCORE_STOPS = [
-  { score: 0,   color: '#7F1D1D' },
-  { score: 20,  color: '#9A3412' },
-  { score: 40,  color: '#854D0E' },
-  { score: 60,  color: '#365314' },
-  { score: 80,  color: '#14532D' },
-  { score: 100, color: '#16A34A' },
-];
+/**
+ * The colour always encodes the score, worst on the left. For an indicator, the ticks are the raw
+ * values that earn 25, 50, 75 and 100 points, so they decrease when a lower value is better.
+ */
+export function MapLegend({ title, indicator, locale }: MapLegendProps) {
+  const ticks: Array<{ at: number; label: string }> = indicator
+    ? (() => {
+        const { poor, fair, good, excellent } = indicator.thresholds;
+        const bound = indicator.direction === 'higher_is_better' ? '≥ ' : '≤ ';
+        return [
+          { at: 25, label: formatValue(poor, locale) },
+          { at: 50, label: formatValue(fair, locale) },
+          { at: 75, label: formatValue(good, locale) },
+          { at: 100, label: bound + formatValue(excellent, locale) },
+        ];
+      })()
+    : [0, 20, 40, 60, 80, 100].map((v) => ({ at: v, label: String(v) }));
 
-function fmtVal(v: number): string {
-  return v % 1 !== 0 ? v.toFixed(1) : String(Math.round(v));
-}
-
-export function MapLegend({ mode, rawValueLabel, rawMin, rawMax, className, locale = 'fr' }: MapLegendProps) {
-  const isRaw = mode === 'raw' && rawMin !== undefined && rawMax !== undefined;
-  const minLabel = isRaw ? fmtVal(rawMin) : '0';
-  const maxLabel = isRaw ? fmtVal(rawMax) : '100';
-  const midLabel = isRaw ? fmtVal((rawMin + rawMax) / 2) : '50';
+  const unit = indicator ? t(indicator.unitLabel, locale) : ui('score100', locale);
+  const worst = WEATHER_CONFIG[BANDS[0]!.band].label[locale];
+  const best = WEATHER_CONFIG[BANDS[BANDS.length - 1]!.band].label[locale];
 
   return (
-    <div
-      className={`bg-overlay/90 backdrop-blur-sm border border-border-subtle rounded-lg px-3 py-2 shadow-md ${className ?? ''}`}
-      aria-label="Légende de la carte"
+    <section
+      className="w-[264px] max-w-[calc(100vw-96px)] bg-surface/95 border border-border-subtle rounded-lg px-4 py-3 shadow-md"
+      aria-label={ui('mapLegend', locale)}
     >
-      <div className="text-2xs text-text-muted mb-1.5 font-medium uppercase tracking-wider">
-        {mode === 'raw' && rawValueLabel ? rawValueLabel : ui('score100', locale)}
+      <h2 className="text-sm font-semibold text-text-primary leading-snug">{title}</h2>
+      {!title.includes(unit) && <p className="text-xs text-text-muted">{unit}</p>}
+
+      <div className="h-[8px] rounded-sm mt-2.5" style={{ background: MAP_GRADIENT_CSS }} aria-hidden="true" />
+      <div className="relative h-[18px] text-2xs text-text-secondary tabular-nums">
+        {ticks.map(({ at, label }) => (
+          <span
+            key={at}
+            className="absolute top-0 flex flex-col"
+            style={{
+              left: `${at}%`,
+              transform: `translateX(${at === 0 ? '0' : at === 100 ? '-100%' : '-50%'})`,
+              alignItems: at === 0 ? 'flex-start' : at === 100 ? 'flex-end' : 'center',
+            }}
+          >
+            <span className="w-px h-[4px] bg-text-muted" aria-hidden="true" />
+            <span className="whitespace-nowrap leading-[14px]">{label}</span>
+          </span>
+        ))}
       </div>
 
-      {/* Gradient bar */}
-      <div
-        className="h-2 rounded-full mb-1.5 w-32"
-        style={{
-          background: `linear-gradient(to right, ${SCORE_STOPS.map((s) => s.color).join(', ')})`,
-        }}
-        aria-hidden="true"
-      />
-
-      {/* Labels */}
-      <div className="flex justify-between w-32">
-        <span className="font-mono text-2xs text-text-muted tabular-nums">{minLabel}</span>
-        <span className="font-mono text-2xs text-text-muted tabular-nums">{midLabel}</span>
-        <span className="font-mono text-2xs text-text-muted tabular-nums">{maxLabel}</span>
+      <div className="flex items-center justify-between text-2xs text-text-muted mt-1">
+        <span>{worst}</span>
+        <span className="flex items-center gap-1.5">
+          <span className="w-[10px] h-[10px] rounded-[2px] border border-border-strong" style={{ backgroundColor: BAND_COLORS.nodata }} aria-hidden="true" />
+          {ui('noData', locale)}
+        </span>
+        <span>{best}</span>
       </div>
-
-      {/* No data indicator */}
-      <div className="flex items-center gap-1.5 mt-1.5">
-        <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: '#0A0F16', border: '1px solid #253447' }} />
-        <span className="text-2xs text-text-muted">{ui('noData', locale)}</span>
-      </div>
-    </div>
+    </section>
   );
 }

@@ -1,15 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { X, ChevronDown, ChevronRight } from 'lucide-react';
-import { WeatherBadge } from '@/components/ui/WeatherBadge';
+import { DomainIcon } from '@/components/ui/DomainIcon';
+import { Flag } from '@/components/ui/Flag';
 import { ScoreBar } from '@/components/ui/ScoreBar';
+import { ScoreDial } from '@/components/ui/ScoreDial';
 import { TrendBadge } from '@/components/ui/TrendBadge';
-import { getFlagUrl } from '@/lib/utils/flags';
-import { getAllDomains } from '@/lib/domains/registry';
-import { AGGREGATE_DATA } from '@/lib/aggregate';
+import { PanelHeader } from '@/components/panels/PanelHeader';
+import { DOMAIN_GROUPS, getDomainsByGroup, getGroupLabel } from '@/lib/domains/registry';
+import { AGGREGATE_DATA, computeGlobalStats } from '@/lib/aggregate';
 import { getScoreColor } from '@/lib/scoring';
 import { t, ui } from '@/lib/utils/i18n';
+import { formatValue, ordinalSuffix } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
 import type { Locale } from '@/lib/domains/types';
 
@@ -23,7 +25,6 @@ interface CountryPanelProps {
   locale: Locale;
 }
 
-
 export function CountryPanel({
   countryCode,
   countryName,
@@ -34,14 +35,12 @@ export function CountryPanel({
   locale,
 }: CountryPanelProps) {
   const aggregate = AGGREGATE_DATA.find((a) => a.geoCode === countryCode);
-  const allCountries = AGGREGATE_DATA.filter((a) => a.globalScore > 0);
-  const sorted = [...allCountries].sort((a, b) => b.globalScore - a.globalScore);
-  const rank = sorted.findIndex((a) => a.geoCode === countryCode) + 1;
-  const totalRanked = sorted.length;
+  const ranked = AGGREGATE_DATA.filter((a) => a.globalScore > 0).sort((a, b) => b.globalScore - a.globalScore);
+  const rank = ranked.findIndex((a) => a.geoCode === countryCode) + 1;
 
-  // Domain-level expand state (shows individual indicators when expanded)
-  const defaultExpandedDomains = activeDomainId ? new Set([activeDomainId]) : new Set<string>();
-  const [expandedDomains, setExpandedDomains] = useState<Set<string>>(defaultExpandedDomains);
+  const [expandedDomains, setExpandedDomains] = useState<Set<string>>(
+    activeDomainId ? new Set([activeDomainId]) : new Set<string>()
+  );
 
   const toggleDomain = (domainId: string) => {
     setExpandedDomains((prev) => {
@@ -52,18 +51,19 @@ export function CountryPanel({
     });
   };
 
+  const header = (
+    <PanelHeader
+      title={countryName}
+      icon={<Flag code={countryCode} className="w-[30px] h-[21px] rounded-[3px]" />}
+      onClose={onClose}
+      locale={locale}
+    />
+  );
+
   if (!aggregate) {
     return (
-      <aside className="flex flex-col flex-1 overflow-hidden">
-        <div className="flex items-center justify-between p-4 border-b border-border-subtle">
-          <div className="flex items-center gap-2">
-            <span className="text-xl"><img src={getFlagUrl(countryCode)} alt={countryName} className="w-7 h-5 object-cover rounded-[3px] shadow-sm border border-white/10" /></span>
-            <h2 className="text-md font-semibold text-text-primary">{countryName}</h2>
-          </div>
-          <button onClick={onClose} className="text-text-muted hover:text-text-primary transition-colors" aria-label={ui('close', locale)}>
-            <X size={18} />
-          </button>
-        </div>
+      <aside className="flex flex-col flex-1 overflow-hidden" aria-label={countryName}>
+        {header}
         <div className="flex-1 flex items-center justify-center text-text-muted text-sm">
           {ui('noDataAvailable', locale)}
         </div>
@@ -71,143 +71,100 @@ export function CountryPanel({
     );
   }
 
-  const allDomains = getAllDomains();
+  const years = Object.values(aggregate.rawYears);
+  const domainsByGroup = getDomainsByGroup();
 
   return (
-    <aside
-      className="flex flex-col flex-1 overflow-hidden"
-      aria-label={`Détail — ${countryName}`}
-    >
-      {/* Header */}
-      <div className="p-4 border-b border-border-subtle flex-shrink-0">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-2xl leading-none flex-shrink-0" role="img" aria-label={`Drapeau ${countryName}`}>
-                <img src={getFlagUrl(countryCode)} alt={countryName} className="w-7 h-5 object-cover rounded-[3px] shadow-sm border border-white/10" />
-              </span>
-              <h2 className="text-md font-semibold text-text-primary truncate">{countryName}</h2>
-            </div>
+    <aside className="flex flex-col flex-1 overflow-hidden" aria-label={countryName}>
+      {header}
 
-            {/* Global score */}
-            <div className="flex items-center gap-3">
-              <span className="text-2xl font-mono font-bold tabular-nums" style={{ color: '#E2EBF5' }}>
-                {aggregate.globalScore}
-                <span className="text-sm text-text-muted font-normal">/100</span>
-              </span>
-              <WeatherBadge score={aggregate.globalScore} size="md" showScore={false} showLabel locale={locale} />
-            </div>
-
-            {rank > 0 && (
-              <p className="text-xs text-text-muted font-mono mt-1 tabular-nums">
-                {rank}
-                <sup className="text-2xs">e</sup>
-                {' '}{ui('of', locale)} {totalRanked} {ui('countriesRanked', locale)}
-              </p>
-            )}
-          </div>
-
-          <button
-            onClick={onClose}
-            className="text-text-muted hover:text-text-primary transition-colors flex-shrink-0 mt-0.5"
-            aria-label="Fermer le panneau"
-          >
-            <X size={18} />
-          </button>
-        </div>
-      </div>
-
-      {/* All domains — flat list with score bars, click to expand indicators */}
       <div className="flex-1 overflow-y-auto">
-        {allDomains.map((mod) => {
-          const domainScore = aggregate.domainScores[mod.definition.id];
-          if (domainScore === undefined) return null;
+        <div className="px-4 pt-4 pb-4 border-b border-border-subtle">
+          <ScoreDial
+            score={aggregate.globalScore}
+            locale={locale}
+            reference={{ score: computeGlobalStats().worldAvgScore, label: ui('worldAvg', locale) }}
+          />
+          {rank > 0 && (
+            <p className="text-center text-xs text-text-muted mt-1 tabular-nums">
+              {rank}<sup>{ordinalSuffix(rank, locale)}</sup> {ui('of', locale)} {ranked.length} {ui('countriesRanked', locale)}
+            </p>
+          )}
+        </div>
 
-          const isActiveDomain = activeDomainId === mod.definition.id;
-          const isDomainExpanded = expandedDomains.has(mod.definition.id);
+        {DOMAIN_GROUPS.map((group) => {
+          const domains = (domainsByGroup.get(group.id) ?? []).filter(
+            (mod) => aggregate.domainScores[mod.definition.id] !== undefined
+          );
+          if (domains.length === 0) return null;
 
           return (
-            <div key={mod.definition.id} className={cn(
-              'border-b border-border-subtle last:border-b-0',
-              isActiveDomain && 'bg-elevated/40'
-            )}>
-              {/* Domain row — icon, name, score bar, weather badge */}
-              <button
-                onClick={() => toggleDomain(mod.definition.id)}
-                className="flex items-center gap-2 w-full px-4 py-2 text-left group"
-                aria-expanded={isDomainExpanded}
-              >
-                <span className="text-sm flex-shrink-0" aria-hidden="true">{mod.definition.icon}</span>
-                <span className={cn(
-                  'text-sm min-w-0 truncate w-24 flex-shrink-0',
-                  isActiveDomain ? 'text-text-primary font-medium' : 'text-text-secondary group-hover:text-text-primary'
-                )}>
-                  {t(mod.definition.label, locale)}
-                </span>
-                <div className="flex-1 mx-1">
-                  <ScoreBar score={domainScore} size="sm" animated showValue={false} />
-                </div>
-                <span className="font-mono text-xs font-bold tabular-nums text-text-primary flex-shrink-0 w-7 text-right">
-                  {domainScore}
-                </span>
-                <TrendBadge trend={aggregate.domainTrends[mod.definition.id] ?? 'nodata'} size="sm" />
-                <span className="text-text-muted flex-shrink-0">
-                  {isDomainExpanded
-                    ? <ChevronDown size={10} aria-hidden="true" />
-                    : <ChevronRight size={10} aria-hidden="true" />
-                  }
-                </span>
-              </button>
+            <section key={group.id} className="py-2 border-b border-border-subtle last:border-b-0">
+              <h3 className="px-4 py-1 text-xs text-text-muted">{getGroupLabel(group.id, locale)}</h3>
+              {domains.map(({ definition }) => {
+                const domainScore = aggregate.domainScores[definition.id]!;
+                const isActive = activeDomainId === definition.id;
+                const isExpanded = expandedDomains.has(definition.id);
 
-              {/* Expanded: individual indicators */}
-              {isDomainExpanded && (
-                <div className="px-4 pb-3 pt-1">
-                  <div className="space-y-1.5">
-                    {mod.definition.indicators.map((ind) => {
-                      const indScore = aggregate.indicatorScores[ind.id];
-                      const rawValue = aggregate.rawValues[ind.id];
-                      const rawYear = aggregate.rawYears[ind.id];
-                      if (indScore === undefined) return null;
+                return (
+                  <div key={definition.id} className={cn(isExpanded && 'bg-base')}>
+                    <button
+                      onClick={() => toggleDomain(definition.id)}
+                      className={cn(
+                        'flex items-center gap-2 w-full h-[34px] pl-4 pr-3 text-left text-sm transition-colors duration-100 hover:bg-elevated hover:text-text-primary',
+                        isActive || isExpanded ? 'text-text-primary' : 'text-text-secondary'
+                      )}
+                      aria-expanded={isExpanded}
+                    >
+                      <DomainIcon definition={definition} size={15} className="text-text-muted flex-shrink-0" />
+                      <span className={cn('flex-1 min-w-0 truncate', isActive && 'font-medium')}>{t(definition.label, locale)}</span>
+                      <ScoreBar score={domainScore} className="w-[48px] flex-shrink-0" />
+                      <span className="w-[24px] text-right font-semibold text-text-primary tabular-nums flex-shrink-0">{domainScore}</span>
+                      <TrendBadge trend={aggregate.domainTrends[definition.id] ?? 'nodata'} locale={locale} />
+                    </button>
 
-                      return (
-                        <button
-                          key={ind.id}
-                          className="pl-2 border-l border-border-subtle w-full text-left hover:bg-elevated/40 rounded-r transition-colors cursor-pointer"
-                          onClick={() => onIndicatorSelect?.(mod.definition.id, ind.id)}
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-2xs text-text-muted flex-1 min-w-0 truncate">
-                              {t(ind.label, locale)}
-                            </span>
-                            {rawValue !== undefined && (
-                              <span
-                                className="font-mono text-2xs font-semibold tabular-nums flex-shrink-0"
-                                style={{ color: getScoreColor(indScore) }}
-                              >
-                                {rawValue.toFixed(rawValue % 1 !== 0 ? 1 : 0)}
-                                {' '}{t(ind.unitLabel, locale)}
-                                {rawYear !== undefined && (
-                                  <span className="opacity-60 ml-0.5">({rawYear})</span>
-                                )}
+                    {isExpanded && (
+                      <div className="pb-2">
+                        {definition.indicators.map((ind) => {
+                          const indScore = aggregate.indicatorScores[ind.id];
+                          const rawValue = aggregate.rawValues[ind.id];
+                          const rawYear = aggregate.rawYears[ind.id];
+                          if (indScore === undefined || rawValue === undefined) return null;
+                          const isIndActive = activeIndicatorId === ind.id;
+
+                          return (
+                            <button
+                              key={ind.id}
+                              className={cn(
+                                'flex items-start gap-2 w-full pl-4 pr-3 py-1.5 text-left text-xs transition-colors duration-100 hover:bg-elevated',
+                                isIndActive && 'bg-elevated'
+                              )}
+                              onClick={() => onIndicatorSelect?.(definition.id, ind.id)}
+                            >
+                              <span className="w-[15px] flex justify-center pt-[5px] flex-shrink-0" aria-hidden="true">
+                                <span className="w-[7px] h-[7px] rounded-[2px]" style={{ backgroundColor: getScoreColor(indScore) }} />
                               </span>
-                            )}
-                            <TrendBadge trend={aggregate.indicatorTrends[ind.id] ?? 'nodata'} size="sm" />
-                          </div>
-                        </button>
-                      );
-                    })}
+                              <span className="flex-1 min-w-0 text-text-secondary">{t(ind.label, locale)}</span>
+                              <span className="text-right flex-shrink-0 max-w-[45%] tabular-nums">
+                                <span className="font-semibold text-text-primary">{formatValue(rawValue, locale)}</span>
+                                {' '}<span className="text-text-secondary">{t(ind.unitLabel, locale)}</span>
+                                {rawYear !== undefined && <span className="block text-2xs text-text-muted">{rawYear}</span>}
+                              </span>
+                              <TrendBadge trend={aggregate.indicatorTrends[ind.id] ?? 'nodata'} locale={locale} />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
-            </div>
+                );
+              })}
+            </section>
           );
         })}
-      </div>
 
-      {/* Footer */}
-      <div className="p-3 border-t border-border-subtle flex-shrink-0">
-        <p className="text-2xs text-text-muted text-center">
-          {ui('data', locale)} {Math.min(...Object.values(aggregate.rawYears))}–{Math.max(...Object.values(aggregate.rawYears))}
+        <p className="px-4 py-3 text-xs text-text-muted">
+          {ui('data', locale)} {Math.min(...years)}–{Math.max(...years)}
         </p>
       </div>
     </aside>

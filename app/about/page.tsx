@@ -2,9 +2,11 @@
 
 import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
+import { WeatherIcon } from '@/components/ui/WeatherIcon';
 import { DomainAccordion } from '@/components/about/DomainAccordion';
 import { getAllDomains, getDomainsByGroup, DOMAIN_GROUPS } from '@/lib/domains/registry';
 import { AGGREGATE_DATA } from '@/lib/aggregate';
+import { BANDS, BAND_COLORS, WEATHER_CONFIG } from '@/lib/scoring';
 import { useNavigation } from '@/lib/context/NavigationContext';
 import { ui } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
@@ -86,31 +88,6 @@ const ABOUT_TEXT: Record<string, Record<Locale, string>> = {
     fr: 'Couleur',
     en: 'Color',
     es: 'Color',
-  },
-  labelExcellent: {
-    fr: 'Excellent',
-    en: 'Excellent',
-    es: 'Excelente',
-  },
-  labelGood: {
-    fr: 'Bon',
-    en: 'Good',
-    es: 'Bueno',
-  },
-  labelFair: {
-    fr: 'Passable',
-    en: 'Fair',
-    es: 'Aceptable',
-  },
-  labelPoor: {
-    fr: 'Faible',
-    en: 'Poor',
-    es: 'Bajo',
-  },
-  labelCritical: {
-    fr: 'Critique',
-    en: 'Critical',
-    es: 'Crítico',
   },
   activeDomains: {
     fr: 'Domaines actifs',
@@ -242,13 +219,7 @@ export default function AboutPage() {
   const totalCountries = AGGREGATE_DATA.length;
   const totalIndicators = allDomains.reduce((s, m) => s + m.definition.indicators.length, 0);
 
-  const weatherRows = [
-    { range: '80–100', emoji: '☀️',  labelKey: 'labelExcellent', color: '#22C55E' },
-    { range: '60–79',  emoji: '🌤️',  labelKey: 'labelGood',      color: '#84CC16' },
-    { range: '40–59',  emoji: '⛅️',  labelKey: 'labelFair',      color: '#EAB308' },
-    { range: '20–39',  emoji: '🌧️',  labelKey: 'labelPoor',      color: '#F97316' },
-    { range: '0–19',   emoji: '⛈️',  labelKey: 'labelCritical',  color: '#EF4444' },
-  ];
+  const weatherRows = [...BANDS].reverse();
 
   const steps = [
     { step: '01', titleKey: 'step01Title', descKey: 'step01Desc' },
@@ -267,7 +238,7 @@ export default function AboutPage() {
           >
             {ui('backToMap', locale)}
           </Link>
-          <span className="font-mono text-sm text-text-muted">Barometr</span>
+          <span className="text-sm font-semibold text-text-primary">Barometr</span>
         </div>
       </header>
 
@@ -295,7 +266,7 @@ export default function AboutPage() {
           <div className="grid md:grid-cols-3 gap-4">
             {steps.map(({ step, titleKey, descKey }) => (
               <div key={step} className="bg-surface border border-border-default rounded-lg p-4">
-                <div className="font-mono text-accent-blue text-sm font-bold mb-2">{step}</div>
+                <div className="text-text-muted text-sm tabular-nums mb-2">{step}</div>
                 <h3 className="text-md font-semibold text-text-primary mb-2">{tx(titleKey, locale)}</h3>
                 <p className="text-sm text-text-secondary leading-relaxed">{tx(descKey, locale)}</p>
               </div>
@@ -318,13 +289,16 @@ export default function AboutPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {weatherRows.map(({ range, emoji, labelKey, color }, i) => (
-                    <tr key={range} className={i % 2 === 0 ? 'bg-surface' : 'bg-base/30'}>
-                      <td className="px-4 py-2 font-mono text-text-primary tabular-nums">{range}</td>
-                      <td className="px-4 py-2 text-xl">{emoji}</td>
-                      <td className="px-4 py-2 font-semibold" style={{ color }}>{tx(labelKey, locale)}</td>
+                  {weatherRows.map(({ band, min, max }) => (
+                    <tr key={band} className="border-b border-border-subtle last:border-b-0">
+                      <td className="px-4 py-2 text-text-primary tabular-nums">{min}–{max === 100 ? 100 : max - 1}</td>
+                      <td className="px-4 py-2"><WeatherIcon band={band} size={26} /></td>
+                      <td className="px-4 py-2 font-medium text-text-primary">{WEATHER_CONFIG[band].label[locale]}</td>
                       <td className="px-4 py-2">
-                        <span className="font-mono text-xs" style={{ color }}>{color}</span>
+                        <span className="flex items-center gap-2 text-xs text-text-secondary tabular-nums">
+                          <span className="w-[14px] h-[14px] rounded-[3px]" style={{ backgroundColor: BAND_COLORS[band] }} aria-hidden="true" />
+                          {BAND_COLORS[band]}
+                        </span>
                       </td>
                     </tr>
                   ))}
@@ -345,7 +319,7 @@ export default function AboutPage() {
             if (!domainsInGroup || domainsInGroup.length === 0) return null;
             return (
               <div key={group.id} className="space-y-3">
-                <h3 className="text-xs font-semibold uppercase tracking-widest text-text-muted">
+                <h3 className="text-sm text-text-muted">
                   {group.label[locale] ?? group.label['en'] ?? group.id}
                 </h3>
                 <div className="space-y-2">

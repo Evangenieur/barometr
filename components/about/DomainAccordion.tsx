@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, Copy, ExternalLink } from 'lucide-react';
+import { DomainIcon } from '@/components/ui/DomainIcon';
 import type { DomainModule } from '@/lib/domains/types';
 import { t, ui } from '@/lib/utils/i18n';
 import { cn } from '@/lib/utils/cn';
@@ -44,13 +45,13 @@ export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
         )}
         aria-expanded={open}
       >
-        <span className="text-xl flex-shrink-0" aria-hidden="true">{definition.icon}</span>
+        <DomainIcon definition={definition} size={20} className="text-text-muted flex-shrink-0" />
         <div className="flex-1 min-w-0">
           <div className="text-md font-semibold text-text-primary">{t(definition.label, locale)}</div>
           <div className="text-xs text-text-muted truncate">{t(definition.description, locale)}</div>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <span className="text-2xs text-text-muted font-mono bg-elevated px-2 py-0.5 rounded-full border border-border-subtle">
+          <span className="text-xs text-text-muted whitespace-nowrap">
             {definition.indicators.length} ind.
           </span>
           {open
@@ -94,16 +95,11 @@ export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
                       <td className="px-4 py-2 text-text-primary font-medium">
                         {t(ind.label, locale)}
                       </td>
-                      <td className="px-3 py-2 text-text-secondary font-mono">
+                      <td className="px-3 py-2 text-text-secondary">
                         {t(ind.unitLabel, locale)}
                       </td>
                       <td className="px-3 py-2">
-                        <span className={cn(
-                          'inline-flex items-center text-2xs px-1.5 py-0.5 rounded-sm font-medium',
-                          ind.direction === 'higher_is_better'
-                            ? 'text-score-good bg-score-good/10'
-                            : 'text-score-fair bg-score-fair/10'
-                        )}>
+                        <span className="whitespace-nowrap text-text-secondary">
                           {ind.direction === 'higher_is_better' ? ui('higherBetter', locale) : ui('lowerBetter', locale)}
                         </span>
                       </td>
@@ -116,7 +112,7 @@ export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
                               style={{ width: `${pct}%` }}
                             />
                           </div>
-                          <span className="font-mono text-text-primary tabular-nums">{pct}%</span>
+                          <span className="text-text-primary tabular-nums">{pct}%</span>
                         </div>
                       </td>
                     </tr>
@@ -128,7 +124,7 @@ export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
 
           {/* Sources */}
           <div className="px-4 py-3 border-t border-border-subtle">
-            <div className="text-2xs text-text-muted uppercase tracking-wider font-semibold mb-2">{ui('sources', locale)}</div>
+            <div className="text-xs text-text-muted mb-2">{ui('sources', locale)}</div>
             <ul className="space-y-1">
               {definition.seedSources.map((url) => (
                 <li key={url} className="flex items-center gap-2">

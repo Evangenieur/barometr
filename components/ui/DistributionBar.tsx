@@ -1,92 +1,64 @@
 'use client';
 
 import { useState } from 'react';
-import type { ScoreDistribution } from '@/lib/domains/types';
+import { BANDS, BAND_COLORS, WEATHER_CONFIG } from '@/lib/scoring';
+import { ui } from '@/lib/utils/i18n';
+import type { Locale, ScoreDistribution } from '@/lib/domains/types';
 import { cn } from '@/lib/utils/cn';
 
 interface DistributionBarProps {
   distribution: ScoreDistribution;
   total: number;
-  activeSegment?: 'excellent' | 'good' | 'fair' | 'poor' | 'critical' | null;
-  onSegmentHover?: (segment: string | null) => void;
-  locale?: 'fr' | 'en' | 'es';
+  locale: Locale;
 }
 
-const SEGMENTS = [
-  { key: 'excellent' as const, color: '#22C55E', label: { fr: 'Excellent', en: 'Excellent', es: 'Excelente'  } },
-  { key: 'good'      as const, color: '#84CC16', label: { fr: 'Bon',       en: 'Good',      es: 'Bueno'      } },
-  { key: 'fair'      as const, color: '#EAB308', label: { fr: 'Passable',  en: 'Fair',      es: 'Regular'    } },
-  { key: 'poor'      as const, color: '#F97316', label: { fr: 'Faible',    en: 'Poor',      es: 'Bajo'       } },
-  { key: 'critical'  as const, color: '#EF4444', label: { fr: 'Critique',  en: 'Critical',  es: 'Crítico'    } },
-];
-
-export function DistributionBar({
-  distribution,
-  total,
-  activeSegment,
-  onSegmentHover,
-  locale = 'fr',
-}: DistributionBarProps) {
+/** How many countries fall in each weather band, worst to best like the map legend */
+export function DistributionBar({ distribution, total, locale }: DistributionBarProps) {
   const [hovered, setHovered] = useState<string | null>(null);
-
   const pct = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
-  const active = activeSegment ?? hovered;
 
   return (
-    <div className="space-y-2">
-      {/* Bar */}
-      <div
-        className="flex h-2 rounded-full overflow-hidden gap-px"
-        role="img"
-        aria-label="Distribution des scores"
-      >
-        {SEGMENTS.map(({ key, color }) => {
-          const count = distribution[key];
-          const width = pct(count);
-          if (width === 0) return null;
+    <div onMouseLeave={() => setHovered(null)}>
+      <div className="flex h-[10px] gap-[2px]" aria-hidden="true">
+        {BANDS.map(({ band }) => {
+          const count = distribution[band];
+          if (count === 0) return null;
           return (
             <div
-              key={key}
+              key={band}
+              className="first:rounded-l-sm last:rounded-r-sm transition-opacity duration-100"
               style={{
-                width: `${width}%`,
-                backgroundColor: color,
-                opacity: active && active !== key ? 0.35 : 1,
-                transition: 'opacity 150ms ease-out',
-                cursor: 'pointer',
+                flexGrow: count,
+                flexBasis: 0,
+                minWidth: 3,
+                backgroundColor: BAND_COLORS[band],
+                opacity: hovered && hovered !== band ? 0.3 : 1,
               }}
-              onMouseEnter={() => { setHovered(key); onSegmentHover?.(key); }}
-              onMouseLeave={() => { setHovered(null); onSegmentHover?.(null); }}
+              onMouseEnter={() => setHovered(band)}
             />
           );
         })}
       </div>
 
-      {/* Legend rows */}
-      <div className="space-y-1">
-        {SEGMENTS.map(({ key, color, label }) => {
-          const count = distribution[key];
-          const width = pct(count);
-          if (count === 0) return null;
-          const isActive = active === key;
-
+      <dl className="grid grid-cols-5 gap-1 mt-3">
+        {BANDS.map(({ band }) => {
+          const count = distribution[band];
           return (
             <div
-              key={key}
-              className={cn(
-                'flex items-center gap-2 text-xs transition-opacity duration-100',
-                active && !isActive ? 'opacity-40' : 'opacity-100'
-              )}
-              onMouseEnter={() => { setHovered(key); onSegmentHover?.(key); }}
-              onMouseLeave={() => { setHovered(null); onSegmentHover?.(null); }}
+              key={band}
+              className={cn('flex flex-col min-w-0 transition-opacity duration-100', hovered && hovered !== band && 'opacity-40')}
+              onMouseEnter={() => setHovered(band)}
+              title={`${count} ${ui('countries', locale)} · ${pct(count)} %`}
             >
-              <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
-              <span className="text-text-secondary flex-1 text-2xs">{label[locale]}</span>
-              <span className="font-mono tabular-nums text-text-primary text-2xs">{width}%</span>
-              <span className="font-mono tabular-nums text-text-muted text-2xs">({count})</span>
+              <dt className="order-2 text-2xs text-text-muted truncate">{WEATHER_CONFIG[band].label[locale]}</dt>
+              <dd className="order-1 flex items-center gap-1.5 text-sm font-semibold text-text-primary tabular-nums">
+                <span className="w-2 h-2 rounded-[2px] flex-shrink-0" style={{ backgroundColor: BAND_COLORS[band] }} aria-hidden="true" />
+                {count}
+              </dd>
             </div>
           );
         })}
-      </div>
+      </dl>
     </div>
   );
 }

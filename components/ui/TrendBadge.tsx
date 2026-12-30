@@ -1,39 +1,30 @@
-'use client';
-
-import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import { cn } from '@/lib/utils/cn';
+import { ArrowDownRight, ArrowUpRight, ChevronsDown, ChevronsUp } from 'lucide-react';
+import { BAND_COLORS } from '@/lib/scoring';
 import { ui } from '@/lib/utils/i18n';
 import type { Trend, Locale } from '@/lib/domains/types';
 
 interface TrendBadgeProps {
   trend: Trend;
-  size?: 'sm' | 'md';
-  locale?: Locale;
+  locale: Locale;
 }
 
-const TREND_CONFIG: Record<Trend, { label: string; color: string; icon: typeof Minus | null }> = {
-  up2:    { label: '↑↑', color: '#22C55E', icon: TrendingUp   },
-  up1:    { label: '↑',  color: '#84CC16', icon: TrendingUp   },
-  flat:   { label: '→',  color: '#8BA4BE', icon: Minus        },
-  down1:  { label: '↓',  color: '#F97316', icon: TrendingDown },
-  down2:  { label: '↓↓', color: '#EF4444', icon: TrendingDown },
-  nodata: { label: '–',  color: '#64748B', icon: null         },
-};
+const TREND_CONFIG = {
+  up2:   { color: BAND_COLORS.good,     icon: ChevronsUp,     key: 'trendUp2'   },
+  up1:   { color: BAND_COLORS.good,     icon: ArrowUpRight,   key: 'trendUp1'   },
+  down1: { color: BAND_COLORS.poor,     icon: ArrowDownRight, key: 'trendDown1' },
+  down2: { color: BAND_COLORS.critical, icon: ChevronsDown,   key: 'trendDown2' },
+} as const;
 
-export function TrendBadge({ trend, size = 'sm', locale = 'fr' }: TrendBadgeProps) {
-  const config = TREND_CONFIG[trend];
-  if (!config.icon) return null;
-
-  const Icon = config.icon;
-  const iconSize = size === 'sm' ? 12 : 14;
-
+/** One-year trend. Always takes the same width, so that rows stay aligned; stable scores show nothing. */
+export function TrendBadge({ trend, locale }: TrendBadgeProps) {
+  if (trend === 'flat' || trend === 'nodata') {
+    return <span className="w-[14px] flex-shrink-0" aria-hidden="true" />;
+  }
+  const { color, icon: Icon, key } = TREND_CONFIG[trend];
+  const label = `${ui('trendTitle', locale)} : ${ui(key, locale)}`;
   return (
-    <span
-      className={cn('inline-flex items-center gap-0.5 font-mono', size === 'sm' ? 'text-xs' : 'text-sm')}
-      style={{ color: config.color }}
-      title={ui('trendTitle', locale)}
-    >
-      <Icon size={iconSize} strokeWidth={2.5} aria-hidden="true" />
+    <span className="w-[14px] flex-shrink-0 inline-flex" style={{ color }} role="img" aria-label={label} title={label}>
+      <Icon size={14} strokeWidth={2.25} aria-hidden="true" />
     </span>
   );
 }
