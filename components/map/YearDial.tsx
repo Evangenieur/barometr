@@ -1,0 +1,194 @@
+import { useCallback, useEffect, useRef } from 'react';
+import { ui } from '@/lib/utils/i18n';
+import type { HistoryFrame } from '@/lib/history';
+import type { Locale } from '@/lib/domains/types';
+
+interface YearDialProps {
+  frames: HistoryFrame[];
+  index: number;
+  onSeek: (index: number) => void;
+  /** Time to turn to a new year, 0 to jump there */
+  turnMs: number;
+  isPlaying: boolean;
+  locale: Locale;
+  /** Sits to the right of the year */
+  children: React.ReactNode;
+}
+
+const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+const PLACES = [1000, 100, 10, 1];
+const DIAL_HEIGHT = 30;
+/** Height of one digit in the year, in em */
+const DIGIT_EM = 1.15;
+
+/** Where the wheel of one digit stands: it turns with the one on its right, from 9 to 0 */
+function wheelPosition(value: number, place: number): number {
+  const digit = Math.floor(value / place) % 10;
+  const rest = value % place;
+  return digit + (place === 1 ? value % 1 : Math.max(0, rest - (place - 1)));
+}
+
+/**
+ * A graduated wheel seen from the front, turning under a fixed needle, with the year in rolling digits.
+ * One graduation per calendar year; the faint ones have no published figures.
+ */
+export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, children }: YearDialProps) {
+  const first = frames[0]!.year;
+  const last = frames[frames.length - 1]!.year;
+  const year = frames[index]!.year;
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const wheelsRef = useRef<Array<HTMLSpanElement | null>>([]);
+  /** Year under the needle, with its fraction while the dial turns */
+  const position = useRef(year);
+  const drag = useRef<{ x: number; from: number; index: number } | null>(null);
+
+  const spacing = useCallback((width: number) => Math.min(22, Math.max(6, width / Math.max(1, last - first))), [first, last]);
+
+  const draw = useCallback(() => {
+    PLACES.forEach((place, i) => {
+      const wheel = wheelsRef.current[i];
+      if (wheel) wheel.style.transform = `translateY(${-wheelPosition(position.current, place) * DIGIT_EM}em)`;
+    });
+
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const width = canvas.clientWidth;
+    const ratio = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(width * ratio)) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(DIAL_HEIGHT * ratio);
+    }
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, DIAL_HEIGHT);
+    const radius = width / 2;
+    const published = new Set(frames.map((f) => f.year));
+    ctx.fillStyle = '#EAF0F6';
+    for (let y = first; y <= last; y++) {
+      const angle = ((y - position.current) * spacing(width)) / radius;
+      if (Math.abs(angle) >= Math.PI / 2) continue;
+      const height = y % 10 === 0 ? 18 : y % 5 === 0 ? 13 : 8;
+      ctx.globalAlpha = Math.cos(angle) * (published.has(y) ? 0.9 : 0.3);
+      ctx.fillRect(radius + radius * Math.sin(angle) - 0.75, DIAL_HEIGHT - height, 1.5, height);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#5CA4F5';
+    ctx.fillRect(radius - 1.5, 2, 3, DIAL_HEIGHT - 2);
+  }, [frames, first, last, spacing]);
+
+  // Turn to the current year, unless a finger holds the dial
+  const settings = useRef({ turnMs, isPlaying });
+  settings.current = { turnMs, isPlaying };
+  const frameRef = useRef(0);
+  const turnTo = useCallback((target: number) => {
+    cancelAnimationFrame(frameRef.current);
+    const { turnMs: duration, isPlaying: steady } = settings.current;
+    const from = position.current;
+    let start: number | null = null;
+    const step = (now: number) => {
+      start ??= now;
+      const t = duration > 0 ? Math.min(1, (now - start) / duration) : 1;
+      position.current = t === 1 ? target : from + (target - from) * (steady ? t : 1 - (1 - t) ** 3);
+      draw();
+      if (t < 1) frameRef.current = requestAnimationFrame(step);
+    };
+    if (duration > 0 && from !== target) frameRef.current = requestAnimationFrame(step);
+    else step(0);
+  }, [draw]);
+
+  useEffect(() => {
+    if (!drag.current) turnTo(year);
+  }, [year, turnTo]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const observer = new ResizeObserver(draw);
+    observer.observe(canvas);
+    return () => { observer.disconnect(); cancelAnimationFrame(frameRef.current); };
+  }, [draw]);
+
+  const nearest = (target: number) =>
+    frames.reduce((best, f, i) => (Math.abs(f.year - target) < Math.abs(frames[best]!.year - target) ? i : best), 0);
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    cancelAnimationFrame(frameRef.current);
+    drag.current = { x: e.clientX, from: position.current, index };
+    onSeek(nearest(position.current));
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const held = drag.current;
+    if (!held) return;
+    const moved = (e.clientX - held.x) / spacing(e.currentTarget.clientWidth);
+    position.current = Math.min(last, Math.max(first, held.from - moved));
+    draw();
+    const next = nearest(position.current);
+    if (next !== held.index) { held.index = next; onSeek(next); }
+  };
+  const onRelease = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    turnTo(frames[nearest(position.current)]!.year);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const end = frames.length - 1;
+    const next = {
+      ArrowRight: index + 1, ArrowUp: index + 1, ArrowLeft: index - 1, ArrowDown: index - 1,
+      PageUp: index + 10, PageDown: index - 10, Home: 0, End: end,
+    }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    onSeek(Math.min(end, Math.max(0, next)));
+  };
+
+  const bound = 'text-md font-semibold tabular-nums text-[#6F8398] select-none';
+
+  return (
+    <div>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center">
+        <span className={bound} aria-hidden="true">{first}</span>
+        <span
+          className="flex overflow-hidden text-[44px] md:text-[56px] font-extrabold tabular-nums text-text-primary select-none [text-shadow:none] [mask-image:linear-gradient(transparent,#000_16%,#000_84%,transparent)]"
+          style={{ height: `${DIGIT_EM}em`, lineHeight: DIGIT_EM }}
+          aria-hidden="true"
+        >
+          {PLACES.map((place, i) => (
+            <span
+              key={place}
+              ref={(el) => { wheelsRef.current[i] = el; }}
+              className="block will-change-transform"
+              style={{ transform: `translateY(${-wheelPosition(position.current, place) * DIGIT_EM}em)` }}
+            >
+              {DIGITS.map((digit, k) => <span key={k} className="block">{digit}</span>)}
+            </span>
+          ))}
+        </span>
+        <span className="flex items-center justify-between">
+          {children}
+          <span className={bound} aria-hidden="true">{last}</span>
+        </span>
+      </div>
+
+      <div
+        role="slider"
+        tabIndex={0}
+        aria-label={ui('year', locale)}
+        aria-valuemin={first}
+        aria-valuemax={last}
+        aria-valuenow={year}
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onRelease}
+        onPointerCancel={onRelease}
+        className="pointer-events-auto touch-none cursor-grab active:cursor-grabbing py-2 -my-1 rounded-md"
+      >
+        <canvas ref={canvasRef} className="block w-full" style={{ height: DIAL_HEIGHT }} />
+      </div>
+    </div>
+  );
+}

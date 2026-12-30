@@ -255,7 +255,7 @@ function MapAppInner() {
 
           {(timeline || yearFilter) && (
             <div className="map-overlay map-overlay-top">
-              {timeline && <MapTimeline timeline={timeline} indicatorId={nav.indicatorId} locale={locale} />}
+              {timeline && <MapTimeline timeline={timeline} indicatorId={nav.indicatorId} reducedMotion={reducedMotion} locale={locale} />}
               {/* The stats panel has its own */}
               {yearFilter && <div className={cn('pointer-events-auto w-[264px]', rightPanel === 'stats' && 'lg:hidden')}>{yearFilter}</div>}
             </div>

@@ -1,4 +1,5 @@
 import { Pause, Play, RotateCcw } from 'lucide-react';
+import { YearDial } from '@/components/map/YearDial';
 import { getSeriesInfo, sourceName } from '@/lib/history';
 import { ui } from '@/lib/utils/i18n';
 import type { Timeline } from '@/lib/useTimeline';
@@ -7,24 +8,21 @@ import type { Locale } from '@/lib/domains/types';
 interface MapTimelineProps {
   timeline: Timeline;
   indicatorId: string | null;
+  /** Nothing turns by itself for visitors who asked for reduced motion */
+  reducedMotion: boolean;
   locale: Locale;
 }
 
-/** The year in large type and the slider beside it, laid over the top of the map without a frame */
-export function MapTimeline({ timeline, indicatorId, locale }: MapTimelineProps) {
-  const { frames, index, frame, isLatest, isPlaying, seek, toggle } = timeline;
-  const first = frames[0]!.year;
-  const latest = frames[frames.length - 1]!.year;
+/** The year in large type and the dial that turns it, laid over the top of the map without a frame */
+export function MapTimeline({ timeline, indicatorId, reducedMotion, locale }: MapTimelineProps) {
+  const { frames, index, frame, isLatest, isPlaying, fadeMs, seek, toggle } = timeline;
   const info = getSeriesInfo(indicatorId);
   const action = ui(isPlaying ? 'pause' : isLatest ? 'replay' : 'play', locale);
   const Icon = isPlaying ? Pause : isLatest ? RotateCcw : Play;
 
   return (
-    <section className="max-w-[480px]" aria-label={ui('timeline', locale)}>
-      <div className="flex items-center gap-2 md:gap-3">
-        <p className="text-[44px] md:text-[56px] leading-none font-extrabold tabular-nums text-text-primary select-none" aria-hidden="true">
-          {frame.year}
-        </p>
+    <section className="max-w-[520px] mx-auto" aria-label={ui('timeline', locale)}>
+      <YearDial frames={frames} index={index} onSeek={seek} turnMs={reducedMotion ? 0 : fadeMs} isPlaying={isPlaying} locale={locale}>
         <button
           onClick={toggle}
           aria-label={action}
@@ -33,30 +31,14 @@ export function MapTimeline({ timeline, indicatorId, locale }: MapTimelineProps)
         >
           <Icon size={22} className="drop-shadow-[0_0_4px_#0B1219]" aria-hidden="true" />
         </button>
-        <div className="flex-1 min-w-0">
-          <input
-            type="range"
-            min={0}
-            max={frames.length - 1}
-            value={index}
-            onChange={(e) => seek(Number(e.target.value))}
-            aria-label={ui('year', locale)}
-            aria-valuetext={String(frame.year)}
-            className="pointer-events-auto block w-full h-[28px] accent-accent-blue cursor-pointer touch-none"
-          />
-          <div className="flex justify-between text-2xs text-text-secondary tabular-nums -mt-1" aria-hidden="true">
-            <span>{first}</span>
-            <span>{latest}</span>
-          </div>
-        </div>
-      </div>
+      </YearDial>
 
-      <p className="text-2xs text-text-secondary tabular-nums mt-1">
+      <p className="text-2xs text-text-secondary text-center tabular-nums mt-1">
         {frame.countries} {ui(indicatorId === null ? 'countriesComparable' : 'countries', locale)}
         {frame.older > 0 && `, ${ui('including', locale)} ${frame.older} ${ui('olderFigure', locale)}`}
       </p>
       {info && (
-        <p className="text-2xs text-text-secondary">
+        <p className="text-2xs text-text-secondary text-center">
           {ui('source', locale)}{' '}
           <a href={info.url} target="_blank" rel="noopener noreferrer" className="pointer-events-auto underline underline-offset-2 hover:text-text-primary">
             {sourceName(info.source, locale)}
