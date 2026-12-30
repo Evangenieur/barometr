@@ -2,13 +2,13 @@
 
 import { forwardRef } from 'react';
 import { ChevronDown, Share2, Info } from 'lucide-react';
+import { LanguageMenu } from '@/components/ui/LanguageMenu';
 import { Toast } from '@/components/ui/Toast';
 import { useShareLink } from '@/lib/useShareLink';
 import { cn } from '@/lib/utils/cn';
 import { useNavigation } from '@/lib/context/NavigationContext';
 import { ui } from '@/lib/utils/i18n';
 import { BAND_COLORS } from '@/lib/scoring';
-import { LOCALES, readLocale } from '@/lib/i18n/locales';
 
 interface AppHeaderProps {
   /** Current view, shown next to the logo on mobile */
@@ -39,7 +39,7 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
   { view, isMenuOpen, onMenuToggle, onShareClick, isInfoOpen, onInfoToggle },
   menuButtonRef
 ) {
-  const { locale, setLocale } = useNavigation();
+  const { locale } = useNavigation();
   const { share, isCopied, dismiss } = useShareLink();
 
   const handleShare = async () => {
@@ -89,23 +89,7 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
             <Share2 size={16} aria-hidden="true" />
           </button>
 
-          {/* The native list opens over the code: full names, and the phone's own picker */}
-          <div className={cn(action, 'relative text-xs font-medium focus-within:ring-2 focus-within:ring-accent-blue')}>
-            <span className="uppercase" aria-hidden="true">{locale}</span>
-            <select
-              value={locale}
-              onChange={(e) => {
-                const next = readLocale(e.target.value);
-                if (next) setLocale(next);
-              }}
-              aria-label={ui('language', locale)}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-            >
-              {LOCALES.map(({ id, name }) => (
-                <option key={id} value={id} lang={id} className="bg-surface text-text-primary">{name}</option>
-              ))}
-            </select>
-          </div>
+          <LanguageMenu className={action} />
         </nav>
       </header>
 

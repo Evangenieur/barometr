@@ -160,6 +160,26 @@ html, body {
   background-image: radial-gradient(farthest-side at 100% 100%, rgba(11, 18, 25, 0.92), rgba(11, 18, 25, 0.8) 60%, rgba(11, 18, 25, 0));
 }
 
+/* The list of languages: the map shows through, with no frame around it */
+.language-menu {
+  max-height: calc(100dvh - 60px - max(var(--bottom-clear), 0px));
+  overscroll-behavior: contain;
+  background: rgba(11, 18, 25, 0.72);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  transform-origin: top right;
+  animation: language-menu-in 180ms ease-out;
+}
+[dir='rtl'] .language-menu {
+  transform-origin: top left;
+}
+.language-menu svg {
+  filter: none;
+}
+@keyframes language-menu-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+}
+
 /* ─── Scripts beyond Latin ───────────────────────────────────────────────────── */
 /* Inter has no letters for them: the device's own fonts take over, with nothing to download.
    Signs above and below the letters need taller lines than Latin text. */
