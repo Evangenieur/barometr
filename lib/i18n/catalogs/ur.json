@@ -423,5 +423,7 @@
   "{change} from {period}": "{period} کے مقابلے میں {change}",
   "unchanged from {period}": "{period} کے مقابلے میں کوئی تبدیلی نہیں",
   "countries with complete data that year": "اس سال کے مکمل ڈیٹا والے ممالک",
-  "Try again": "دوبارہ کوشش کریں"
+  "Try again": "دوبارہ کوشش کریں",
+  "Based on {n} domains tracked since {year}": "{year} سے زیرِ نگرانی {n} شعبوں پر مبنی",
+  "Full score on {n} domains · different basis": "{n} شعبوں پر مکمل اسکور · مختلف حساب"
 }

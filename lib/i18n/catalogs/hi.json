@@ -423,5 +423,7 @@
   "{change} from {period}": "{period} की तुलना में {change}",
   "unchanged from {period}": "{period} की तुलना में कोई बदलाव नहीं",
   "countries with complete data that year": "उस वर्ष के पूरे डेटा वाले देश",
-  "Try again": "फिर से कोशिश करें"
+  "Try again": "फिर से कोशिश करें",
+  "Based on {n} domains tracked since {year}": "{year} से देखे जा रहे {n} क्षेत्रों पर आधारित",
+  "Full score on {n} domains · different basis": "{n} क्षेत्रों पर पूरा स्कोर · अलग गणना"
 }

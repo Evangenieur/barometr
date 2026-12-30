@@ -423,5 +423,7 @@
   "{change} from {period}": "较 {period} {change}",
   "unchanged from {period}": "与 {period} 持平",
   "countries with complete data that year": "当年数据完整的国家",
-  "Try again": "重试"
+  "Try again": "重试",
+  "Based on {n} domains tracked since {year}": "基于自 {year} 年起跟踪的 {n} 个领域",
+  "Full score on {n} domains · different basis": "基于 {n} 个领域的完整得分 · 计算方式不同"
 }

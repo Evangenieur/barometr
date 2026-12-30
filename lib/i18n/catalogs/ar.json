@@ -423,5 +423,7 @@
   "{change} from {period}": "{change} مقارنة بـ {period}",
   "unchanged from {period}": "دون تغيير مقارنة بـ {period}",
   "countries with complete data that year": "بلدان بياناتها كاملة في تلك السنة",
-  "Try again": "إعادة المحاولة"
+  "Try again": "إعادة المحاولة",
+  "Based on {n} domains tracked since {year}": "المجالات المتابعة منذ {year}: {n}",
+  "Full score on {n} domains · different basis": "نتيجة كاملة، عدد المجالات: {n} · طريقة حساب مختلفة"
 }

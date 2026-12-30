@@ -18,12 +18,13 @@ import {
   computeGlobalStats,
   computeDomainStats,
   computeIndicatorStats,
+  getCountryRank,
   getRankedCountries,
 } from '@/lib/aggregate';
 import { OutlookYearFilter } from '@/components/ui/OutlookYearFilter';
 import { getDomain } from '@/lib/domains/registry';
 import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
-import { getCurrentYears, getSeriesInfo } from '@/lib/history';
+import { getCurrentYears, getSeriesInfo, GLOBAL_PAST } from '@/lib/history';
 import { useTimeline } from '@/lib/useTimeline';
 import type { OutlookYear } from '@/lib/outlook';
 import { Trophy } from 'lucide-react';
@@ -35,7 +36,7 @@ import { t, ui } from '@/lib/utils/i18n';
 // ─── Inner app (uses NavigationContext) ───────────────────────────────────────
 
 function MapAppInner() {
-  const { nav, setDomain, setIndicator, setCountry, locale } = useNavigation();
+  const { nav, setDomain, setIndicator, setCountry, setYear, locale } = useNavigation();
   const [isMobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const menuRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -101,20 +102,35 @@ function MapAppInner() {
     : null;
 
   // Past years: played when a map opens, once the menu no longer covers it
-  const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isMobileSidebarOpen);
-  const pastFrame = timeline && !timeline.isLatest ? timeline.frame : null;
+  const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isMobileSidebarOpen, { year: nav.year, setYear });
+  const latestFrame = timeline?.frames[timeline.frames.length - 1];
+  const pastFrame = timeline && timeline.mapFrame !== latestFrame ? timeline.mapFrame : null;
+  const panelPast = timeline && timeline.panelFrame !== latestFrame ? timeline.panelFrame : null;
   // The panels follow the dial without holding back the map: a slow phone skips some of their years.
   // Until they catch up with a new view, a frame of the one before must not be read as its own.
-  const deferredFrame = useDeferredValue(pastFrame);
+  const deferredFrame = useDeferredValue(panelPast);
   const panelFrame = deferredFrame && timeline?.frames.includes(deferredFrame) ? deferredFrame : null;
+
+  // One set of panels at a time: beside the map, or in a sheet over it (Tailwind's lg)
+  const [isDesktop, setDesktop] = useState(true);
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 1024px)');
+    const update = () => setDesktop(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  /** Nothing is worked out for a ranking that is not on screen */
+  const showsStats = isDesktop ? rightPanel === 'stats' : isMobileStatsOpen;
 
   // Stats for the sidebar panel
   const stats = useMemo(() => {
+    if (!showsStats) return null;
     const past = panelFrame ?? undefined;
     if (nav.indicatorId !== null) return computeIndicatorStats(nav.indicatorId, past);
     if (nav.domainId !== null) return computeDomainStats(nav.domainId, past);
-    return computeGlobalStats();
-  }, [nav.domainId, nav.indicatorId, panelFrame]);
+    return computeGlobalStats(past);
+  }, [showsStats, nav.domainId, nav.indicatorId, panelFrame]);
 
   const statsMode = nav.indicatorId !== null
     ? 'indicator' as const
@@ -123,20 +139,26 @@ function MapAppInner() {
     : 'global' as const;
 
   const rankedCountries = useMemo(
-    () => getRankedCountries(nav.domainId, nav.indicatorId, panelFrame ?? undefined),
-    [nav.domainId, nav.indicatorId, panelFrame]
+    () => (showsStats ? getRankedCountries(nav.domainId, nav.indicatorId, panelFrame ?? undefined) : []),
+    [showsStats, nav.domainId, nav.indicatorId, panelFrame]
   );
-  const rankMap = useMemo(() => Object.fromEntries(rankedCountries.map((c) => [c.geoCode, c.rank])), [rankedCountries]);
+  /** For the country under the pointer */
+  const rankOf = (code: string) => getCountryRank(code, nav.domainId, nav.indicatorId, pastFrame ?? undefined);
 
-  // In step with the map. While it plays, a little longer than a year: the needle never stops in between
-  const glide = timeline?.isPlaying ? `${Math.round(timeline.fadeMs * 1.5)}ms linear` : '300ms ease-out';
+  // While it plays, longer than the panels wait between two years: the needle never stops in between
+  const glide = timeline?.isPlaying ? '360ms linear' : '300ms ease-out';
 
   // Said in the ranking, next to the number of countries
-  const shownFrame = panelFrame ?? timeline?.frames[timeline.frames.length - 1];
+  const shownFrame = panelFrame ?? latestFrame;
   const rankingNote = !shownFrame ? undefined
     : nav.indicatorId === null ? (panelFrame ? ui('completeOnly', locale) : undefined)
     : shownFrame.older > 0 ? ui('nOlderFigures', locale, { n: shownFrame.older })
     : undefined;
+
+  // The past global score rests on fewer domains than today's: said next to the year it changes
+  const globalNote = (isPast: boolean) => nav.domainId !== null || nav.indicatorId !== null ? null
+    : isPast ? ui('globalPast', locale, { n: GLOBAL_PAST.domains, year: GLOBAL_PAST.from })
+    : ui('globalNow', locale, { n: GLOBAL_PAST.allDomains });
 
   const pastYears = useMemo(() => {
     if (!panelFrame) return undefined;
@@ -159,15 +181,6 @@ function MapAppInner() {
     <OutlookYearFilter year={outlookYear} onChange={changeOutlookYear} locale={locale} />
   );
 
-  // One set of panels at a time: beside the map, or in a sheet over it (Tailwind's lg)
-  const [isDesktop, setDesktop] = useState(true);
-  useEffect(() => {
-    const query = window.matchMedia('(min-width: 1024px)');
-    const update = () => setDesktop(query.matches);
-    update();
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, []);
   const [reducedMotion, setReducedMotion] = useState(false);
   useEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -306,8 +319,10 @@ function MapAppInner() {
       countryName={countryName(nav.countryCode, nav.countryCode, locale)}
       activeDomainId={nav.domainId}
       activeIndicatorId={nav.indicatorId}
-      year={timeline ? panelFrame?.year ?? timeline.frames[timeline.frames.length - 1]!.year : null}
+      year={latestFrame ? panelFrame?.year ?? latestFrame.year : null}
       isLatest={panelFrame === null}
+      pastGlobal={nav.domainId === null ? panelFrame : null}
+      globalNote={timeline ? globalNote(panelFrame !== null) : null}
       glide={glide}
       onClose={closeCountryPanel}
       onIndicatorSelect={openIndicator}
@@ -344,7 +359,7 @@ function MapAppInner() {
           <MapLibreMap
             scoreMap={pastFrame?.scores ?? scoreMap}
             fadeMs={reducedMotion ? 0 : timeline?.fadeMs ?? 300}
-            rankMap={rankMap}
+            rankOf={rankOf}
             coveredShare={sheet ? SHEET_SHARE : 0}
             yearOf={pastFrame ? (code) => pastFrame.valueYears[code] ?? pastFrame.year : undefined}
             onCountryClick={handleCountryClick}
@@ -356,7 +371,7 @@ function MapAppInner() {
 
           {/* On mobile its shade also carries the header */}
           <div className={cn('map-overlay map-overlay-top', rightPanel === 'stats' && yearFilter && 'lg:hidden')}>
-            {timeline && <MapTimeline timeline={timeline} reducedMotion={reducedMotion} locale={locale} />}
+            {timeline && <MapTimeline timeline={timeline} reducedMotion={reducedMotion} note={globalNote(!timeline.isLatest)} locale={locale} />}
             {/* The year never leaves its place, whether or not there are others to turn to */}
             {!timeline && outlookYear === null && currentYears && <MapYear status={historyStatus} years={currentYears} onRetry={retry} locale={locale} />}
             {/* The stats panel has its own */}

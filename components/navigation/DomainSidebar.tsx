@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { ChevronDown, Globe, LineChart } from 'lucide-react';
 import { SearchInput } from '@/components/navigation/SearchInput';
 import { DomainIcon } from '@/components/ui/DomainIcon';
@@ -21,7 +21,7 @@ interface DomainSidebarProps {
   locale: Locale;
 }
 
-export function DomainSidebar({
+export const DomainSidebar = memo(function DomainSidebar({
   activeDomainId,
   activeIndicatorId,
   onDomainSelect,
@@ -180,4 +180,4 @@ export function DomainSidebar({
       </p>
     </aside>
   );
-}
+});

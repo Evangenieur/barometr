@@ -3,7 +3,7 @@
  * The texts of its language must be there first: await loadCatalog(readLocale(lang) ?? 'fr').
  * Ids that the site does not know are ignored, and no text is taken from the URL.
  */
-import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   AGGREGATE_DATA,
@@ -14,7 +14,7 @@ import {
   getRankedCountries,
 } from '@/lib/aggregate';
 import { getDomain } from '@/lib/domains/registry';
-import { loadFrames, setSeriesReader } from '@/lib/history';
+import { GLOBAL_PAST, buildGlobalSeries, loadFrames, setSeriesReader } from '@/lib/history';
 import type { HistoryFrame, SeriesFile } from '@/lib/history';
 import { WEATHER_CONFIG, getWeatherBand } from '@/lib/scoring';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
@@ -41,8 +41,8 @@ export interface ShareView {
   average: number;
   /** Countries that have a figure */
   total: number;
-  /** Period of the figures shown: '2026', 'déc. 2026', '2021–2026' */
-  period: string | null;
+  /** What the figures rest on: their years, or the domains behind a past global score */
+  basis: string | null;
   country: {
     code: string;
     name: string;
@@ -61,7 +61,8 @@ export interface ShareView {
 
 const TOP = 3;
 
-setSeriesReader(async (id) => JSON.parse(await readFile(join(process.cwd(), `public/history/${id}.json`), 'utf8')) as SeriesFile);
+const readSeries = (id: string) => JSON.parse(readFileSync(join(process.cwd(), `public/history/${id}.json`), 'utf8')) as SeriesFile;
+setSeriesReader(async (id) => (id === 'global' ? buildGlobalSeries(readSeries) : readSeries(id)));
 
 /** Figures of the year in the link; null for the latest year, an unknown one, or a view without a past */
 async function readPast(year: string | undefined, domainId: string | null, indicatorId: string | null): Promise<HistoryFrame | null> {
@@ -131,6 +132,11 @@ export async function readShareView(params: ShareParams): Promise<ShareView> {
     ? shown.flatMap((a) => (past.valueYears[a.geoCode] === undefined ? [] : [String(past.valueYears[a.geoCode])]))
     : shown.flatMap((a) => periodsOf(a, ids));
   const period = periodRange(periods, locale);
+  // Said by the label already when it is the year of the link
+  const shownPeriod = past && period === String(past.year) ? null : period;
+  const basis = past && domainId === null
+    ? ui('globalPast', locale, { n: GLOBAL_PAST.domains, year: GLOBAL_PAST.from })
+    : shownPeriod === null ? null : ui('dataYears', locale, { years: shownPeriod });
   const label = indicator ? t(indicator.label, locale) : domain ? t(domain.label, locale) : ui('globalScore', locale);
 
   const rawValue = !aggregate || !indicator ? undefined : past ? past.rawValues[aggregate.geoCode] : aggregate.rawValues[indicator.id];
@@ -147,8 +153,7 @@ export async function readShareView(params: ShareParams): Promise<ShareView> {
     scores: past?.scores ?? computeScoreMap(domainId, indicatorId),
     average: average ?? 0,
     total: ranked.length,
-    // Said by the label already when it is that year
-    period: past && period === String(past.year) ? null : period,
+    basis,
     country: aggregate
       ? {
           code: aggregate.geoCode,
@@ -178,10 +183,10 @@ export function missingLabel({ country, locale }: ShareView): string {
 }
 
 export function describeShareView(view: ShareView): { title: string; description: string } {
-  const { locale, label, country, total, period, average, top } = view;
+  const { locale, label, country, total, basis, average, top } = view;
   const colon = localeInfo(locale).colon;
   const observatory = `Barometr, ${ui('observatory', locale).toLowerCase()}`;
-  const data = period === null ? [] : [ui('dataYears', locale, { years: period })];
+  const data = basis === null ? [] : [basis];
 
   if (country) {
     const rank = country.rank === null

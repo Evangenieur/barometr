@@ -258,7 +258,7 @@ export async function GET(request: Request) {
               <span style={{ fontSize: 34, fontWeight: 700, letterSpacing: '-0.02em', ...after(18) }}>Barometr</span>
               <Text locale={locale} size={26} color={COLORS.muted}>{ui('observatory', locale)}</Text>
             </div>
-            {view.period !== null && <Text locale={locale} size={26} color={COLORS.muted}>{ui('dataYears', locale, { years: view.period })}</Text>}
+            {view.basis !== null && <Text locale={locale} size={26} color={COLORS.muted}>{view.basis}</Text>}
           </div>
           {view.country ? <CountryCard view={view} country={view.country} /> : <RankingCard view={view} />}
         </div>
