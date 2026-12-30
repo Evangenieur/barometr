@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronLeft, X } from 'lucide-react';
 import { ContributionSection, DomainsSection, MethodSection, SourcesSection } from '@/components/about/AboutSections';
+import { InfoAbout } from '@/components/info/InfoAbout';
 import { InfoHow } from '@/components/info/InfoHow';
 import { InfoMap } from '@/components/info/InfoMap';
 import { InfoMore } from '@/components/info/InfoMore';
@@ -15,7 +16,28 @@ import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
 
-const TABS = INFO_TABS;
+type InfoTab = (typeof INFO_TABS)[number];
+
+/** Under the second tab, which is about the site rather than the map in view */
+const PARTS = ['tabAbout', 'tabHow', 'tabMore'] as const satisfies readonly InfoTab[];
+
+const mainTab = (isOpen: boolean, className: string) => cn(
+  'min-h-[36px] px-2 pb-1.5 pt-0.5 text-md leading-tight transition-colors',
+  isOpen ? 'text-text-primary font-semibold' : 'text-text-muted hover:text-text-primary',
+  className
+);
+const underline = (isOpen: boolean) => cn('inline-block pb-1 border-b-2 text-balance', isOpen ? 'border-accent-blue' : 'border-transparent');
+
+/** Arrow keys go from tab to tab */
+function moveTab(e: KeyboardEvent<HTMLElement>) {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  const tabs = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=tab]')];
+  const forward = document.documentElement.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+  const next = tabs[(tabs.indexOf(document.activeElement as HTMLElement) + (e.key === forward ? 1 : tabs.length - 1)) % tabs.length];
+  next?.click();
+  next?.focus();
+}
 
 /** The long texts, shared with the About page */
 const PAGES: Record<InfoPage, { title: 'method' | 'allDomains' | 'sources' | 'code'; Section: typeof MethodSection }> = {
@@ -26,7 +48,7 @@ const PAGES: Record<InfoPage, { title: 'method' | 'allDomains' | 'sources' | 'co
 };
 
 interface InfoPanelProps {
-  /** What the map shows */
+  /** What the map shows, title of the first tab */
   view: string;
   domainId: string | null;
   indicatorId: string | null;
@@ -39,9 +61,9 @@ interface InfoPanelProps {
   locale: Locale;
 }
 
-/** What the "i" opens: the map in view first, then how Barometr works, then the way to more */
+/** What the "i" opens: the map in view first, then Barometr itself */
 export default function InfoPanel({ view, domainId, indicatorId, countryCode, onDomainSelect, onIndicatorSelect, onClose, memory, locale }: InfoPanelProps) {
-  const [tab, setTab] = useState<(typeof TABS)[number]>(memory.tab);
+  const [tab, setTab] = useState<InfoTab>(memory.tab);
   const [page, setPage] = useState<InfoPage | null>(memory.page);
   const [, setLoaded] = useState<Locale | null>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -104,14 +126,18 @@ export default function InfoPanel({ view, domainId, indicatorId, countryCode, on
     wasPage.current = page;
   }, [page]);
 
-  const moveTab = (e: KeyboardEvent) => {
-    const forward = document.documentElement.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    e.preventDefault();
-    const next = TABS[(TABS.indexOf(tab) + (e.key === forward ? 1 : TABS.length - 1)) % TABS.length]!;
-    setTab(next);
-    document.getElementById(`info-${next}`)?.focus();
-  };
+  // Back on the second tab, the part last read there
+  const part = useRef<InfoTab>(tab === 'tabMap' ? 'tabAbout' : tab);
+  useEffect(() => { if (tab !== 'tabMap') part.current = tab; }, [tab]);
+
+  const tabProps = (id: string, isOpen: boolean, open: () => void) => ({
+    id: `info-${id}`,
+    role: 'tab',
+    'aria-selected': isOpen,
+    'aria-controls': 'info-content',
+    tabIndex: isOpen ? 0 : -1,
+    onClick: open,
+  });
 
   if (!isShown) return null;
   const Section = page && PAGES[page].Section;
@@ -132,25 +158,14 @@ export default function InfoPanel({ view, domainId, indicatorId, countryCode, on
             </button>
           </h2>
         ) : (
-        <div role="tablist" onKeyDown={moveTab} className="flex-1 min-w-0 flex">
-          {TABS.map((id) => (
-            <button
-              key={id}
-              id={`info-${id}`}
-              role="tab"
-              aria-selected={tab === id}
-              aria-controls="info-content"
-              tabIndex={tab === id ? 0 : -1}
-              onClick={() => setTab(id)}
-              className={cn(
-                'min-h-[36px] px-2 pb-2 pt-1 text-sm lg:text-xs leading-tight text-center transition-colors',
-                tab === id ? 'text-text-primary font-semibold' : 'text-text-muted hover:text-text-primary'
-              )}
-            >
-              <span className={cn('inline-block pb-1 border-b-2', tab === id ? 'border-accent-blue' : 'border-transparent')}>{tx(id)}</span>
+          <div role="tablist" onKeyDown={moveTab} className="flex-1 min-w-0 flex">
+            <button {...tabProps('tabMap', tab === 'tabMap', () => setTab('tabMap'))} className={mainTab(tab === 'tabMap', 'min-w-0 text-start')}>
+              <span className={underline(tab === 'tabMap')}>{view}</span>
             </button>
-          ))}
-        </div>
+            <button {...tabProps('barometr', tab !== 'tabMap', () => setTab(part.current))} className={mainTab(tab !== 'tabMap', 'flex-shrink-0')}>
+              <span className={underline(tab !== 'tabMap')}>Barometr</span>
+            </button>
+          </div>
         )}
         <PanelSizeButton locale={locale} className="me-1" />
         <button
@@ -161,6 +176,22 @@ export default function InfoPanel({ view, domainId, indicatorId, countryCode, on
           <X size={18} aria-hidden="true" />
         </button>
       </div>
+      {!page && tab !== 'tabMap' && (
+        <div role="tablist" aria-label="Barometr" onKeyDown={moveTab} className="flex flex-wrap gap-x-1 px-2 pt-1 pb-1.5 flex-shrink-0">
+          {PARTS.map((id) => (
+            <button
+              key={id}
+              {...tabProps(id, tab === id, () => setTab(id))}
+              className={cn(
+                'min-h-[32px] px-2.5 rounded-full text-sm leading-tight transition-colors',
+                tab === id ? 'bg-white/[0.08] text-text-primary' : 'text-text-muted hover:text-text-primary'
+              )}
+            >
+              {tx(id)}
+            </button>
+          ))}
+        </div>
+      )}
       <div
         ref={content}
         onScroll={(e) => { memory.scroll[text] = e.currentTarget.scrollTop; }}
@@ -173,6 +204,7 @@ export default function InfoPanel({ view, domainId, indicatorId, countryCode, on
         <div className="max-w-[680px] mx-auto">
           {Section && <Section locale={locale} inPanel />}
           {!page && tab === 'tabMap' && <InfoMap domainId={domainId} indicatorId={indicatorId} onDomainSelect={onDomainSelect} onIndicatorSelect={onIndicatorSelect} locale={locale} />}
+          {!page && tab === 'tabAbout' && <InfoAbout locale={locale} />}
           {!page && tab === 'tabHow' && <InfoHow domainId={domainId} indicatorId={indicatorId} countryCode={countryCode} locale={locale} />}
           {!page && tab === 'tabMore' && <InfoMore view={view} onOpen={openPage} locale={locale} />}
         </div>
