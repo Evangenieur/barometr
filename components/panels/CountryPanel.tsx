@@ -17,7 +17,7 @@ import { PanelHeader } from '@/components/panels/PanelHeader';
 import { DOMAIN_GROUPS, getDomain, getDomainsByGroup, getGroupLabel } from '@/lib/domains/registry';
 import { AGGREGATE_DATA, computeGlobalStats, getCountryRank, isWholeSeries } from '@/lib/aggregate';
 import { getOutlook, getOutlookRow, getOutlookYear, outlookDomainId, OUTLOOK_YEARS } from '@/lib/outlook';
-import { loadArchive } from '@/lib/history';
+import { GLOBAL_PAST, loadArchive } from '@/lib/history';
 import { useNavigation } from '@/lib/context/NavigationContext';
 import { domainMark, indicatorMark, isRowMark } from '@/lib/marks';
 import { MotionContext } from '@/lib/motion';
@@ -111,6 +111,7 @@ export const CountryPanel = memo(function CountryPanel({
   // Past years need every series: fetched once, when a country is open next to a dial
   const [archive, setArchive] = useState<Archive | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const hasDial = year !== null;
   useEffect(() => {
     if (!hasDial) return;
@@ -118,7 +119,7 @@ export const CountryPanel = memo(function CountryPanel({
     setFailed(false);
     loadArchive().then((a) => { if (!stale) setArchive(a); }, () => { if (!stale) setFailed(true); });
     return () => { stale = true; };
-  }, [hasDial]);
+  }, [hasDial, attempt]);
   const pastYear = isLatest ? null : year;
   const { playing } = useContext(MotionContext);
 
@@ -128,8 +129,10 @@ export const CountryPanel = memo(function CountryPanel({
     if (!archive || firstYear === null || latestYear === null) return;
     return archive.prepare(Array.from({ length: latestYear - firstYear + 1 }, (_, i) => firstYear + i));
   }, [archive, firstYear, latestYear]);
-  const shownGlobal = pastGlobal ? pastGlobal.scores[countryCode] ?? -1 : aggregate?.globalScore ?? -1;
-  const globalPosition = pastGlobal ? getCountryRank(countryCode, null, null, pastGlobal) : position;
+  // undefined: the latest score; null: none that year
+  const globalFrame = activeDomainId === null ? pastGlobal ?? undefined : pastYear === null ? undefined : archive?.global(pastYear) ?? null;
+  const shownGlobal = (globalFrame === undefined ? aggregate?.globalScore : globalFrame?.scores[countryCode]) ?? -1;
+  const globalPosition = globalFrame === undefined ? position : globalFrame && getCountryRank(countryCode, null, null, globalFrame);
 
   // A rank speaks to more people than a raw figure; the choice is kept for the next visits
   // unless the link circles some of these figures: they show as they did when they were circled.
@@ -181,9 +184,6 @@ export const CountryPanel = memo(function CountryPanel({
       box.scrollTop += inner.top - outer.top - (outer.height - inner.height) / 2;
     };
     reveal();
-    // The rows above get their true height once they come near the screen
-    const frame = requestAnimationFrame(reveal);
-    return () => cancelAnimationFrame(frame);
   }, [linkMarks]);
 
   const toggleDomain = (domainId: string) => {
@@ -360,16 +360,32 @@ export const CountryPanel = memo(function CountryPanel({
                   <div className={cn('flex-shrink-0', whenShown(activeView.score !== -1))}><ScoreDial score={activeView.score} locale={locale} compact mark={<Markable id="score" fills />} /></div>
                 )}
               </div>
-              {/* Does not depend on the view nor on its year: said as such */}
+              {/* For the same year as the view */}
               <p className="flex items-baseline justify-between gap-2 mt-3 pt-2.5 border-t border-border-subtle text-xs text-text-muted tabular-nums">
-                <span>{ui('globalScore', locale)}{hasDial && ` · ${ui('latestFigures', locale)}`}</span>
-                <Markable id="global" className="flex-shrink-0">
-                  <span dir="ltr"><span className="font-semibold text-text-secondary">{aggregate.globalScore === -1 ? '–' : aggregate.globalScore}</span>/100</span>
-                  {position && (hasRaisedOrdinals(locale)
-                    ? <> · {position.rank}<sup>{ordinalSuffix(position.rank, locale)}</sup> {ui('of', locale)} {position.total}</>
-                    : <> · {ui('rank', locale)} <span dir="ltr">{position.rank}/{position.total}</span></>)}
-                </Markable>
+                <span className="min-w-0 truncate">
+                  {ui('globalScore', locale)}
+                  {hasDial && <> · {pastYear !== null || playing ? <Rolling value={year} format={wholeYear} /> : ui('latestFigures', locale)}</>}
+                </span>
+                <span className="relative flex-shrink-0">
+                  {shownGlobal === -1 && <span className="absolute end-0">–</span>}
+                  <Markable id="global" className={whenShown(shownGlobal !== -1)}>
+                    <span dir="ltr"><span className="font-semibold text-text-secondary"><Rolling value={shownGlobal === -1 ? null : shownGlobal} format={wholeNumber} /></span>/100</span>
+                    {(keepsPlace || globalPosition) && (
+                      <> · {hasRaisedOrdinals(locale)
+                        ? <><RollingRank rank={globalPosition?.rank ?? null} locale={locale} /> {ui('of', locale)} <Rolling value={globalPosition?.total ?? null} format={wholeNumber} /></>
+                        : <>{ui('rank', locale)} <span dir="ltr"><RollingRank rank={globalPosition?.rank ?? null} bare locale={locale} />/<Rolling value={globalPosition?.total ?? null} format={wholeNumber} /></span></>}</>
+                    )}
+                  </Markable>
+                </span>
               </p>
+              {/* Past scores rest on fewer domains than today's */}
+              {hasDial && (
+                <p className="mt-0.5 text-2xs text-text-muted">
+                  {pastYear !== null
+                    ? ui('globalPast', locale, { n: GLOBAL_PAST.domains, year: GLOBAL_PAST.from })
+                    : ui('globalNow', locale, { n: GLOBAL_PAST.allDomains })}
+                </p>
+              )}
             </div>
           ) : (
             <>
@@ -422,6 +438,14 @@ export const CountryPanel = memo(function CountryPanel({
           </div>
         </div>
 
+        {/* Without them, every row of a past year is a dash: that must not read as a country without figures */}
+        {pastYear !== null && !archive && (
+          <p className="flex items-center justify-between gap-2 px-4 pt-3 text-xs text-text-secondary" role="status">
+            {ui(failed ? 'historyError' : 'loading', locale)}
+            {failed && <button onClick={() => setAttempt((n) => n + 1)} className="min-h-[28px] px-2.5 rounded-md bg-elevated font-medium text-text-primary">{ui('retry', locale)}</button>}
+          </p>
+        )}
+
         {DOMAIN_GROUPS.map((group) => {
           const domains = (domainsByGroup.get(group.id) ?? []).filter(
             (mod) => mod.definition.indicators.some((ind) => aggregate.indicatorScores[ind.id] !== undefined)
@@ -439,12 +463,9 @@ export const CountryPanel = memo(function CountryPanel({
                 const isExpanded = expandedDomains.has(definition.id);
                 const domainPosition = past !== null ? getCountryRank(countryCode, definition.id, null, past) : null;
                 const domainPlace = placeOf(domainPosition);
-                // A row laid out only when in sight cuts what goes past its edges, circles included
-                const hasMark = marks.includes(domainMark(definition.id)) || definition.indicators.some((ind) => marks.includes(indicatorMark(ind.id)));
 
                 return (
-                  // Rows out of sight are not laid out: their figures turn too while the years play
-                  <div key={definition.id} className={cn(!hasMark && '[content-visibility:auto] [contain-intrinsic-height:auto_34px]', isExpanded && 'bg-base')}>
+                  <div key={definition.id} className={cn(isExpanded && 'bg-base')}>
                     <button
                       onClick={() => toggleDomain(definition.id)}
                       className={cn(

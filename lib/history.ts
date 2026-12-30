@@ -139,18 +139,20 @@ export function buildGlobalSeries(seriesOf: (id: string) => SeriesFile): SeriesF
   return { years, values };
 }
 
+function pastGlobalFrame({ values }: SeriesFile, year: number, i: number): HistoryFrame {
+  const frame = emptyFrame(year);
+  for (const [geoCode, scores] of Object.entries(values)) {
+    const score = scores[i];
+    if (score === null || score === undefined) continue;
+    frame.scores[geoCode] = score;
+    frame.countries++;
+  }
+  return frame;
+}
+
 async function globalFrames(): Promise<HistoryFrame[]> {
-  const { years, values } = await loadSeries('global');
-  const past = years.map((year, i) => {
-    const frame = emptyFrame(year);
-    for (const [geoCode, scores] of Object.entries(values)) {
-      const score = scores[i];
-      if (score === null || score === undefined) continue;
-      frame.scores[geoCode] = score;
-      frame.countries++;
-    }
-    return frame;
-  });
+  const series = await loadSeries('global');
+  const past = series.years.map((year, i) => pastGlobalFrame(series, year, i));
   const current = emptyFrame(getCurrentYears(null, null)!.to);
   for (const { geoCode, globalScore } of AGGREGATE_DATA) {
     if (globalScore === -1) continue;
@@ -163,23 +165,23 @@ async function globalFrames(): Promise<HistoryFrame[]> {
 const files = new Map<string, Promise<SeriesFile>>();
 
 /** A phone on the move loses a request now and then: two more tries, and none waits forever */
-async function download(id: string, triesLeft = 2): Promise<SeriesFile> {
+async function download<T = SeriesFile>(id: string, triesLeft = 2): Promise<T> {
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 10000);
+  const timer = setTimeout(() => abort.abort(), 25000);
   try {
     const res = await fetch(`${BASE_PATH}/history/${id}.json`, { signal: abort.signal });
     if (!res.ok) throw new Error(`${res.status} history/${id}.json`);
-    return await (res.json() as Promise<SeriesFile>);
+    return await (res.json() as Promise<T>);
   } catch (error) {
     if (triesLeft === 0) throw error;
   } finally {
     clearTimeout(timer);
   }
   await new Promise((resolve) => setTimeout(resolve, 500));
-  return download(id, triesLeft - 1);
+  return download<T>(id, triesLeft - 1);
 }
 
-let readSeries: (id: string) => Promise<SeriesFile> = download;
+let readSeries: (id: string) => Promise<SeriesFile> = (id) => download(id);
 
 /** The server has no address to fetch from: it reads the same files from its disk (lib/share.ts) */
 export function setSeriesReader(read: (id: string) => Promise<SeriesFile>): void {
@@ -317,6 +319,7 @@ export interface Archive {
   /** null: no figures for that year. The year of each value is in valueYears. */
   indicator: (id: string, year: number) => HistoryFrame | null;
   domain: (id: string, year: number) => HistoryFrame | null;
+  global: (year: number) => HistoryFrame | null;
   /** Works out the domains of these years a little at a time, between two screen refreshes. Returns how to stop. */
   prepare: (years: number[]) => () => void;
 }
@@ -324,8 +327,8 @@ export interface Archive {
 let archive: Promise<Archive> | null = null;
 
 export function loadArchive(): Promise<Archive> {
-  archive ??= Promise.all(Object.keys(INDEX).map(async (id) => [id, await loadSeries(id)] as const)).then((entries) => {
-    const series = new Map(entries);
+  archive ??= download<Record<string, SeriesFile>>('all').then((all) => {
+    const series = new Map(Object.entries(all));
     // The year changes several times a second while the animation plays: keep what was computed
     const cache = new Map<string, HistoryFrame | null>();
     const cached = (key: string, compute: () => HistoryFrame | null) => {
@@ -348,6 +351,11 @@ export function loadArchive(): Promise<Archive> {
         if (year >= domainLastYear(id)) return currentDomainFrame(id, year);
         const frame = pastDomainFrame(id, (i) => series.get(i)!, year);
         return isWideEnough(frame, id) ? frame : null;
+      }),
+      global: (year) => cached(`g/${year}`, () => {
+        const file = series.get('global')!;
+        const i = file.years.indexOf(year);
+        return i === -1 ? null : pastGlobalFrame(file, year, i);
       }),
     };
     return {
