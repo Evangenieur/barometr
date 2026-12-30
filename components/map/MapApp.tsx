@@ -57,10 +57,13 @@ function MapAppInner() {
     prevCountryRef.current = nav.countryCode;
   }, [nav.countryCode, nav.domainId]);
 
+  // Another year of the same view: the open country stays open, with that year's figures
+  const keepPanel = useRef(false);
+
   // Switch to stats panel when an indicator is selected
   const prevIndicatorRef = useRef(nav.indicatorId);
   useEffect(() => {
-    if (nav.indicatorId !== null && nav.indicatorId !== prevIndicatorRef.current) {
+    if (nav.indicatorId !== null && nav.indicatorId !== prevIndicatorRef.current && !keepPanel.current) {
       setRightPanel('stats');
     }
     prevIndicatorRef.current = nav.indicatorId;
@@ -69,13 +72,14 @@ function MapAppInner() {
   // Show stats panel when a domain is selected
   const prevDomainRef = useRef(nav.domainId);
   useEffect(() => {
-    if (nav.domainId !== null && nav.domainId !== prevDomainRef.current) {
+    if (nav.domainId !== null && nav.domainId !== prevDomainRef.current && !keepPanel.current) {
       setRightPanel('stats');
     }
     if (nav.domainId === null && prevDomainRef.current !== null && rightPanel !== 'country') {
       setRightPanel('stats');
     }
     prevDomainRef.current = nav.domainId;
+    keepPanel.current = false;
   }, [nav.domainId, rightPanel]);
 
   // Computed maps
@@ -133,6 +137,8 @@ function MapAppInner() {
   // Estimates and forecasts: same view, another year
   const outlookYear = getOutlookYear(nav.domainId);
   const changeOutlookYear = (year: OutlookYear) => {
+    if (year === outlookYear) return;
+    keepPanel.current = true;
     const row = getOutlookRow(nav.indicatorId);
     setDomain(outlookDomainId(year));
     if (row) setIndicator(outlookIndicatorId(year, row));

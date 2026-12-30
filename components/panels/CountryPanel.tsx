@@ -11,11 +11,11 @@ import { OutlookSection } from '@/components/panels/OutlookSection';
 import { PanelHeader } from '@/components/panels/PanelHeader';
 import { DOMAIN_GROUPS, getDomain, getDomainsByGroup, getGroupLabel } from '@/lib/domains/registry';
 import { AGGREGATE_DATA, computeGlobalStats, getCountryRank } from '@/lib/aggregate';
-import { getOutlookYear } from '@/lib/outlook';
+import { getOutlook, getOutlookRow, getOutlookYear, outlookDomainId, OUTLOOK_YEARS } from '@/lib/outlook';
 import { loadArchive } from '@/lib/history';
 import { getScoreColor } from '@/lib/scoring';
 import { t, ui } from '@/lib/utils/i18n';
-import { formatPeriod, formatValue, ordinalSuffix } from '@/lib/utils/format';
+import { formatChange, formatHeadline, formatPeriod, formatValue, ordinalSuffix } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
 import type { Archive } from '@/lib/history';
 import type { Locale } from '@/lib/domains/types';
@@ -142,21 +142,58 @@ export const CountryPanel = memo(function CountryPanel({
   const pastIndicator = (id: string) => (pastYear === null ? undefined : archive?.indicator(id, pastYear) ?? null);
   const missing = archive ? `${ui('noFigureIn', locale)} ${pastYear}` : ui(failed ? 'historyError' : 'loading', locale);
 
-  // Next to a dial, the panel opens on what the map shows; without one, on the global score
+  // The panel opens on what the map shows, for the year it shows; the global score comes after it
   const activeView = (() => {
-    const definition = hasDial && activeDomainId ? getDomain(activeDomainId)?.definition : undefined;
+    const definition = activeDomainId ? getDomain(activeDomainId)?.definition : undefined;
     if (!definition) return null;
     const indicator = definition.indicators.find((i) => i.id === activeIndicatorId);
     const past = indicator ? pastIndicator(indicator.id) : pastDomain(definition.id);
-    const score = past === undefined
+    const score = (past === undefined
       ? (indicator ? aggregate.indicatorScores[indicator.id] : aggregate.domainScores[definition.id])
-      : past?.scores[countryCode];
+      : past?.scores[countryCode]) ?? -1;
     const value = !indicator ? undefined : past === undefined ? aggregate.rawValues[indicator.id] : past?.rawValues[countryCode];
+    const valueYear = !indicator ? undefined : past === undefined ? aggregate.rawYears[indicator.id] : past?.valueYears[countryCode];
+
+    // The figure before: of the raw value for an indicator, of the score for a domain
+    const before = ((): { value: number; period: string } | undefined => {
+      const outlookYear = getOutlookYear(definition.id);
+      if (outlookYear !== null) {
+        const i = OUTLOOK_YEARS.findIndex((y) => y.year === outlookYear) - 1;
+        const earlier = OUTLOOK_YEARS[i]?.year;
+        if (earlier === undefined) return undefined;
+        const row = getOutlookRow(indicator?.id ?? null);
+        const found = row ? getOutlook(countryCode)?.[row]?.[i] : aggregate.domainScores[outlookDomainId(earlier)];
+        return found === undefined || found === null ? undefined : { value: found, period: String(earlier) };
+      }
+      if (indicator && past === undefined) return aggregate.previous[indicator.id];
+      if (indicator) {
+        const frame = valueYear === undefined ? null : archive?.indicator(indicator.id, valueYear - 1);
+        const found = frame?.rawValues[countryCode];
+        return found === undefined ? undefined : { value: found, period: String(frame!.valueYears[countryCode]) };
+      }
+      const found = year === null ? undefined : archive?.domain(definition.id, year - 1)?.scores[countryCode];
+      return found === undefined || found === -1 ? undefined : { value: found, period: String(year! - 1) };
+    })();
+    const current = indicator ? value : score === -1 ? undefined : score;
+    const change = before && current !== undefined ? formatChange(current - before.value, locale) : null;
+
+    const month = indicator && past === undefined ? aggregate.rawMonths[indicator.id] : undefined;
+    const period = month ?? (valueYear !== undefined ? String(valueYear) : null);
+    const isProvisional = indicator !== undefined && past === undefined && aggregate.provisional.includes(indicator.id);
     return {
       title: t((indicator ?? definition).label, locale),
-      score: score ?? -1,
-      value: indicator && value !== undefined ? `${formatValue(value, locale)} ${t(indicator.unitLabel, locale)}` : null,
+      score,
+      value: value !== undefined ? formatHeadline(value, locale) : null,
+      unit: indicator ? t(indicator.unitLabel, locale) : null,
       position: past === null ? null : getCountryRank(countryCode, definition.id, indicator?.id ?? null, past),
+      period: period && `${formatPeriod(period, locale)}${isProvisional ? ` · ${ui('provisional', locale)}` : ''}`,
+      change: before && current !== undefined
+        ? `${change ? `${change} ${ui('changeFrom', locale)}` : ui('unchangedFrom', locale)} ${formatPeriod(before.period, locale)}`
+        : null,
+      empty: score !== -1 ? null
+        : pastYear !== null ? missing
+        : !indicator && definition.indicators.some((i) => aggregate.rawValues[i.id] !== undefined) ? ui('partialData', locale)
+        : ui('noDataAvailable', locale),
     };
   })();
 
@@ -167,18 +204,37 @@ export const CountryPanel = memo(function CountryPanel({
       <div className="flex-1 overflow-y-auto">
         <div className="px-4 pt-4 pb-4 border-b border-border-subtle">
           {activeView ? (
-            <>
-              <p className="text-center text-xs text-text-secondary mb-1">{activeView.title}</p>
-              <ScoreDial score={activeView.score} locale={locale} />
-              <p className="text-center text-xs text-text-muted mt-1 tabular-nums">
-                {activeView.value && <span className="font-semibold text-text-primary">{activeView.value}</span>}
-                {activeView.value && activeView.position && ' · '}
-                {activeView.position && (
-                  <>{activeView.position.rank}<sup>{ordinalSuffix(activeView.position.rank, locale)}</sup> {ui('of', locale)} {activeView.position.total} {ui('countries', locale)}</>
-                )}
-                {activeView.score === -1 && (archive || isLatest ? `${ui('noFigureIn', locale)} ${year}` : ui(failed ? 'historyError' : 'loading', locale))}
+            <div aria-live={hasDial ? undefined : 'polite'}>
+              <p className="text-xs font-medium text-text-secondary mb-1.5">{activeView.title}</p>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0 text-xs text-text-secondary tabular-nums space-y-0.5">
+                  {activeView.empty && <p className="text-sm">{activeView.empty}</p>}
+                  {activeView.value && (
+                    <p className="pb-0.5">
+                      <span className="text-[32px] leading-none font-bold text-text-primary">{activeView.value}</span>{' '}
+                      <span className="text-sm">{activeView.unit}</span>
+                    </p>
+                  )}
+                  {activeView.position && (
+                    <p className="text-sm">
+                      <span className="font-semibold text-text-primary">{activeView.position.rank}<sup>{ordinalSuffix(activeView.position.rank, locale)}</sup></span>
+                      {' '}{ui('of', locale)} {activeView.position.total} {ui('countries', locale)}
+                    </p>
+                  )}
+                  {activeView.change && <p>{activeView.change}</p>}
+                  {activeView.period && <p className="text-text-muted">{ui('data', locale)} {activeView.period}</p>}
+                </div>
+                {activeView.score !== -1 && <div className="flex-shrink-0"><ScoreDial score={activeView.score} locale={locale} compact /></div>}
+              </div>
+              {/* Does not depend on the view nor on its year: said as such */}
+              <p className="flex items-baseline justify-between gap-2 mt-3 pt-2.5 border-t border-border-subtle text-xs text-text-muted tabular-nums">
+                <span>{ui('globalScore', locale)}{pastYear !== null && ` · ${ui('latestFigures', locale)}`}</span>
+                <span className="flex-shrink-0">
+                  <span className="font-semibold text-text-secondary">{aggregate.globalScore === -1 ? '–' : aggregate.globalScore}</span>/100
+                  {position && <> · {position.rank}<sup>{ordinalSuffix(position.rank, locale)}</sup> {ui('of', locale)} {position.total}</>}
+                </span>
               </p>
-            </>
+            </div>
           ) : (
             <>
               <ScoreDial
@@ -195,7 +251,7 @@ export const CountryPanel = memo(function CountryPanel({
           )}
         </div>
 
-        <OutlookSection aggregate={aggregate} defaultExpanded={getOutlookYear(activeDomainId) !== null} onDomainSelect={onDomainSelect} locale={locale} />
+        <OutlookSection aggregate={aggregate} activeYear={getOutlookYear(activeDomainId)} onDomainSelect={onDomainSelect} locale={locale} />
 
         <div className="flex items-center justify-between gap-2 px-4 pt-3 text-xs text-text-muted">
           <span id="display-mode">{ui('showAs', locale)}</span>

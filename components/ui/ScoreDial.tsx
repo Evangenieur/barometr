@@ -7,6 +7,8 @@ interface ScoreDialProps {
   locale: Locale;
   /** Score marked outside the arc for comparison, e.g. the world average */
   reference?: { score: number; label: string };
+  /** Small enough to sit beside a figure */
+  compact?: boolean;
 }
 
 const CX = 100;
@@ -28,7 +30,7 @@ function arc(from: number, to: number): string {
 }
 
 /** Barometer dial: where a score sits on the five weather bands */
-export function ScoreDial({ score, locale, reference }: ScoreDialProps) {
+export function ScoreDial({ score, locale, reference, compact = false }: ScoreDialProps) {
   const band = getWeatherBand(score);
   const label = WEATHER_CONFIG[band].label[locale];
   const hasScore = score >= 0;
@@ -42,7 +44,7 @@ export function ScoreDial({ score, locale, reference }: ScoreDialProps) {
     <div className="flex flex-col items-center">
       <svg
         viewBox="0 0 200 104"
-        className="w-[216px] h-auto"
+        className={compact ? 'w-[124px] h-auto' : 'w-[216px] h-auto'}
         role="img"
         aria-label={`${hasScore ? score : '—'} / 100 — ${label}${reference ? ` · ${reference.label} ${reference.score}` : ''}`}
       >
@@ -74,8 +76,8 @@ export function ScoreDial({ score, locale, reference }: ScoreDialProps) {
       </svg>
 
       <div className="flex items-center gap-1.5 mt-1">
-        <WeatherIcon band={band} size={20} />
-        <span className="text-sm font-medium text-text-primary">{label}</span>
+        <WeatherIcon band={band} size={compact ? 16 : 20} />
+        <span className={compact ? 'text-xs text-text-primary' : 'text-sm font-medium text-text-primary'}>{label}</span>
       </div>
 
       {reference && (

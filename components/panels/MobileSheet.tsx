@@ -27,7 +27,7 @@ export function MobileSheet({ label, children, locale }: MobileSheetProps) {
       ref={ref}
       tabIndex={-1}
       aria-label={label}
-      className="lg:hidden absolute z-20 right-2 left-2 md:left-auto md:w-[360px] bottom-[calc(8px+var(--bottom-clear))] flex flex-col overflow-hidden outline-none rounded-xl bg-surface border border-border-default shadow-lg animate-slide-in-up transition-[height] duration-default"
+      className="lg:hidden absolute z-20 right-2 left-2 md:left-auto md:w-[360px] bottom-[calc(8px+var(--bottom-clear))] flex flex-col overflow-hidden !outline-none rounded-xl bg-surface border border-border-default shadow-lg animate-slide-in-up transition-[height] duration-default"
       style={{ height: isLarge ? `calc(100% - ${DIAL_ROOM}px - var(--bottom-clear))` : `${SHEET_SHARE * 100}%` }}
     >
       <button

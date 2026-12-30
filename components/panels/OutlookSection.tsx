@@ -7,12 +7,13 @@ import { ScoreBar } from '@/components/ui/ScoreBar';
 import { DEFAULT_OUTLOOK_YEAR, OUTLOOK_ROWS, OUTLOOK_SOURCES, OUTLOOK_YEARS, getOutlook, outlookDomainId } from '@/lib/outlook';
 import { getScoreColor } from '@/lib/scoring';
 import { ui } from '@/lib/utils/i18n';
+import type { OutlookYear } from '@/lib/outlook';
 import type { CountryAggregate, Locale } from '@/lib/domains/types';
 
 interface OutlookSectionProps {
   aggregate: CountryAggregate;
-  /** Open from the start, when the map already shows the outlook */
-  defaultExpanded: boolean;
+  /** Year of the outlook on the map: open from the start, and marked in the table */
+  activeYear: OutlookYear | null;
   onDomainSelect: (domainId: string) => void;
   locale: Locale;
 }
@@ -29,12 +30,13 @@ const number = (value: number | null | undefined, locale: Locale, digits = 1) =>
     : value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 /** Estimates and forecasts for one country, kept apart from the published figures behind the scores */
-export function OutlookSection({ aggregate, defaultExpanded, onDomainSelect, locale }: OutlookSectionProps) {
-  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+export function OutlookSection({ aggregate, activeYear, onDomainSelect, locale }: OutlookSectionProps) {
+  const [isExpanded, setIsExpanded] = useState(activeYear !== null);
   const outlook = getOutlook(aggregate.geoCode);
   if (!outlook) return null;
-  const scoreOf = (year: (typeof OUTLOOK_YEARS)[number]['year']) => aggregate.domainScores[outlookDomainId(year)];
-  const currentScore = scoreOf(DEFAULT_OUTLOOK_YEAR);
+  const shownYear = activeYear ?? DEFAULT_OUTLOOK_YEAR;
+  const scoreOf = (year: OutlookYear) => aggregate.domainScores[outlookDomainId(year)];
+  const currentScore = scoreOf(shownYear);
   const quarters = Object.entries(outlook.quarters ?? {});
 
   return (
@@ -53,7 +55,7 @@ export function OutlookSection({ aggregate, defaultExpanded, onDomainSelect, loc
             <span className="flex-1 min-w-0 truncate">{ui('outlook', locale)}</span>
             {currentScore !== undefined && (
               <>
-                <span className="text-2xs text-text-muted tabular-nums flex-shrink-0">{DEFAULT_OUTLOOK_YEAR}</span>
+                <span className="text-2xs text-text-muted tabular-nums flex-shrink-0">{shownYear}</span>
                 <ScoreBar score={currentScore} className="w-[28px] flex-shrink-0" />
                 <span className="w-[24px] text-right font-semibold text-text-primary tabular-nums flex-shrink-0">{currentScore}</span>
               </>
@@ -68,7 +70,7 @@ export function OutlookSection({ aggregate, defaultExpanded, onDomainSelect, loc
                 <tr className="text-2xs text-text-muted">
                   <th scope="col"><span className="sr-only">{ui('indicator', locale)}</span></th>
                   {OUTLOOK_YEARS.map(({ year, kind }) => (
-                    <th key={year} scope="col" className="w-[48px] text-right font-normal pb-1">{year}{SUFFIX[kind][locale]}</th>
+                    <th key={year} scope="col" className={cn('w-[48px] text-right pb-1', year === activeYear ? 'font-semibold text-text-primary' : 'font-normal')}>{year}{SUFFIX[kind][locale]}</th>
                   ))}
                 </tr>
               </thead>
@@ -80,7 +82,7 @@ export function OutlookSection({ aggregate, defaultExpanded, onDomainSelect, loc
                     <tr key={row}>
                       <th scope="row" className="text-left font-normal text-text-secondary py-0.5">{ui(row, locale)}</th>
                       {OUTLOOK_YEARS.map(({ year, kind }, i) => (
-                        <td key={year} className={kind === 'actual' ? 'text-right text-text-primary' : 'text-right text-text-secondary italic'}>
+                        <td key={year} className={cn('text-right', kind !== 'actual' && 'italic', year === activeYear ? 'font-semibold text-text-primary' : kind === 'actual' ? 'text-text-primary' : 'text-text-secondary')}>
                           {number(values[i], locale)}
                         </td>
                       ))}
@@ -106,7 +108,7 @@ export function OutlookSection({ aggregate, defaultExpanded, onDomainSelect, loc
               </tbody>
             </table>
             <button
-              onClick={() => onDomainSelect(outlookDomainId(DEFAULT_OUTLOOK_YEAR))}
+              onClick={() => onDomainSelect(outlookDomainId(shownYear))}
               className="mt-2 text-accent-blue hover:underline"
             >
               {ui('outlookMap', locale)}

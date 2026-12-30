@@ -87,6 +87,8 @@ export const UI_LABELS: Record<string, Record<Locale, string>> = {
   noHistory:        { fr: 'Pas d’historique comparable', en: 'No comparable history', es: 'Sin historial comparable' },
   historyError:     { fr: 'Historique non chargé',   en: 'History not loaded',     es: 'Historial no cargado'    },
   latestFigures:    { fr: 'Derniers chiffres publiés', en: 'Latest published figures',  es: 'Últimos datos publicados' },
+  changeFrom:       { fr: 'par rapport à',           en: 'from',                   es: 'respecto a'              },
+  unchangedFrom:    { fr: 'inchangé par rapport à',  en: 'unchanged from',         es: 'sin cambios respecto a'  },
   noFigureIn:       { fr: 'pas de chiffre en',       en: 'no figure in',           es: 'sin dato en'             },
   loading:          { fr: 'Chargement…',             en: 'Loading…',               es: 'Cargando…'               },
   enlarge:          { fr: 'Agrandir le panneau',     en: 'Enlarge the panel',      es: 'Ampliar el panel'        },
