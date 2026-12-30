@@ -2,6 +2,7 @@
  * Where the visitor was on the map when they left for the About page, to find it again on the way back.
  * Kept for this tab only: whoever opens the site afresh starts from the address.
  */
+import { VIEW_PARAM, currentView } from '@/lib/mapView';
 import type { NavState } from '@/lib/domains/types';
 
 export interface Camera {
@@ -76,6 +77,8 @@ export function readNav(search: string): NavState {
 /** Everything after the address of the page; French is the default language */
 export function navSearch(nav: NavState | null, locale: string): string {
   const params = new URLSearchParams();
+  const view = nav && currentView();
+  if (view)                   params.set(VIEW_PARAM, view);
   if (nav?.domainId)          params.set('domain',    nav.domainId);
   if (nav?.indicatorId)       params.set('indicator', nav.indicatorId);
   if (nav?.countryCode)       params.set('country',   nav.countryCode);

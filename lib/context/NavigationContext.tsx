@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { loadCatalog } from '@/lib/i18n/catalog';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
 import { navSearch, readNav, recallMap } from '@/lib/mapMemory';
+import { openingView } from '@/lib/mapView';
 import { ui } from '@/lib/utils/i18n';
 import type { NavState, Locale } from '@/lib/domains/types';
 
@@ -66,6 +67,7 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
       if (left) setNav(left);
       return setLocale(readLocale(new URLSearchParams(window.location.search).get('lang')) ?? 'fr');
     };
+    openingView();
     void read().then(() => setReady(true));
     window.addEventListener('popstate', read);
     return () => window.removeEventListener('popstate', read);

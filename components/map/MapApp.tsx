@@ -35,6 +35,7 @@ import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { cn } from '@/lib/utils/cn';
 import { countryName } from '@/lib/utils/countries';
 import { forgetMap, freshInfo, isSameNav, keepMap, readNav, recallMap } from '@/lib/mapMemory';
+import { openingView } from '@/lib/mapView';
 import { t, ui } from '@/lib/utils/i18n';
 import type { Camera, SheetSize } from '@/lib/mapMemory';
 
@@ -55,6 +56,8 @@ function MapAppInner() {
     return memory && isSameNav(memory.nav, isReady ? nav : readNav(window.location.search)) ? memory : null;
   });
   useEffect(forgetMap, []);
+  // A shared link can hold a part of the map
+  const [linkView] = useState(() => (left ? null : openingView()));
   const [isMobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const menuRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -445,6 +448,7 @@ function MapAppInner() {
             onCountryClick={handleCountryClick}
             selectedCode={nav.countryCode}
             startsAt={left?.camera ?? null}
+            opensOn={linkView}
             onMove={(next) => { camera.current = next; }}
             locale={locale}
             {...(rawValueMap !== undefined ? { rawValueMap: pastFrame?.rawValues ?? rawValueMap } : {})}
