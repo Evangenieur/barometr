@@ -104,6 +104,9 @@ export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
                         </span>
                       </td>
                       <td className="px-3 py-2 text-right">
+                        {ind.weight === 0 ? (
+                          <span className="whitespace-nowrap text-text-muted">{ui('notScored', locale)}</span>
+                        ) : (
                         <div className="flex items-center justify-end gap-1.5">
                           {/* Weight bar */}
                           <div className="w-12 h-1 rounded-full bg-border-default overflow-hidden">
@@ -114,6 +117,7 @@ export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
                           </div>
                           <span className="text-text-primary tabular-nums">{pct}%</span>
                         </div>
+                        )}
                       </td>
                     </tr>
                   );

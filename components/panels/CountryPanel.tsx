@@ -217,7 +217,10 @@ export function CountryPanel({
                               <span className="w-[15px] flex justify-center pt-[5px] flex-shrink-0" aria-hidden="true">
                                 <span className="w-[7px] h-[7px] rounded-[2px]" style={{ backgroundColor: getScoreColor(indScore) }} />
                               </span>
-                              <span className="flex-1 min-w-0 text-text-secondary">{t(ind.label, locale)}</span>
+                              <span className="flex-1 min-w-0 text-text-secondary">
+                                {t(ind.label, locale)}
+                                {(ind.weight === 0 || definition.inGlobalScore === false) && <span className="text-2xs text-text-muted"> · {ui('notScored', locale)}</span>}
+                              </span>
                               <span className="text-right flex-shrink-0 max-w-[45%] tabular-nums">
                                 {indPosition ? (
                                   <Rank position={indPosition} locale={locale} />

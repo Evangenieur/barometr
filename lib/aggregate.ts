@@ -102,7 +102,7 @@ function buildAggregates(): CountryAggregate[] {
         totalWeight += indicator.weight;
       }
 
-      if (totalWeight >= minWeight) {
+      if (totalWeight > 0 && totalWeight >= minWeight) {
         entry.domainScores[definition.id] = Math.round(weightedSum / totalWeight);
       }
     }
@@ -150,11 +150,13 @@ function buildAggregates(): CountryAggregate[] {
 
   // Minimum domain coverage to compute a meaningful global score. With half the domains,
   // Liechtenstein came first without any figure on infrastructure, cost of living or corruption.
-  const MIN_DOMAINS = Math.ceil(DOMAIN_REGISTRY.size * 0.6);
+  const inGlobal = new Set([...DOMAIN_REGISTRY.values()].filter((m) => m.definition.inGlobalScore !== false).map((m) => m.definition.id));
+  const MIN_DOMAINS = Math.ceil(inGlobal.size * 0.6);
 
   // Compute global scores + trends
   return [...countryMap.values()].map((entry) => {
-    const domainScoreValues = Object.values(entry.domainScores);
+    const globalDomains = Object.entries(entry.domainScores).filter(([id]) => inGlobal.has(id));
+    const domainScoreValues = globalDomains.map(([, score]) => score);
     const globalScore =
       domainScoreValues.length >= MIN_DOMAINS
         ? Math.round(
@@ -167,7 +169,7 @@ function buildAggregates(): CountryAggregate[] {
     // Domains without an earlier value stay neutral: both averages cover the same domains
     const prevDomainValues =
       prev && Object.keys(prev.domainScores).length > 0
-        ? Object.entries(entry.domainScores).map(([id, score]) => prev.domainScores[id] ?? score)
+        ? globalDomains.map(([id, score]) => prev.domainScores[id] ?? score)
         : [];
     const prevGlobalScore =
       globalScore !== -1 && prevDomainValues.length > 0

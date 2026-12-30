@@ -12,7 +12,7 @@ export interface IndicatorDefinition {
   unit: UnitType;
   unitLabel: Record<string, string>;
   direction: Direction;
-  /** Relative weight within the domain, normalized automatically */
+  /** Relative weight within the domain, normalized automatically; 0 = shown and ranked but not scored */
   weight: number;
   thresholds: {
     excellent: number;
@@ -32,6 +32,8 @@ export interface DomainDefinition {
   group: string;
   indicators: IndicatorDefinition[];
   active: boolean;
+  /** false: the domain has its own score, which does not count in the global one */
+  inGlobalScore?: boolean;
   seedSources: string[];
 }
 

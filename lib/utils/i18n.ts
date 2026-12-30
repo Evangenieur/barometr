@@ -30,6 +30,7 @@ export const UI_LABELS: Record<string, Record<Locale, string>> = {
   backToMap:        { fr: '← Retour à la carte',     en: '← Back to map',         es: '← Volver al mapa'       },
   indicators:       { fr: 'Indicateurs',             en: 'Indicators',             es: 'Indicadores'             },
   sources:          { fr: 'Sources',                  en: 'Sources',               es: 'Fuentes'                 },
+  notScored:        { fr: 'hors score',              en: 'not scored',            es: 'fuera de la puntuación'  },
   weight:           { fr: 'Poids',                    en: 'Weight',                es: 'Peso'                    },
   copySource:       { fr: 'Copier',                   en: 'Copy',                  es: 'Copiar'                  },
   copied:           { fr: 'Copié !',                  en: 'Copied!',               es: '¡Copiado!'               },
