@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { DomainIcon } from '@/components/ui/DomainIcon';
+import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { Flag } from '@/components/ui/Flag';
 import { ScoreBar } from '@/components/ui/ScoreBar';
 import { ScoreDial } from '@/components/ui/ScoreDial';
@@ -94,6 +95,7 @@ export function CountryPanel({
     <PanelHeader
       title={countryName}
       icon={<Flag code={countryCode} className="w-[30px] h-[21px] rounded-[3px]" />}
+      action={<FavoriteButton geoCode={countryCode} geoName={countryName} locale={locale} size={18} className="w-[28px] h-[28px] rounded-md hover:bg-elevated" />}
       onClose={onClose}
       locale={locale}
     />

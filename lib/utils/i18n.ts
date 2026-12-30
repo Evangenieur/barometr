@@ -23,6 +23,8 @@ export const UI_LABELS: Record<string, Record<Locale, string>> = {
   worst:            { fr: 'Pire',                    en: 'Worst',                  es: 'Peor'                    },
   distribution:     { fr: 'Distribution',            en: 'Distribution',           es: 'Distribución'            },
   fullRanking:      { fr: 'Classement complet',      en: 'Full ranking',           es: 'Clasificación completa'  },
+  favorite:         { fr: 'Favori',                  en: 'Favourite',              es: 'Favorito'                },
+  favorites:        { fr: 'Favoris',                 en: 'Favourites',             es: 'Favoritos'               },
   showMore:         { fr: 'Voir plus',               en: 'Show more',              es: 'Ver más'                 },
   showLess:         { fr: 'Voir moins',              en: 'Show less',              es: 'Ver menos'               },
   noData:           { fr: 'Sans données',            en: 'No data',                es: 'Sin datos'               },
