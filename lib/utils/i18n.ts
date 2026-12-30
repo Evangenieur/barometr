@@ -80,7 +80,7 @@ export const UI_LABELS: Record<string, Record<Locale, string>> = {
   source:           { fr: 'Source :',                en: 'Source:',                es: 'Fuente:'                 },
   including:        { fr: 'dont',                    en: 'including',              es: 'incluidos'               },
   olderFigure:      { fr: 'sur une valeur antérieure', en: 'on an earlier figure', es: 'con un valor anterior'   },
-  countriesComparable: { fr: 'pays aux données complètes', en: 'countries with complete data', es: 'países con datos completos' },
+  completeOnly:     { fr: 'pays aux données complètes cette année-là', en: 'countries with complete data that year', es: 'países con datos completos ese año' },
   yearlyMean:       { fr: 'Moyennes annuelles, puis dernier chiffre.', en: 'Yearly averages, then the latest figure.', es: 'Medias anuales y último dato.' },
   tenYearMean:      { fr: 'Moyennes sur dix ans.',   en: 'Ten-year averages.',     es: 'Medias de diez años.'    },
   currentPrices:    { fr: 'Prix courants, inflation comprise.', en: 'Current prices, inflation included.', es: 'Precios corrientes, inflación incluida.' },

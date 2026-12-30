@@ -51,7 +51,7 @@ function initialZoom(containerWidth: number): number {
 
 const CENTERS = countryCenters as unknown as Record<string, [number, number]>;
 /** Height of the year dial, over the top of the map */
-const DIAL_PX = 120;
+const DIAL_PX = 104;
 
 /** Part of the map that lies behind Safari's bar, below the page */
 function hiddenBelow(container: HTMLElement): number {

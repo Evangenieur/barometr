@@ -6,7 +6,7 @@ import type { Locale } from '@/lib/domains/types';
 /** Share of the map the sheet covers when it opens; the map keeps its selected country above it */
 export const SHEET_SHARE = 0.43;
 /** Room the enlarged sheet leaves for the year dial, in px */
-const DIAL_ROOM = 136;
+const DIAL_ROOM = 118;
 const DRAG_PX = 30;
 
 interface MobileSheetProps {

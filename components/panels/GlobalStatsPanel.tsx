@@ -57,6 +57,8 @@ interface GlobalStatsPanelProps {
   activeIndicatorId: string | null;
   /** Years behind the figures, when the map shows a past one */
   pastYears?: string | undefined;
+  /** What the number of ranked countries covers, for the year shown */
+  rankingNote?: string | undefined;
   /** Movement of the score needle between two years */
   glide: string;
   /** Unit of the raw values in the ranking (e.g. "ans", "% GDP") */
@@ -73,6 +75,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
   activeDomainId,
   activeIndicatorId,
   pastYears,
+  rankingNote,
   glide,
   rawUnit,
 }: GlobalStatsPanelProps) {
@@ -165,6 +168,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
         </h3>
         {showRanking && (
           <div className="py-1">
+            {rankingNote && <p className="px-4 pt-1 pb-0.5 text-2xs text-text-muted first-letter:uppercase">{rankingNote}</p>}
             {favorites.length > 0 && (
               <div className="mb-1 pb-1 border-b border-border-subtle bg-base" role="group" aria-label={ui('favorites', locale)}>
                 <p className="px-4 pt-1.5 pb-0.5 text-xs text-text-muted">{ui('favorites', locale)}</p>

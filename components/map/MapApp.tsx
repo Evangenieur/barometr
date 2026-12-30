@@ -129,6 +129,13 @@ function MapAppInner() {
   // In step with the map. While it plays, a little longer than a year: the needle never stops in between
   const glide = timeline?.isPlaying ? `${Math.round(timeline.fadeMs * 1.5)}ms linear` : '300ms ease-out';
 
+  // Said in the ranking, next to the number of countries
+  const shownFrame = panelFrame ?? timeline?.frames[timeline.frames.length - 1];
+  const rankingNote = !shownFrame ? undefined
+    : nav.indicatorId === null ? (panelFrame ? ui('completeOnly', locale) : undefined)
+    : shownFrame.older > 0 ? `${ui('including', locale)} ${shownFrame.older} ${ui('olderFigure', locale)}`
+    : undefined;
+
   const pastYears = useMemo(() => {
     if (!panelFrame) return undefined;
     const years = Object.values(panelFrame.valueYears);
@@ -271,6 +278,7 @@ function MapAppInner() {
           activeCountryCode={nav.countryCode}
           onCountrySelect={handleCountrySelect}
           pastYears={pastYears}
+          rankingNote={rankingNote}
           glide={glide}
           activeDomainId={nav.domainId}
           activeIndicatorId={nav.indicatorId}
@@ -337,7 +345,7 @@ function MapAppInner() {
 
           {/* On mobile its shade also carries the header */}
           <div className={cn('map-overlay map-overlay-top', !timeline && !yearFilter && 'md:hidden')}>
-            {timeline && <MapTimeline timeline={timeline} indicatorId={nav.indicatorId} reducedMotion={reducedMotion} locale={locale} />}
+            {timeline && <MapTimeline timeline={timeline} reducedMotion={reducedMotion} locale={locale} />}
             {/* The stats panel has its own */}
             {yearFilter && <div className={cn('pointer-events-auto w-[264px]', rightPanel === 'stats' && 'lg:hidden')}>{yearFilter}</div>}
           </div>
