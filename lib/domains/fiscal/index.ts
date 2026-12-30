@@ -234,7 +234,7 @@ const fiscalModule: DomainModule = {
     { geoCode: 'NA', geoName: 'Namibia',        dataYear: 2025, values: { public_debt_gdp: 67.5, tax_burden_gdp: 21.6, budget_balance_gdp: -5.9, fiscal_space_index: 8.5 } },
     { geoCode: 'SD', geoName: 'Sudan',          dataYear: 2025, years: { tax_burden_gdp: 2023 }, unverified: ['tax_burden_gdp'], values: { public_debt_gdp: 204.4, tax_burden_gdp: 5, budget_balance_gdp: -3.1 } },
     { geoCode: 'ML', geoName: 'Mali',           dataYear: 2025, values: { public_debt_gdp: 40.3, tax_burden_gdp: 17.4, budget_balance_gdp: -1.5, fiscal_space_index: 4 } },
-    { geoCode: 'BF', geoName: 'Burkina Faso',   dataYear: 2025, values: { public_debt_gdp: 53.2, tax_burden_gdp: 0, budget_balance_gdp: -1.5, fiscal_space_index: 5 } },
+    { geoCode: 'BF', geoName: 'Burkina Faso',   dataYear: 2025, years: { tax_burden_gdp: 2024 }, values: { public_debt_gdp: 53.2, tax_burden_gdp: 19.1, budget_balance_gdp: -1.5, fiscal_space_index: 5 } },
     { geoCode: 'NE', geoName: 'Niger',          dataYear: 2025, values: { public_debt_gdp: 45.5, tax_burden_gdp: 9.4, budget_balance_gdp: -2.9, fiscal_space_index: 3 } },
     { geoCode: 'GA', geoName: 'Gabon',          dataYear: 2025, values: { public_debt_gdp: 84.2, tax_burden_gdp: 13.1, budget_balance_gdp: -12.1, fiscal_space_index: 4 } },
     { geoCode: 'MW', geoName: 'Malawi',         dataYear: 2025, values: { public_debt_gdp: 96.6, tax_burden_gdp: 15.7, budget_balance_gdp: -10.2 } },
