@@ -1,11 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, Globe } from 'lucide-react';
+import { ChevronDown, Globe, LineChart } from 'lucide-react';
 import { SearchInput } from '@/components/navigation/SearchInput';
 import { DomainIcon } from '@/components/ui/DomainIcon';
 import { getAllDomains, getDomainsByGroup, getGroupLabel, DOMAIN_GROUPS } from '@/lib/domains/registry';
 import { AGGREGATE_DATA } from '@/lib/aggregate';
+import { DEFAULT_OUTLOOK_YEAR, OUTLOOK_ROWS, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
 import { t, ui } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
 import { cn } from '@/lib/utils/cn';
@@ -35,6 +36,8 @@ export function DomainSidebar({
     geoCode: a.geoCode,
     geoName: a.geoName,
   })).sort((a, b) => a.geoName.localeCompare(b.geoName));
+
+  const outlookYear = getOutlookYear(activeDomainId);
 
   const toggleGroup = (groupId: string) => {
     setExpandedGroups((prev) => {
@@ -77,6 +80,37 @@ export function DomainSidebar({
           <Globe size={16} strokeWidth={1.75} className={activeDomainId === null ? 'text-accent-blue' : 'text-text-muted'} aria-hidden="true" />
           {ui('globalView', locale)}
         </button>
+
+        {/* Same place as the global view: it has its own score, apart from the domains */}
+        <button
+          onClick={() => onDomainSelect(outlookYear === null ? outlookDomainId(DEFAULT_OUTLOOK_YEAR) : null)}
+          className={cn(rowBase, outlookYear !== null ? rowActive : rowIdle)}
+          aria-expanded={outlookYear !== null}
+        >
+          <LineChart size={16} strokeWidth={1.75} className={outlookYear !== null ? 'text-accent-blue' : 'text-text-muted'} aria-hidden="true" />
+          {ui('outlook', locale)}
+        </button>
+        {outlookYear !== null && (
+          <div className="bg-base py-1">
+            {OUTLOOK_ROWS.map((row) => {
+              const id = outlookIndicatorId(outlookYear, row);
+              const isIndActive = activeIndicatorId === id;
+              return (
+                <button
+                  key={row}
+                  onClick={() => onIndicatorSelect(isIndActive ? null : id)}
+                  className={cn(
+                    'block w-full pl-[42px] pr-4 py-1.5 text-xs text-left transition-colors duration-100',
+                    isIndActive ? 'text-accent-blue font-medium' : 'text-text-secondary hover:text-text-primary hover:bg-elevated'
+                  )}
+                  aria-pressed={isIndActive}
+                >
+                  {ui(row, locale)}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {DOMAIN_GROUPS.map((group) => {
           const domainsInGroup = domainsByGroup.get(group.id);

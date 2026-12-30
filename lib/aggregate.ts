@@ -3,7 +3,8 @@
  * Produces AGGREGATE_DATA: CountryAggregate[] for the entire app.
  */
 import { computeScore } from '@/lib/scoring';
-import { DOMAIN_REGISTRY } from '@/lib/domains/registry';
+import { OUTLOOK_MODULES } from '@/lib/outlook-domains';
+import { DOMAIN_REGISTRY, getDomainForIndicator } from '@/lib/domains/registry';
 import type {
   CountryAggregate,
   GlobalStats,
@@ -206,7 +207,31 @@ function buildAggregates(): CountryAggregate[] {
   });
 }
 
-export const AGGREGATE_DATA: CountryAggregate[] = buildAggregates();
+/** Adds the outlook scores once the global scores are settled, so that they cannot weigh on them */
+function withOutlook(aggregates: CountryAggregate[]): CountryAggregate[] {
+  const byCode = new Map(aggregates.map((a) => [a.geoCode, a]));
+  for (const { definition, seedData } of OUTLOOK_MODULES) {
+    for (const { geoCode, values } of seedData) {
+      const entry = byCode.get(geoCode);
+      if (!entry) continue;
+      let totalWeight = 0;
+      let weightedSum = 0;
+      for (const indicator of definition.indicators) {
+        const value = values[indicator.id];
+        if (value === undefined) continue;
+        const score = computeScore(value, indicator);
+        entry.indicatorScores[indicator.id] = score;
+        entry.rawValues[indicator.id] = value;
+        weightedSum += score * indicator.weight;
+        totalWeight += indicator.weight;
+      }
+      entry.domainScores[definition.id] = Math.round(weightedSum / totalWeight);
+    }
+  }
+  return aggregates;
+}
+
+export const AGGREGATE_DATA: CountryAggregate[] = withOutlook(buildAggregates());
 
 // ─── Score map helpers ────────────────────────────────────────────────────────
 
@@ -345,16 +370,10 @@ export function getRankedCountries(
   indicatorId: string | null
 ): Array<{ geoCode: string; geoName: string; score: number; rank: number; rawValue?: number }> {
   // Determine indicator direction for tiebreaking by rawValue
-  let indicatorDirection: 'higher_is_better' | 'lower_is_better' | undefined;
-  if (indicatorId !== null) {
-    for (const mod of DOMAIN_REGISTRY.values()) {
-      const ind = mod.definition.indicators.find((i) => i.id === indicatorId);
-      if (ind) {
-        indicatorDirection = ind.direction;
-        break;
-      }
-    }
-  }
+  const indicatorDirection =
+    indicatorId === null
+      ? undefined
+      : getDomainForIndicator(indicatorId)?.definition.indicators.find((i) => i.id === indicatorId)?.direction;
 
   const scored = AGGREGATE_DATA.map((agg) => {
     let score: number;

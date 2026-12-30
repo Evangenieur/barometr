@@ -3,6 +3,7 @@
  * To add a domain: import its module and add it to DOMAIN_MODULES.
  * No other file needs to change.
  */
+import { OUTLOOK_MODULES } from '@/lib/outlook-domains';
 import type { DomainGroup, DomainModule } from '@/lib/domains/types';
 
 import healthModule from '@/lib/domains/health';
@@ -95,6 +96,12 @@ export const DOMAIN_REGISTRY: Map<string, DomainModule> = new Map(
     .map((m) => [m.definition.id, m])
 );
 
+/** Domains by id, plus the outlook modules, which stay out of the registry and of the global score */
+const LOOKUP: Map<string, DomainModule> = new Map([
+  ...DOMAIN_REGISTRY,
+  ...OUTLOOK_MODULES.map((m) => [m.definition.id, m] as const),
+]);
+
 /** Sorted list of active domain definitions */
 export function getAllDomains(): DomainModule[] {
   return [...DOMAIN_REGISTRY.values()];
@@ -102,12 +109,12 @@ export function getAllDomains(): DomainModule[] {
 
 /** Get domain by id */
 export function getDomain(id: string): DomainModule | undefined {
-  return DOMAIN_REGISTRY.get(id);
+  return LOOKUP.get(id);
 }
 
 /** Get the domain module that owns a given indicator id */
 export function getDomainForIndicator(indicatorId: string): DomainModule | undefined {
-  for (const mod of DOMAIN_REGISTRY.values()) {
+  for (const mod of LOOKUP.values()) {
     if (mod.definition.indicators.some((i) => i.id === indicatorId)) {
       return mod;
     }

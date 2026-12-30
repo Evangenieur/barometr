@@ -17,7 +17,10 @@ import {
   computeIndicatorStats,
   getRankedCountries,
 } from '@/lib/aggregate';
+import { OutlookYearFilter } from '@/components/ui/OutlookYearFilter';
 import { getDomain } from '@/lib/domains/registry';
+import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
+import type { OutlookYear } from '@/lib/outlook';
 import { BarChart3, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { t, ui } from '@/lib/utils/i18n';
@@ -103,6 +106,17 @@ function MapAppInner() {
   const rankedCountries = getRankedCountries(nav.domainId, nav.indicatorId);
   const rankMap = Object.fromEntries(rankedCountries.map((c) => [c.geoCode, c.rank]));
 
+  // Estimates and forecasts: same view, another year
+  const outlookYear = getOutlookYear(nav.domainId);
+  const changeOutlookYear = (year: OutlookYear) => {
+    const row = getOutlookRow(nav.indicatorId);
+    setDomain(outlookDomainId(year));
+    if (row) setIndicator(outlookIndicatorId(year, row));
+  };
+  const yearFilter = outlookYear !== null && (
+    <OutlookYearFilter year={outlookYear} onChange={changeOutlookYear} locale={locale} />
+  );
+
   const handleCountryClick = useCallback((code: string, name: string) => {
     setCountry(code, name);
   }, [setCountry]);
@@ -146,6 +160,7 @@ function MapAppInner() {
         locale={locale}
       />
       <div className="flex-1 overflow-y-auto">
+        {yearFilter && <div className="px-4 pt-3">{yearFilter}</div>}
         <GlobalStatsPanel
           stats={stats}
           mode={statsMode}
@@ -190,7 +205,9 @@ function MapAppInner() {
             {...(activeIndicator ? { indicator: activeIndicator } : {})}
           />
 
-          <div className="absolute bottom-4 left-4 z-10">
+          <div className="absolute bottom-4 left-4 z-10 flex flex-col gap-2">
+            {/* The stats panel has its own */}
+            {yearFilter && <div className={cn(rightPanel === 'stats' && 'lg:hidden')}>{yearFilter}</div>}
             <MapLegend
               title={viewTitle ?? ui('globalScore', locale)}
               locale={locale}
@@ -240,6 +257,10 @@ function MapAppInner() {
                   setDomain(domainId);
                   setIndicator(indicatorId);
                 }}
+                onDomainSelect={(domainId) => {
+                  setDomain(domainId);
+                  setRightPanel('stats');
+                }}
                 locale={locale}
               />
             )}
@@ -260,6 +281,10 @@ function MapAppInner() {
               onIndicatorSelect={(domainId, indicatorId) => {
                 setDomain(domainId);
                 setIndicator(indicatorId);
+                handleClose();
+              }}
+              onDomainSelect={(domainId) => {
+                setDomain(domainId);
                 handleClose();
               }}
               locale={locale}

@@ -10,6 +10,7 @@ import { OutlookSection } from '@/components/panels/OutlookSection';
 import { PanelHeader } from '@/components/panels/PanelHeader';
 import { DOMAIN_GROUPS, getDomainsByGroup, getGroupLabel } from '@/lib/domains/registry';
 import { AGGREGATE_DATA, computeGlobalStats, getCountryRank } from '@/lib/aggregate';
+import { getOutlookYear } from '@/lib/outlook';
 import { getScoreColor } from '@/lib/scoring';
 import { t, ui } from '@/lib/utils/i18n';
 import { formatPeriod, formatValue, ordinalSuffix } from '@/lib/utils/format';
@@ -49,6 +50,7 @@ interface CountryPanelProps {
   activeIndicatorId: string | null;
   onClose: () => void;
   onIndicatorSelect?: (domainId: string, indicatorId: string) => void;
+  onDomainSelect: (domainId: string) => void;
   locale: Locale;
 }
 
@@ -59,6 +61,7 @@ export function CountryPanel({
   activeIndicatorId,
   onClose,
   onIndicatorSelect,
+  onDomainSelect,
   locale,
 }: CountryPanelProps) {
   const aggregate = AGGREGATE_DATA.find((a) => a.geoCode === countryCode);
@@ -132,7 +135,7 @@ export function CountryPanel({
           )}
         </div>
 
-        <OutlookSection countryCode={countryCode} locale={locale} />
+        <OutlookSection aggregate={aggregate} defaultExpanded={getOutlookYear(activeDomainId) !== null} onDomainSelect={onDomainSelect} locale={locale} />
 
         <div className="flex items-center justify-between gap-2 px-4 pt-3 text-xs text-text-muted">
           <span id="display-mode">{ui('showAs', locale)}</span>

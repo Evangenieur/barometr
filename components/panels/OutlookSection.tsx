@@ -3,12 +3,17 @@
 import { useState } from 'react';
 import { ChevronDown, LineChart } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { OUTLOOK_ROWS, OUTLOOK_SOURCES, OUTLOOK_YEARS, getOutlook } from '@/lib/outlook';
+import { ScoreBar } from '@/components/ui/ScoreBar';
+import { DEFAULT_OUTLOOK_YEAR, OUTLOOK_ROWS, OUTLOOK_SOURCES, OUTLOOK_YEARS, getOutlook, outlookDomainId } from '@/lib/outlook';
+import { getScoreColor } from '@/lib/scoring';
 import { ui } from '@/lib/utils/i18n';
-import type { Locale } from '@/lib/domains/types';
+import type { CountryAggregate, Locale } from '@/lib/domains/types';
 
 interface OutlookSectionProps {
-  countryCode: string;
+  aggregate: CountryAggregate;
+  /** Open from the start, when the map already shows the outlook */
+  defaultExpanded: boolean;
+  onDomainSelect: (domainId: string) => void;
   locale: Locale;
 }
 
@@ -24,10 +29,12 @@ const number = (value: number | null | undefined, locale: Locale, digits = 1) =>
     : value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 /** Estimates and forecasts for one country, kept apart from the published figures behind the scores */
-export function OutlookSection({ countryCode, locale }: OutlookSectionProps) {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const outlook = getOutlook(countryCode);
+export function OutlookSection({ aggregate, defaultExpanded, onDomainSelect, locale }: OutlookSectionProps) {
+  const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+  const outlook = getOutlook(aggregate.geoCode);
   if (!outlook) return null;
+  const scoreOf = (year: (typeof OUTLOOK_YEARS)[number]['year']) => aggregate.domainScores[outlookDomainId(year)];
+  const currentScore = scoreOf(DEFAULT_OUTLOOK_YEAR);
   const quarters = Object.entries(outlook.quarters ?? {});
 
   return (
@@ -44,6 +51,13 @@ export function OutlookSection({ countryCode, locale }: OutlookSectionProps) {
           >
             <LineChart size={15} className="text-text-muted flex-shrink-0" aria-hidden="true" />
             <span className="flex-1 min-w-0 truncate">{ui('outlook', locale)}</span>
+            {currentScore !== undefined && (
+              <>
+                <span className="text-2xs text-text-muted tabular-nums flex-shrink-0">{DEFAULT_OUTLOOK_YEAR}</span>
+                <ScoreBar score={currentScore} className="w-[28px] flex-shrink-0" />
+                <span className="w-[24px] text-right font-semibold text-text-primary tabular-nums flex-shrink-0">{currentScore}</span>
+              </>
+            )}
             <ChevronDown size={14} className={cn('text-text-muted flex-shrink-0 transition-transform duration-100', !isExpanded && '-rotate-90')} aria-hidden="true" />
           </button>
         </h3>
@@ -73,8 +87,30 @@ export function OutlookSection({ countryCode, locale }: OutlookSectionProps) {
                     </tr>
                   );
                 })}
+                {currentScore !== undefined && (
+                  <tr className="font-semibold">
+                    <th scope="row" className="text-left font-medium text-text-primary pt-1.5">{ui('outlookScore', locale)}</th>
+                    {OUTLOOK_YEARS.map(({ year }) => {
+                      const score = scoreOf(year);
+                      return (
+                        <td key={year} className="text-right text-text-primary pt-1.5">
+                          {score !== undefined && (
+                            <span className="inline-block w-[7px] h-[7px] rounded-[2px] mr-1" style={{ backgroundColor: getScoreColor(score) }} aria-hidden="true" />
+                          )}
+                          {score ?? '–'}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                )}
               </tbody>
             </table>
+            <button
+              onClick={() => onDomainSelect(outlookDomainId(DEFAULT_OUTLOOK_YEAR))}
+              className="mt-2 text-accent-blue hover:underline"
+            >
+              {ui('outlookMap', locale)}
+            </button>
 
             {quarters.length > 0 && (
               <>
