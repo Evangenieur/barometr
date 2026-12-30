@@ -182,19 +182,19 @@ function MapAppInner() {
     : historyStatus === 'error' ? ui('historyError', locale)
     : undefined;
 
-  const handleCountryClick = useCallback((code: string, name: string) => {
-    setCountry(code, name);
+  const handleCountryClick = useCallback((code: string) => {
+    setCountry(code);
     setMobileStatsOpen(false);
   }, [setCountry]);
 
-  const handleCountrySelect = useCallback((code: string, name: string) => {
-    setCountry(code, name);
+  const handleCountrySelect = useCallback((code: string) => {
+    setCountry(code);
     setMobileSidebarOpen(false);
     setMobileStatsOpen(false);
   }, [setCountry]);
 
   const handleClose = useCallback(() => {
-    setCountry(null, null);
+    setCountry(null);
   }, [setCountry]);
 
   const closeCountryPanel = useCallback(() => {
@@ -294,7 +294,7 @@ function MapAppInner() {
     <CountryPanel
       key={nav.countryCode}
       countryCode={nav.countryCode}
-      countryName={countryName(nav.countryCode, nav.countryName ?? nav.countryCode, locale)}
+      countryName={countryName(nav.countryCode, nav.countryCode, locale)}
       activeDomainId={nav.domainId}
       activeIndicatorId={nav.indicatorId}
       year={timeline ? panelFrame?.year ?? timeline.frames[timeline.frames.length - 1]!.year : null}
@@ -397,7 +397,7 @@ function MapAppInner() {
             </MobileSheet>
           )}
           {sheet === 'country' && (
-            <MobileSheet key="country" label={countryName(nav.countryCode ?? '', nav.countryName ?? '', locale)} locale={locale}>
+            <MobileSheet key="country" label={countryName(nav.countryCode ?? '', '', locale)} locale={locale}>
               {countryPanel}
             </MobileSheet>
           )}
@@ -422,7 +422,7 @@ function MapAppInner() {
               activeIndicatorId={nav.indicatorId}
               onDomainSelect={(id) => { setDomain(id); }}
               onIndicatorSelect={(id) => { setIndicator(id); if (id !== null) setMobileSidebarOpen(false); }}
-              onCountrySelect={(code, name) => { handleCountrySelect(code, name); setMobileSidebarOpen(false); }}
+              onCountrySelect={(code) => { handleCountrySelect(code); setMobileSidebarOpen(false); }}
               locale={locale}
             />
           </nav>

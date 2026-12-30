@@ -17,7 +17,7 @@ interface DomainSidebarProps {
   activeIndicatorId: string | null;
   onDomainSelect: (domainId: string | null) => void;
   onIndicatorSelect: (indicatorId: string | null) => void;
-  onCountrySelect: (geoCode: string, geoName: string) => void;
+  onCountrySelect: (geoCode: string) => void;
   locale: Locale;
 }
 

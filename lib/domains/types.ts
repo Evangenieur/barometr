@@ -142,7 +142,6 @@ export interface NavState {
   domainId: string | null;
   indicatorId: string | null;
   countryCode: string | null;
-  countryName: string | null;
 }
 
 // ─── Domain registry ──────────────────────────────────────────────────────────
