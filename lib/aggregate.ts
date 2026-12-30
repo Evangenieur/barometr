@@ -301,14 +301,14 @@ function bestWorst(entries: Array<{ geoCode: string; geoName: string; score: num
   return { best, worst };
 }
 
-export function computeGlobalStats(): GlobalStats {
+export function computeGlobalStats(past?: YearFigures): GlobalStats {
   const scored = AGGREGATE_DATA
-    .filter((a) => a.globalScore > 0)
     .map((a) => ({
       geoCode: a.geoCode,
       geoName: a.geoName,
-      score: a.globalScore,
-    }));
+      score: past ? past.scores[a.geoCode] ?? -1 : a.globalScore,
+    }))
+    .filter((a) => a.score > 0);
   const scores = scored.map((e) => e.score);
   const avg = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
   const { best, worst } = bestWorst(scored);

@@ -415,6 +415,8 @@
   "unchanged from {period}": "{period}-এর তুলনায় অপরিবর্তিত",
   "countries with complete data that year": "ওই বছরের পূর্ণ তথ্যসহ দেশ",
   "Try again": "আবার চেষ্টা করুন",
+  "Based on {n} domains tracked since {year}": "{year} সাল থেকে অনুসৃত {n}টি ক্ষেত্রের ভিত্তিতে",
+  "Full score on {n} domains · different basis": "{n}টি ক্ষেত্রের পূর্ণ স্কোর · ভিন্ন হিসাব",
   "World Economic Forum": "ওয়ার্ল্ড ইকোনমিক ফোরাম",
   "Institute for Economics & Peace": "Institute for Economics & Peace",
   "WIPO": "WIPO",

@@ -415,6 +415,8 @@
   "unchanged from {period}": "inalterado em relação a {period}",
   "countries with complete data that year": "países com dados completos nesse ano",
   "Try again": "Tentar de novo",
+  "Based on {n} domains tracked since {year}": "Com base em {n} domínios acompanhados desde {year}",
+  "Full score on {n} domains · different basis": "Pontuação completa em {n} domínios · cálculo diferente",
   "World Economic Forum": "Fórum Econômico Mundial",
   "Institute for Economics & Peace": "Institute for Economics & Peace",
   "WIPO": "OMPI",

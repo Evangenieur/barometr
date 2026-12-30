@@ -11,6 +11,8 @@ export interface NavigationContextValue {
   setDomain: (domainId: string | null) => void;
   setIndicator: (indicatorId: string | null) => void;
   setCountry: (geoCode: string | null) => void;
+  /** Written over the current address: no new entry in the history */
+  setYear: (year: number | null) => void;
   locale: Locale;
   setLocale: (locale: Locale) => void;
   /** false until the address is read and its language downloaded */
@@ -47,6 +49,7 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     domainId: null,
     indicatorId: null,
     countryCode: null,
+    year: null,
   });
 
   // Track whether the next URL update should push a new history entry
@@ -56,10 +59,12 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
   useEffect(() => {
     const read = () => {
       const params = new URLSearchParams(window.location.search);
+      const year = params.get('year') ?? '';
       setNav({
         domainId:    params.get('domain'),
         indicatorId: params.get('indicator'),
         countryCode: params.get('country'),
+        year: /^\d{4}$/.test(year) ? Number(year) : null,
       });
       return setLocale(readLocale(params.get('lang')) ?? 'fr');
     };
@@ -82,6 +87,7 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     if (nav.domainId    !== null) params.set('domain',    nav.domainId);
     if (nav.indicatorId !== null) params.set('indicator', nav.indicatorId);
     if (nav.countryCode !== null) params.set('country',   nav.countryCode);
+    if (nav.year        !== null) params.set('year',      String(nav.year));
     if (locale !== 'fr')          params.set('lang',      locale);
     const search = params.toString();
     const newUrl = window.location.pathname + (search ? '?' + search : '') + window.location.hash;
@@ -99,11 +105,16 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
       ...prev,
       domainId,
       indicatorId: null, // reset indicator when domain changes
+      year: null,
     }));
   }, []);
 
   const setIndicator = useCallback((indicatorId: string | null) => {
-    setNav((prev) => ({ ...prev, indicatorId }));
+    setNav((prev) => ({ ...prev, indicatorId, year: null }));
+  }, []);
+
+  const setYear = useCallback((year: number | null) => {
+    setNav((prev) => (prev.year === year ? prev : { ...prev, year }));
   }, []);
 
   const setCountry = useCallback((geoCode: string | null) => {
@@ -112,7 +123,7 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
   }, []);
 
   return (
-    <NavigationContext.Provider value={{ nav, setDomain, setIndicator, setCountry, locale, setLocale, isReady }}>
+    <NavigationContext.Provider value={{ nav, setDomain, setIndicator, setCountry, setYear, locale, setLocale, isReady }}>
       {children}
     </NavigationContext.Provider>
   );

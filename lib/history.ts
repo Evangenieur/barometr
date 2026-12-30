@@ -6,7 +6,8 @@
  *
  * A domain score is only computed for the countries that have, that year, every indicator behind their
  * current score: otherwise a colour could change because the data did, not the country.
- * The global score stays out: too many domains have no past to compare with.
+ * The global score of past years rests on the same domains every year (GLOBAL_PAST), fewer than today's:
+ * the two are never presented as one series.
  */
 import historyIndex from '@/lib/data/history-index.json';
 import { AGGREGATE_DATA } from '@/lib/aggregate';
@@ -77,7 +78,7 @@ function scoredIndicators(domainId: string): IndicatorDefinition[] {
 
 export function hasHistory(domainId: string | null, indicatorId: string | null): boolean {
   if (indicatorId !== null) return INDEX[indicatorId] !== undefined;
-  if (domainId === null) return false;
+  if (domainId === null) return true;
   const indicators = scoredIndicators(domainId);
   return indicators.length > 0 && indicators.every((i) => INDEX[i.id] !== undefined);
 }
@@ -95,6 +96,68 @@ export function getCurrentYears(domainId: string | null, indicatorId: string | n
     }
   }
   return to === -Infinity ? null : { from, to };
+}
+
+// ─── Global score of past years ──────────────────────────────────────────────
+
+/** Domains with a history that starts too late, or for too few countries: each would cost most of the map */
+const SHORT_DOMAINS = [
+  'commodities',        // food insecurity: 2015
+  'water-biodiversity', // protected areas: 2013
+  'education',          // PISA: some fifty countries in 2010
+];
+
+const GLOBAL_DOMAINS = getAllDomains()
+  .filter(({ definition }) => definition.inGlobalScore !== false)
+  .map(({ definition }) => definition.id);
+const PAST_DOMAINS = GLOBAL_DOMAINS.filter((id) => hasHistory(id, null) && !SHORT_DOMAINS.includes(id));
+
+export const GLOBAL_PAST = {
+  /** First year with a score for more than half of today's countries, on every domain kept */
+  from: 2010,
+  domains: PAST_DOMAINS.length,
+  allDomains: GLOBAL_DOMAINS.length,
+};
+
+/**
+ * Same domains, same scales and, for a given country, same figures every year. As for the current score,
+ * a country needs 60% of the domains. Written once, when the site is built (app/history/global.json).
+ */
+export function buildGlobalSeries(seriesOf: (id: string) => SeriesFile): SeriesFile {
+  const last = Math.max(...PAST_DOMAINS.map(domainLastYear).filter((year) => year < getCurrentYears(null, null)!.to));
+  const years = Array.from({ length: last - GLOBAL_PAST.from + 1 }, (_, i) => GLOBAL_PAST.from + i);
+  const frames = years.map((year) => new Map(PAST_DOMAINS.map((id) => [id, pastDomainFrame(id, seriesOf, year)])));
+  const values: SeriesFile['values'] = {};
+  for (const { geoCode, globalScore, domainScores } of AGGREGATE_DATA) {
+    const domains = PAST_DOMAINS.filter((id) => domainScores[id] !== undefined);
+    if (globalScore === -1 || domains.length < Math.ceil(PAST_DOMAINS.length * 0.6)) continue;
+    values[geoCode] = frames.map((frame) => {
+      const scores = domains.map((id) => frame.get(id)!.scores[geoCode]!);
+      return scores.includes(-1) ? null : Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+    });
+  }
+  return { years, values };
+}
+
+async function globalFrames(): Promise<HistoryFrame[]> {
+  const { years, values } = await loadSeries('global');
+  const past = years.map((year, i) => {
+    const frame = emptyFrame(year);
+    for (const [geoCode, scores] of Object.entries(values)) {
+      const score = scores[i];
+      if (score === null || score === undefined) continue;
+      frame.scores[geoCode] = score;
+      frame.countries++;
+    }
+    return frame;
+  });
+  const current = emptyFrame(getCurrentYears(null, null)!.to);
+  for (const { geoCode, globalScore } of AGGREGATE_DATA) {
+    if (globalScore === -1) continue;
+    current.scores[geoCode] = globalScore;
+    current.countries++;
+  }
+  return [...past, current];
 }
 
 const files = new Map<string, Promise<SeriesFile>>();
@@ -293,5 +356,5 @@ export function loadArchive(): Promise<Archive> {
 export function loadFrames(domainId: string | null, indicatorId: string | null): Promise<HistoryFrame[]> {
   if (indicatorId !== null) return indicatorFrames(indicatorId);
   if (domainId !== null) return domainFrames(domainId);
-  return Promise.resolve([]);
+  return globalFrames();
 }
