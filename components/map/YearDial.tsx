@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useContext, useEffect, useRef } from 'react';
+import { OrientationContext, pointIn } from '@/lib/orientation';
 import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
 import type { HistoryFrame } from '@/lib/history';
@@ -45,6 +46,7 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
   const last = frames[frames.length - 1]!.year;
   const year = frames[index]!.year;
 
+  const { quarter } = useContext(OrientationContext);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wheelsRef = useRef<Array<HTMLSpanElement | null>>([]);
   /** Year under the needle, with its fraction while the dial turns */
@@ -149,13 +151,13 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     cancelAnimationFrame(frameRef.current);
-    drag.current = { x: e.clientX, from: position.current, index };
+    drag.current = { x: pointIn(quarter, e).x, from: position.current, index };
     onSeek(nearest(position.current));
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const held = drag.current;
     if (!held) return;
-    const moved = (e.clientX - held.x) / spacing(canvasRef.current?.clientWidth ?? 0);
+    const moved = (pointIn(quarter, e).x - held.x) / spacing(canvasRef.current?.clientWidth ?? 0);
     position.current = Math.min(last, Math.max(first, held.from - moved));
     draw();
     const next = nearest(position.current);
@@ -203,7 +205,7 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
         <span className="flex justify-end pe-2.5">{children}</span>
         <span
           {...hold}
-          className="pointer-events-auto touch-none cursor-grab active:cursor-grabbing flex overflow-hidden text-[44px] md:text-[56px] font-extrabold tabular-nums text-text-primary select-none [text-shadow:none] [mask-image:linear-gradient(transparent,#000_16%,#000_84%,transparent)]"
+          className="pointer-events-auto touch-none cursor-grab active:cursor-grabbing flex overflow-hidden text-[44px] md:text-[56px] low:text-[34px] font-extrabold tabular-nums text-text-primary select-none [text-shadow:none] [mask-image:linear-gradient(transparent,#000_16%,#000_84%,transparent)]"
           style={{ height: `${DIGIT_EM}em`, lineHeight: DIGIT_EM }}
           aria-hidden="true"
         >

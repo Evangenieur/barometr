@@ -3,6 +3,8 @@
  * at the bottom. The library stops the map where the world ends, so the northernmost countries could
  * never come out from under the year. Here it stops where the land meets the edge of that text.
  */
+import type { Bounds } from '@/lib/mapView';
+
 export interface Margins { top: number; bottom: number; left: number; right: number }
 interface Size { width: number; height: number }
 
@@ -22,6 +24,7 @@ export const latOfY = (y: number): number =>
 const NORTH = yOfLat(83.7);
 const SOUTH = yOfLat(-56);
 
+const freeWidth = (size: Size, { left, right }: Margins): number => Math.max(1, size.width - left - right);
 const freeHeight = (size: Size, { top, bottom }: Margins): number => Math.max(1, size.height - top - bottom);
 
 /** Zoom at which the land fills the height between the margins, without showing any country twice */
@@ -55,4 +58,19 @@ export function constrainLat(lat: number, zoom: number, size: Size, margins: Mar
   const y = yOfLat(lat);
   const held = Math.min(Math.max(y, Math.min(northAtMargin, southAtMargin)), Math.max(northAtMargin, southAtMargin));
   return held === y ? lat : latOfY(held);
+}
+
+/** Edges of what shows between the margins, as they would be with the map set straight around its centre */
+export function boundsAround({ lng, lat }: { lng: number; lat: number }, zoom: number, size: Size, margins: Margins): Bounds {
+  const world = TILE_SIZE * 2 ** zoom;
+  const halfLng = (freeWidth(size, margins) / 2 / world) * 360;
+  const halfY = freeHeight(size, margins) / 2 / world;
+  return [lng - halfLng, latOfY(yOfLat(lat) + halfY), lng + halfLng, latOfY(yOfLat(lat) - halfY)];
+}
+
+/** The way back: the centre and zoom that show these edges whole */
+export function cameraOf([west, south, east, north]: Bounds, size: Size, margins: Margins): { center: [number, number]; zoom: number } {
+  const [top, bottom] = [yOfLat(north), yOfLat(south)];
+  const world = Math.min(freeWidth(size, margins) / ((east - west) / 360), freeHeight(size, margins) / (bottom - top));
+  return { center: [(west + east) / 2, latOfY((top + bottom) / 2)], zoom: Math.log2(world / TILE_SIZE) };
 }
