@@ -13,6 +13,8 @@ import { GlobalStatsPanel } from '@/components/panels/GlobalStatsPanel';
 import { MapLibreMap } from '@/components/map/MapLibreMap';
 import { MapLegend } from '@/components/map/MapLegend';
 import { MapSource } from '@/components/map/MapSource';
+import { circlesRank } from '@/lib/marks';
+import { rankScore } from '@/lib/standing';
 import { MapTimeline, MapYear } from '@/components/map/MapTimeline';
 import { TOP_STRIP } from '@/components/map/YearDial';
 import {
@@ -233,6 +235,20 @@ function MapAppInner() {
   );
   /** For the country under the pointer */
   const rankOf = (code: string) => getCountryRank(code, nav.domainId, nav.indicatorId, pastFrame ?? undefined);
+
+  // A circled rank: the map takes the colour of each country's rank
+  const isRankMap = nav.countryCode !== null && circlesRank(nav.marks, nav.showsValues);
+  const shownScores = pastFrame?.scores ?? scoreMap;
+  const rankMap = useMemo(() => {
+    if (!isRankMap) return null;
+    let total = 0;
+    const colors = Object.fromEntries(Object.entries(shownScores).map(([code, score]) => {
+      const position = getCountryRank(code, nav.domainId, nav.indicatorId, pastFrame ?? undefined);
+      total = position?.total ?? total;
+      return [code, rankScore(position) ?? score];
+    }));
+    return { colors, total };
+  }, [isRankMap, shownScores, pastFrame, nav.domainId, nav.indicatorId]);
 
   // Said in the ranking, next to the number of countries
   const shownFrame = panelFrame ?? latestFrame;
@@ -492,7 +508,8 @@ function MapAppInner() {
         {/* Map container */}
         <div className={cn('flex-1 min-w-0 relative', quarter === 0 && 'overflow-x-clip')}>
           <MapLibreMap
-            scoreMap={pastFrame?.scores ?? scoreMap}
+            scoreMap={shownScores}
+            colorMap={rankMap?.colors ?? shownScores}
             fadeMs={reducedMotion ? 0 : timeline?.fadeMs ?? 300}
             rankOf={rankOf}
             topRef={mapTopRef}
@@ -536,6 +553,7 @@ function MapAppInner() {
                       title={viewTitle ?? ui('globalScore', locale)}
                       locale={locale}
                       {...(activeIndicator ? { indicator: activeIndicator } : {})}
+                      ranked={rankMap?.total ?? null}
                     />
                   </div>
                 </div>

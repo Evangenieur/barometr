@@ -34,16 +34,6 @@ const DUNCE_CAP = (
     <path fill="none" d="M3 19c3 2.700 15 2.700 18 0M10.300 10.500V16h1.200a2.750 2.750 0 0 0 0-5.500z" />
   </>
 );
-/** The sorry pupil under the cap: alone and small, the cap would not be recognised */
-const PUPIL = (
-  <>
-    <path fillOpacity=".12" d="M5.800 13v3c0 3.700 2.700 6.200 6.200 6.200s6.200-2.500 6.200-6.200v-3" />
-    <path fill="none" strokeWidth="1.9" d="M9.500 15.700v.01M14.500 15.700v.01" />
-    <path fill="none" strokeWidth="1.3" d="M10 19.500c1.200-1 2.800-1 4 0" />
-  </>
-);
-const DONKEY_PUPIL = <>{DONKEY_CAP}{PUPIL}</>;
-const DUNCE_PUPIL = <><path d="M12 1 17 12H7zM4.500 12h15v1.200h-15z" />{PUPIL}</>;
 const ROOSTER = (
   <>
     <path fillOpacity=".3" d="M8 8.500C8 6 9.200 4.800 11 4.800s3 1.300 3.200 3.400c.3 2.400 1.500 3.300 3 2.700 1.300-.5 1.700-2 1.200-4.100 2.700 1.300 3.800 4 3 7-1 3.600-4 5.400-7.400 5.400-4 0-6.600-2.300-6.800-6z" />
@@ -81,9 +71,6 @@ const LAST: Record<Locale, ReactNode> = {
   zh: SNAIL,
 };
 
-/** Beside the figure, where the mark stays */
-const LAST_WORN: Record<Locale, ReactNode> = { ...LAST, fr: DONKEY_PUPIL, es: DONKEY_PUPIL, pt: DONKEY_PUPIL, ar: DONKEY_PUPIL, en: DUNCE_PUPIL };
-
 const STROKES = { fill: 'currentColor', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
 
 interface PlaceIconProps {
@@ -93,41 +80,43 @@ interface PlaceIconProps {
   locale: Locale;
 }
 
-/** Cup of the first three, or mark of the last. Always there, so that it can fade in and out without moving anything. */
+/** Cup of the first three. Always there, so that it can fade in and out without moving anything. */
 export function PlaceIcon({ place, size, className, locale }: PlaceIconProps) {
-  // The cup keeps its metal while it fades
+  const isShown = isCup(place);
+  // It keeps its metal while it fades
   const cup = useRef<1 | 2 | 3>(1);
-  if (place !== null && place !== 'last') cup.current = place;
-  const layers = [
-    { id: 'cup',  isShown: place !== null && place !== 'last', ...CUPS[cup.current], drawing: CUP },
-    { id: 'last', isShown: place === 'last', color: LAST_COLOR, key: 'lastPlace', drawing: LAST_WORN[locale] },
-  ] as const;
+  if (isShown) cup.current = place;
+  const { color, key } = CUPS[cup.current];
   return (
     <span className={cn('relative inline-block flex-shrink-0', className)} style={{ width: size, height: size }}>
-      {layers.map(({ id, isShown, color, key, drawing }) => (
-        <span
-          key={id}
-          className={cn('absolute transition duration-300 motion-reduce:transition-none', id === 'last' ? '-inset-[10%]' : 'inset-0', isShown ? 'place-in' : 'opacity-0 scale-50')}
-          style={{ color }}
-          {...(isShown ? { role: 'img', 'aria-label': ui(key, locale), title: ui(key, locale) } : { 'aria-hidden': true })}
-        >
-          <svg viewBox="0 0 24 24" className="w-full h-full" {...STROKES}>{drawing}</svg>
-        </span>
-      ))}
+      <span
+        className={cn('absolute inset-0 transition duration-300 motion-reduce:transition-none', isShown ? 'place-in' : 'opacity-0 scale-50')}
+        style={{ color }}
+        {...(isShown ? { role: 'img', 'aria-label': ui(key, locale), title: ui(key, locale) } : { 'aria-hidden': true })}
+      >
+        <svg viewBox="0 0 24 24" width={size} height={size} {...STROKES}>{CUP}</svg>
+      </span>
     </span>
   );
 }
 
+export const isCup = (place: Place | null): place is 1 | 2 | 3 => place !== null && place !== 'last';
+
 const SPARKS = 'M7 3 2.5 1M6 8H1M7 13l-4.5 2';
 
-/** Around the rank: when it becomes the last one, or when it is tapped, its mark drops onto the figure for an instant */
+/** On the figure of the last one: its mark drops there and stays as long as the place does. A tap makes it drop again. */
 export function LastMark({ place, locale, children }: { place: Place | null; locale: Locale; children: ReactNode }) {
   const [taps, setTaps] = useState(0);
+  const isLast = place === 'last';
+  // Once drawn, it stays to fade out
+  const isDrawn = useRef(false);
+  if (isLast) isDrawn.current = true;
   return (
-    <span className="relative inline-block" onPointerUp={() => setTaps((n) => n + 1)}>
+    <span className="relative inline-block" title={isLast ? ui('lastPlace', locale) : undefined} onPointerUp={() => setTaps((n) => n + 1)}>
       {children}
-      {place === 'last' && (
-        <span key={taps} className="last-mark" style={{ color: LAST_COLOR }} aria-hidden="true">
+      {isLast && <span className="sr-only"> {ui('lastPlace', locale)} </span>}
+      {isDrawn.current && (
+        <span key={taps} className={cn('last-mark', !isLast && 'last-gone')} style={{ color: LAST_COLOR }} aria-hidden="true">
           <svg viewBox="0 0 24 24" className="last-hat" {...STROKES}>{LAST[locale]}</svg>
           <svg viewBox="0 0 8 16" className="last-spark end-full" {...STROKES}><path d={SPARKS} pathLength={1} /></svg>
           <svg viewBox="0 0 8 16" className="last-spark start-full -scale-x-100" {...STROKES}><path d={SPARKS} pathLength={1} /></svg>

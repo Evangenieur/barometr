@@ -122,6 +122,8 @@ interface TooltipState {
 
 export interface MapLibreMapProps {
   scoreMap: Record<string, number>;
+  /** What colours the countries, on the scale of the scores: the scores, or the ranks. A new object starts a fade. */
+  colorMap: Record<string, number>;
   /** How long the colours take to reach a new scoreMap, in ms */
   fadeMs?: number;
   rankOf: (geoCode: string) => { rank: number; total: number } | null;
@@ -157,6 +159,7 @@ export interface MapLibreMapProps {
 
 export function MapLibreMap({
   scoreMap,
+  colorMap,
   fadeMs = 0,
   rankOf,
   onReady,
@@ -235,7 +238,7 @@ export function MapLibreMap({
 
     const target = state.showsAbove ? 'below' : 'above';
     const written = state.written[target];
-    for (const [geoCode, score] of Object.entries(scoreMap)) {
+    for (const [geoCode, score] of Object.entries(colorMap)) {
       if (written[geoCode] === score) continue;
       written[geoCode] = score;
       map.setFeatureState({ source: 'countries', id: geoCode }, { [target]: score });
@@ -252,7 +255,7 @@ export function MapLibreMap({
     };
     if (duration > 0) state.frame = requestAnimationFrame(step);
     else step(0);
-  }, [scoreMap]);
+  }, [colorMap]);
 
   // Outline the selected country
   const selectedRef = useRef<string | null>(null);
