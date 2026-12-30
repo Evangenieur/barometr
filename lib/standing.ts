@@ -19,14 +19,20 @@ export function placeOf(position: Position | null): Place | null {
   return position.rank + position.ties - 1 === position.total ? 'last' : null;
 }
 
+/** A rank on the map's scale, from 0 for the last to 100 for the first; null: too few countries to rank */
+export function rankScore(position: Position | null): number | null {
+  if (!position || position.total < MIN_COUNTRIES) return null;
+  // Many countries tied share the middle of their places: no bright green for a first place held by forty
+  const place = position.rank + (position.ties - 1) / 2;
+  return (100 * (position.total - place)) / (position.total - 1);
+}
+
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 /** Colour of a rank, on the map's scale from last to first. The ends are lightened to stay readable as text. */
 export function rankColor(position: Position | null): string | undefined {
-  if (!position || position.total < MIN_COUNTRIES) return undefined;
-  // Many countries tied share the middle of their places: no bright green for a first place held by forty
-  const place = position.rank + (position.ties - 1) / 2;
-  const score = (100 * (position.total - place)) / (position.total - 1);
+  const score = rankScore(position);
+  if (score === null) return undefined;
   const i = Math.max(1, MAP_COLOR_STOPS.findIndex(([stop]) => stop >= score));
   const [[low, from], [high, to]] = [MAP_COLOR_STOPS[i - 1]!, MAP_COLOR_STOPS[i]!];
   const share = (score - low) / (high - low);

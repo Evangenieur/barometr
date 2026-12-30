@@ -60,6 +60,8 @@ interface MarkableProps {
   id: string;
   /** In a row of the list: little room around it, and the row itself takes the tap */
   isRow?: boolean;
+  /** Little room around it */
+  isTight?: boolean;
   /** Takes the size of its parent */
   fills?: boolean;
   className?: string;
@@ -67,7 +69,7 @@ interface MarkableProps {
 }
 
 /** A figure that can be circled in red, as with a pen */
-export function Markable({ id, isRow = false, fills = false, className, children }: MarkableProps) {
+export function Markable({ id, isRow = false, isTight = isRow, fills = false, className, children }: MarkableProps) {
   const { marks, isReady } = useContext(MarksContext);
   const isMarked = marks.includes(id);
   return (
@@ -77,7 +79,7 @@ export function Markable({ id, isRow = false, fills = false, className, children
       {...(isRow || id === 'global' ? {} : { role: 'button', tabIndex: 0, 'aria-pressed': isMarked })}
     >
       {children}
-      {isMarked && isReady && <Circle id={id} isTight={isRow} />}
+      {isMarked && isReady && <Circle id={id} isTight={isTight} />}
     </span>
   );
 }

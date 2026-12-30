@@ -14,6 +14,10 @@ export const isRowMark = (mark: string) => /^[di]-/.test(mark);
 /** What stays circled when the map shows something else: the figures at the top are no longer the same */
 export const marksOfCountry = (marks: string[]) => marks.filter((mark) => isRowMark(mark) || mark === 'global');
 
+/** Whether a circled figure is a rank: the map then takes the colours of the ranking. The rows show ranks, or values. */
+export const circlesRank = (marks: string[], showsValues: boolean) =>
+  marks.some((mark) => mark === 'rank' || (isRowMark(mark) && !showsValues));
+
 /** Ids the panel does not know are harmless: they circle nothing */
 export function readMarks(text: string | null): string[] {
   const marks = (text ?? '').split(MARK_SEPARATOR).filter((mark) => /^[\w-]+$/.test(mark));

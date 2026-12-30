@@ -5,7 +5,7 @@ import { DomainIcon } from '@/components/ui/DomainIcon';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { Flag } from '@/components/ui/Flag';
 import { Markable, MarksContext } from '@/components/ui/Markable';
-import { LastMark, PlaceIcon } from '@/components/ui/PlaceIcon';
+import { isCup, LastMark, PlaceIcon } from '@/components/ui/PlaceIcon';
 import { RankText } from '@/components/ui/RankText';
 import { Rolling, RollingRank, wholeNumber, wholeYear } from '@/components/ui/Rolling';
 import { ScoreBar } from '@/components/ui/ScoreBar';
@@ -50,7 +50,7 @@ const COLOR_GLIDE = 'transition-colors duration-300 motion-reduce:transition-non
 const FADE = 'transition-[opacity,visibility] duration-300 motion-reduce:transition-none';
 const whenShown = (isShown: boolean) => cn(FADE, !isShown && 'opacity-0 invisible');
 
-/** A row's figure, with its cup or its dunce's cap just before it, in a room kept free for it */
+/** A row's figure, with its cup just before it, in a room kept free for it */
 function Placed({ place, locale, children }: { place: Place | null; locale: Locale; children: React.ReactNode }) {
   return (
     <span className="relative inline-block">
@@ -365,8 +365,8 @@ export const CountryPanel = memo(function CountryPanel({
                     </p>
                   )}
                   {(keepsPlace || activeView.position) && (
-                    <p className={cn('text-sm', whenShown(activeView.position !== null))}>
-                      <Markable id="rank">
+                    <p className={cn('text-sm pt-2 pb-0.5 [--hat-height:84%]', whenShown(activeView.position !== null))}>
+                      <Markable id="rank" isTight>
                       <RankText
                         rank={activeView.position?.rank ?? null}
                         total={activeView.position?.total ?? null}
@@ -434,7 +434,7 @@ export const CountryPanel = memo(function CountryPanel({
               {(keepsPlace || globalPosition) && (
                 <p className={cn('text-center text-xs text-text-muted mt-1 tabular-nums', whenShown(globalPosition !== null))}>
                   <span className="relative">
-                    <Markable id="rank">
+                    <Markable id="rank" isTight>
                     <RankText
                       rank={globalPosition?.rank ?? null}
                       total={globalPosition?.total ?? null}
@@ -531,16 +531,16 @@ export const CountryPanel = memo(function CountryPanel({
                           className="relative flex items-center gap-2 flex-shrink-0 h-full"
                         >
                           <span className={cn('absolute end-0 text-2xs text-text-muted', whenShown(domainScore === undefined))} aria-hidden={domainScore !== undefined}>–</span>
-                          {/* A cup or a dunce's cap says it all: it takes the place of the bar */}
+                          {/* A cup says it all: it takes the place of the bar */}
                           <span className={cn('relative flex items-center', display === 'rank' ? 'w-[28px]' : 'w-[48px]')}>
-                            <ScoreBar score={domainScore ?? 0} className={cn('w-full', whenShown(domainScore !== undefined && domainPlace === null))} />
+                            <ScoreBar score={domainScore ?? 0} className={cn('w-full', whenShown(domainScore !== undefined && !isCup(domainPlace)))} />
                           </span>
                           <span className={cn('text-end font-semibold text-text-primary tabular-nums', display === 'rank' ? 'w-[62px]' : 'w-[24px]', whenShown(domainScore !== undefined))}>
                             <Markable id={domainMark(definition.id)} isRow>
                               <Placed place={domainPlace} locale={locale}>
                                 {display === 'rank'
                                   ? <Rank position={domainPosition} locale={locale} />
-                                  : <Rolling value={domainScore ?? null} format={wholeNumber} />}
+                                  : <LastMark place={domainPlace} locale={locale}><Rolling value={domainScore ?? null} format={wholeNumber} /></LastMark>}
                               </Placed>
                             </Markable>
                           </span>
@@ -604,7 +604,7 @@ export const CountryPanel = memo(function CountryPanel({
                                       <Placed place={indPlace} locale={locale}><Rank position={indPosition} locale={locale} /></Placed>
                                     ) : (
                                       <>
-                                        <Placed place={indPlace} locale={locale}><span className="font-semibold text-text-primary">{value}</span></Placed>
+                                        <Placed place={indPlace} locale={locale}><LastMark place={indPlace} locale={locale}><span className="font-semibold text-text-primary">{value}</span></LastMark></Placed>
                                         {' '}<span className="text-text-secondary">{t(ind.unitLabel, locale)}</span>
                                       </>
                                     )}

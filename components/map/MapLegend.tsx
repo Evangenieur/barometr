@@ -8,6 +8,8 @@ interface MapLegendProps {
   title: string;
   /** Set when the map shows a raw indicator: the scale is then labelled in its unit */
   indicator?: IndicatorDefinition;
+  /** Set when the colours follow the ranking: number of countries ranked */
+  ranked: number | null;
   locale: Locale;
 }
 
@@ -15,8 +17,10 @@ interface MapLegendProps {
  * The colour always encodes the score, worst on the left. For an indicator, the ticks are the raw
  * values that earn 25, 50, 75 and 100 points, so they decrease when a lower value is better.
  */
-export function MapLegend({ title, indicator, locale }: MapLegendProps) {
-  const ticks: Array<{ at: number; label: string }> = indicator
+export function MapLegend({ title, indicator, ranked, locale }: MapLegendProps) {
+  const ticks: Array<{ at: number; label: string }> = ranked !== null
+    ? [0, 25, 50, 75, 100].map((at) => ({ at, label: String(Math.round(ranked - ((ranked - 1) * at) / 100)) }))
+    : indicator
     ? (() => {
         const { poor, fair, good, excellent } = indicator.thresholds;
         const bound = indicator.direction === 'higher_is_better' ? '≥ ' : '≤ ';
@@ -29,7 +33,7 @@ export function MapLegend({ title, indicator, locale }: MapLegendProps) {
       })()
     : [0, 20, 40, 60, 80, 100].map((v) => ({ at: v, label: String(v) }));
 
-  const unit = indicator ? t(indicator.unitLabel, locale) : ui('score100', locale);
+  const unit = ranked !== null ? ui('rank', locale) : indicator ? t(indicator.unitLabel, locale) : ui('score100', locale);
   const worst = t(WEATHER_CONFIG[BANDS[0]!.band].label, locale);
   const best = t(WEATHER_CONFIG[BANDS[BANDS.length - 1]!.band].label, locale);
 

@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { PlaceIcon } from '@/components/ui/PlaceIcon';
+import { isCup, LastMark, PlaceIcon } from '@/components/ui/PlaceIcon';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { Flag } from '@/components/ui/Flag';
 import { ScoreBar } from '@/components/ui/ScoreBar';
@@ -41,19 +41,20 @@ type RankRowProps = Omit<RankEntry, 'rawValue'> & {
 const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue, place, isActive, onCountrySelect, locale }: RankRowProps) {
   const name = countryName(geoCode, geoName, locale);
   return (
-    <li className="flex items-stretch [content-visibility:auto] [contain-intrinsic-height:32px]">
+    // The mark of the last one goes a little over its row, which must not cut it
+    <li className={cn('flex items-stretch', place !== 'last' ? '[content-visibility:auto] [contain-intrinsic-height:32px]' : '[--hat-height:80%]')}>
       <button
         onClick={() => onCountrySelect(geoCode)}
         className={cn(
-          'flex-1 min-w-0 h-[32px] flex items-center gap-2 ps-2.5 pe-1 text-start text-sm transition-colors duration-100',
+          'flex-1 min-w-0 h-[32px] flex items-center gap-2 ps-3 pe-1 text-start text-sm transition-colors duration-100',
           isActive ? 'bg-accent-blue-dim/40 text-text-primary' : 'text-text-secondary hover:bg-elevated hover:text-text-primary',
         )}
         aria-current={isActive ? 'true' : undefined}
       >
-        {/* As wide as a mark and three digits: the figures line up from one row to the next */}
-        <span className="w-[43px] flex items-center justify-end gap-1 text-xs text-text-muted tabular-nums flex-shrink-0">
-          {place !== null && <PlaceIcon place={place} size={17} locale={locale} />}
-          {rank ?? '–'}
+        {/* A cup and one digit, or three digits: the figures line up from one row to the next */}
+        <span className="w-[30px] flex items-center justify-end gap-1 text-xs text-text-muted tabular-nums flex-shrink-0">
+          {isCup(place) && <PlaceIcon place={place} size={17} locale={locale} />}
+          {place === 'last' ? <LastMark place={place} locale={locale}>{rank}</LastMark> : rank ?? '–'}
         </span>
         <Flag code={geoCode} />
         <span className="flex-1 min-w-0 truncate">{name}</span>
