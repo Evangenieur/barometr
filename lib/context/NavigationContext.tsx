@@ -52,19 +52,20 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
   // Track whether the next URL update should push a new history entry
   const shouldPushRef = useRef(false);
 
-  // Read initial state from URL
+  // Read the state from the URL: when the page opens, and when Back or Forward changes the address
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const domainId    = params.get('domain');
-    const indicatorId = params.get('indicator');
-    const countryCode = params.get('country');
-    const lang        = readLocale(params.get('lang'));
-    setNav({
-      domainId:    domainId    ?? null,
-      indicatorId: indicatorId ?? null,
-      countryCode: countryCode ?? null,
-    });
-    void setLocale(lang ?? 'fr').then(() => setReady(true));
+    const read = () => {
+      const params = new URLSearchParams(window.location.search);
+      setNav({
+        domainId:    params.get('domain'),
+        indicatorId: params.get('indicator'),
+        countryCode: params.get('country'),
+      });
+      return setLocale(readLocale(params.get('lang')) ?? 'fr');
+    };
+    void read().then(() => setReady(true));
+    window.addEventListener('popstate', read);
+    return () => window.removeEventListener('popstate', read);
   }, [setLocale]);
 
   useEffect(() => {

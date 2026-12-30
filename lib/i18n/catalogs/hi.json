@@ -422,5 +422,6 @@
   "Growth, inflation, unemployment, debt and budget balance for 2027, from the IMF (October 2026). This score is not part of the global score.": "2027 के लिए वृद्धि, मुद्रास्फीति, बेरोज़गारी, ऋण और बजट शेष, IMF के अनुसार (अक्टूबर 2026)। यह स्कोर वैश्विक स्कोर में शामिल नहीं है।",
   "{change} from {period}": "{period} की तुलना में {change}",
   "unchanged from {period}": "{period} की तुलना में कोई बदलाव नहीं",
-  "countries with complete data that year": "उस वर्ष के पूरे डेटा वाले देश"
+  "countries with complete data that year": "उस वर्ष के पूरे डेटा वाले देश",
+  "Try again": "फिर से कोशिश करें"
 }

@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import * as flags from 'country-flag-icons/string/3x2';
 import shareMap from '@/lib/data/share-map.json';
-import { computeScoreMap } from '@/lib/aggregate';
 import { BANDS, BAND_COLORS, MAP_COLOR_STOPS, MAP_GRADIENT_CSS, WEATHER_CONFIG, getScoreColor, getWeatherBand } from '@/lib/scoring';
 import { loadCatalog } from '@/lib/i18n/catalog';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
@@ -55,8 +54,7 @@ function mapColor(score: number): string {
   return `rgb(${[1, 3, 5].map((at) => Math.round(channel(from[1], at) * (1 - ratio) + channel(to[1], at) * ratio)).join(',')})`;
 }
 
-function worldMap({ domainId, indicatorId }: ShareView): string {
-  const scores = computeScoreMap(domainId, indicatorId);
+function worldMap({ scores }: ShareView): string {
   const paths = (shareMap.shapes as Array<[string, string]>).map(([id, d]) => `<path d="${d}" fill="${mapColor(scores[id] ?? -1)}"/>`).join('');
   return svgUrl(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${shareMap.width} ${shareMap.height}"><g stroke="${COLORS.void}" stroke-width=".5" stroke-linejoin="round" fill-rule="evenodd">${paths}</g></svg>`
@@ -247,7 +245,7 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const locale = readLocale(params.get('lang')) ?? 'fr';
   await loadCatalog(locale);
-  const view = readShareView(Object.fromEntries(params));
+  const view = await readShareView(Object.fromEntries(params));
   const { row, after } = layout(locale);
   fonts ??= loadFonts();
   return new ImageResponse(

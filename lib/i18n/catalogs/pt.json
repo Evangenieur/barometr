@@ -422,5 +422,6 @@
   "Growth, inflation, unemployment, debt and budget balance for 2027, from the IMF (October 2026). This score is not part of the global score.": "Crescimento, inflação, desemprego, dívida e saldo público em 2027, segundo o FMI (outubro de 2026). Esta pontuação não entra na pontuação global.",
   "{change} from {period}": "{change} em relação a {period}",
   "unchanged from {period}": "inalterado em relação a {period}",
-  "countries with complete data that year": "países com dados completos nesse ano"
+  "countries with complete data that year": "países com dados completos nesse ano",
+  "Try again": "Tentar de novo"
 }

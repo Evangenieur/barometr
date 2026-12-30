@@ -422,5 +422,6 @@
   "Growth, inflation, unemployment, debt and budget balance for 2027, from the IMF (October 2026). This score is not part of the global score.": "2027 年的增长、通胀、失业、债务和财政收支，来自国际货币基金组织（2026 年 10 月）。该得分不计入综合得分。",
   "{change} from {period}": "较 {period} {change}",
   "unchanged from {period}": "与 {period} 持平",
-  "countries with complete data that year": "当年数据完整的国家"
+  "countries with complete data that year": "当年数据完整的国家",
+  "Try again": "重试"
 }

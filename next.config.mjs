@@ -8,7 +8,10 @@ const isStaticExport = basePath !== '';
 const serverConfig = {
   pageExtensions: ['server.tsx', 'tsx', 'ts'],
   experimental: {
-    outputFileTracingIncludes: { '/og': ['./assets/fonts/*.{woff,ttf}', './node_modules/harfbuzzjs/dist/harfbuzz.wasm'] },
+    outputFileTracingIncludes: {
+      '/og': ['./assets/fonts/*.{woff,ttf}', './node_modules/harfbuzzjs/dist/harfbuzz.wasm', './public/history/*.json'],
+      '/view': ['./public/history/*.json'],
+    },
     serverComponentsExternalPackages: ['@resvg/resvg-js', 'harfbuzzjs'],
   },
   // Only the links that hold a view are rendered on request; the bare home page stays static

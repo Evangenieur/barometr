@@ -422,5 +422,6 @@
   "Growth, inflation, unemployment, debt and budget balance for 2027, from the IMF (October 2026). This score is not part of the global score.": "النمو والتضخم والبطالة والدين ورصيد الميزانية لسنة 2027، وفق صندوق النقد الدولي (أكتوبر 2026). هذه النتيجة لا تدخل في النتيجة العامة.",
   "{change} from {period}": "{change} مقارنة بـ {period}",
   "unchanged from {period}": "دون تغيير مقارنة بـ {period}",
-  "countries with complete data that year": "بلدان بياناتها كاملة في تلك السنة"
+  "countries with complete data that year": "بلدان بياناتها كاملة في تلك السنة",
+  "Try again": "إعادة المحاولة"
 }
