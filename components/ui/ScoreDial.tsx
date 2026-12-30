@@ -9,6 +9,8 @@ interface ScoreDialProps {
   reference?: { score: number; label: string };
   /** Small enough to sit beside a figure */
   compact?: boolean;
+  /** How the needle moves to another score, as a CSS duration and easing. The figure never shows a score in between. */
+  glide?: string | undefined;
 }
 
 const CX = 100;
@@ -30,13 +32,11 @@ function arc(from: number, to: number): string {
 }
 
 /** Barometer dial: where a score sits on the five weather bands */
-export function ScoreDial({ score, locale, reference, compact = false }: ScoreDialProps) {
+export function ScoreDial({ score, locale, reference, compact = false, glide }: ScoreDialProps) {
   const band = getWeatherBand(score);
   const label = WEATHER_CONFIG[band].label[locale];
   const hasScore = score >= 0;
 
-  const [nx1, ny1] = point(score, R - STROKE / 2 - 5);
-  const [nx2, ny2] = point(score, R + STROKE / 2 + 3);
   const refTip = reference ? point(reference.score, R + STROKE / 2 + 3) : null;
   const refAngle = reference ? (reference.score / 100) * 180 - 90 : 0;
 
@@ -61,10 +61,14 @@ export function ScoreDial({ score, locale, reference, compact = false }: ScoreDi
         )}
 
         {hasScore && (
-          <>
-            <line x1={nx1} y1={ny1} x2={nx2} y2={ny2} className="stroke-surface" strokeWidth="8" strokeLinecap="round" />
-            <line x1={nx1} y1={ny1} x2={nx2} y2={ny2} className="stroke-text-primary" strokeWidth="3.5" strokeLinecap="round" />
-          </>
+          // Drawn at zero then turned: a new score that comes during a turn carries on from where the needle is
+          <g
+            className="motion-reduce:!transition-none"
+            style={{ transform: `rotate(${score * 1.8}deg)`, transformOrigin: `${CX}px ${CY}px`, ...(glide ? { transition: `transform ${glide}` } : {}) }}
+          >
+            <line x1={CX - R + STROKE / 2 + 5} y1={CY} x2={CX - R - STROKE / 2 - 3} y2={CY} className="stroke-surface" strokeWidth="8" strokeLinecap="round" />
+            <line x1={CX - R + STROKE / 2 + 5} y1={CY} x2={CX - R - STROKE / 2 - 3} y2={CY} className="stroke-text-primary" strokeWidth="3.5" strokeLinecap="round" />
+          </g>
         )}
 
         <text x={CX} y={CY - 8} textAnchor="middle" className="fill-text-primary" style={{ fontSize: 44, fontWeight: 700, letterSpacing: '-0.03em' }}>

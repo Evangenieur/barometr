@@ -57,6 +57,8 @@ interface GlobalStatsPanelProps {
   activeIndicatorId: string | null;
   /** Years behind the figures, when the map shows a past one */
   pastYears?: string | undefined;
+  /** Movement of the score needle between two years */
+  glide: string;
   /** Unit of the raw values in the ranking (e.g. "ans", "% GDP") */
   rawUnit?: string;
 }
@@ -71,6 +73,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
   activeDomainId,
   activeIndicatorId,
   pastYears,
+  glide,
   rawUnit,
 }: GlobalStatsPanelProps) {
   const [showRanking, setShowRanking] = useState(true);
@@ -129,7 +132,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
       )}
 
       <div className="px-4 pt-4 pb-5">
-        <ScoreDial score={avgScore} locale={locale} />
+        <ScoreDial score={avgScore} locale={locale} glide={glide} />
         <p className="text-center text-xs text-text-muted mt-1">
           {avgLabel} · {stats.totalCountries} {ui('countries', locale)}
         </p>

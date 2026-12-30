@@ -126,6 +126,9 @@ function MapAppInner() {
   );
   const rankMap = useMemo(() => Object.fromEntries(rankedCountries.map((c) => [c.geoCode, c.rank])), [rankedCountries]);
 
+  // In step with the map. While it plays, a little longer than a year: the needle never stops in between
+  const glide = timeline?.isPlaying ? `${Math.round(timeline.fadeMs * 1.5)}ms linear` : '300ms ease-out';
+
   const pastYears = useMemo(() => {
     if (!panelFrame) return undefined;
     const years = Object.values(panelFrame.valueYears);
@@ -261,6 +264,7 @@ function MapAppInner() {
           activeCountryCode={nav.countryCode}
           onCountrySelect={handleCountrySelect}
           pastYears={pastYears}
+          glide={glide}
           activeDomainId={nav.domainId}
           activeIndicatorId={nav.indicatorId}
           {...(activeIndicator ? { rawUnit: t(activeIndicator.unitLabel, locale) } : {})}
@@ -278,6 +282,7 @@ function MapAppInner() {
       activeIndicatorId={nav.indicatorId}
       year={timeline ? panelFrame?.year ?? timeline.frames[timeline.frames.length - 1]!.year : null}
       isLatest={panelFrame === null}
+      glide={glide}
       onClose={closeCountryPanel}
       onIndicatorSelect={openIndicator}
       onDomainSelect={openDomain}

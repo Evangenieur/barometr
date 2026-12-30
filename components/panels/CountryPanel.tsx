@@ -51,6 +51,8 @@ interface CountryPanelProps {
   year: number | null;
   /** The dial stands on the latest year: every figure is then the latest published */
   isLatest: boolean;
+  /** Movement of the score needle between two years */
+  glide: string;
   onClose: () => void;
   onIndicatorSelect?: (domainId: string, indicatorId: string) => void;
   onDomainSelect: (domainId: string) => void;
@@ -64,6 +66,7 @@ export const CountryPanel = memo(function CountryPanel({
   activeIndicatorId,
   year,
   isLatest,
+  glide,
   onClose,
   onIndicatorSelect,
   onDomainSelect,
@@ -224,7 +227,7 @@ export const CountryPanel = memo(function CountryPanel({
                   {activeView.change && <p>{activeView.change}</p>}
                   {activeView.period && <p className="text-text-muted">{ui('data', locale)} {activeView.period}</p>}
                 </div>
-                {activeView.score !== -1 && <div className="flex-shrink-0"><ScoreDial score={activeView.score} locale={locale} compact /></div>}
+                {activeView.score !== -1 && <div className="flex-shrink-0"><ScoreDial score={activeView.score} locale={locale} compact glide={glide} /></div>}
               </div>
               {/* Does not depend on the view nor on its year: said as such */}
               <p className="flex items-baseline justify-between gap-2 mt-3 pt-2.5 border-t border-border-subtle text-xs text-text-muted tabular-nums">
