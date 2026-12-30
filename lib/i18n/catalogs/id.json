@@ -436,5 +436,7 @@
   "Share of land territory protected by law (national parks, nature reserves), not counting marine areas": "Bagian wilayah daratan yang dilindungi hukum (taman nasional, cagar alam), tidak termasuk wilayah laut",
   "A country’s exposure to climate change, sensitivity to its effects and capacity to cope with them (ND-GAIN index)": "Paparan suatu negara terhadap perubahan iklim, kepekaan terhadap dampaknya, dan kemampuan menghadapinya (indeks ND-GAIN)",
   "Circle a figure": "Lingkari angka",
-  "Tap a figure to circle it. The circles stay in the shared link.": "Ketuk angka untuk melingkarinya. Lingkaran tetap ada di tautan yang dibagikan."
+  "Tap a figure to circle it: the map takes its colours, or those of the average if you circle several. The circles stay in the shared link.": "Ketuk angka untuk melingkarinya: peta memakai warnanya, atau warna rata-ratanya jika Anda melingkari beberapa. Lingkaran tetap ada di tautan yang dibagikan.",
+  "Average of {n} figures": "Rata-rata dari {n} angka",
+  "Simple average of the chosen scores, for the countries that have them all.": "Rata-rata sederhana dari skor yang dipilih, untuk negara yang memiliki semuanya."
 }

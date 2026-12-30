@@ -13,6 +13,7 @@ import historyIndex from '@/lib/data/history-index.json';
 import { AGGREGATE_DATA, getCountryRank } from '@/lib/aggregate';
 import { computeScore } from '@/lib/scoring';
 import { getAllDomains, getDomain, getDomainForIndicator } from '@/lib/domains/registry';
+import { averageOfAll, getMix } from '@/lib/mix';
 import { t } from '@/lib/utils/i18n';
 import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
 
@@ -73,6 +74,8 @@ export const sourceName = (source: string, locale: Locale): string => t(sourceRe
 
 /** Indicators that make up the score of the view */
 function scoredIndicators(domainId: string): IndicatorDefinition[] {
+  const mix = getMix(domainId);
+  if (mix) return [...new Set(mix.flatMap(({ domain, indicator }) => (indicator ? [indicator] : scoredIndicators(domain.id))))];
   return getDomain(domainId)?.definition.indicators.filter((i) => i.weight > 0) ?? [];
 }
 
@@ -265,8 +268,23 @@ function domainLastYear(domainId: string): number {
 }
 
 function pastDomainFrame(domainId: string, seriesOf: (id: string) => SeriesFile, year: number): HistoryFrame {
-  const indicators = scoredIndicators(domainId);
   const frame = emptyFrame(year);
+  const mix = getMix(domainId);
+  if (mix) {
+    // Past the last edition of a series, its latest figures stand, as for a domain
+    const parts = mix.map(({ domain, indicator }) =>
+      !indicator ? pastDomainFrame(domain.id, seriesOf, year)
+      : year >= INDEX[indicator.id]!.to ? currentIndicatorFrame(indicator.id, year)
+      : pastIndicatorFrame(seriesOf(indicator.id), indicator, year));
+    for (const { geoCode } of AGGREGATE_DATA) {
+      const score = averageOfAll(parts.map(({ scores }) => scores[geoCode]));
+      if (score === undefined) continue;
+      frame.scores[geoCode] = score;
+      frame.countries++;
+    }
+    return frame;
+  }
+  const indicators = scoredIndicators(domainId);
   for (const { geoCode, rawValues, domainScores } of AGGREGATE_DATA) {
     if (domainScores[domainId] === undefined) continue;
     let total = 0;

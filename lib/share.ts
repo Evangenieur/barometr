@@ -16,6 +16,7 @@ import {
 import { getDomain } from '@/lib/domains/registry';
 import { GLOBAL_PAST, buildGlobalSeries, loadFrames, setSeriesReader } from '@/lib/history';
 import type { HistoryFrame, SeriesFile } from '@/lib/history';
+import { ensureMix } from '@/lib/mix';
 import { WEATHER_CONFIG, getWeatherBand } from '@/lib/scoring';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
 import { countryName } from '@/lib/utils/countries';
@@ -108,6 +109,7 @@ function scoreOf(agg: CountryAggregate, domain?: DomainDefinition, indicator?: I
 export async function readShareView(params: ShareParams): Promise<ShareView> {
   const get = (key: string) => (typeof params[key] === 'string' ? params[key] : undefined);
   const locale = readLocale(get('lang')) ?? 'fr';
+  ensureMix(get('domain'));
   const domain = getDomain(get('domain') ?? '')?.definition;
   const indicator = domain?.indicators.find((i) => i.id === get('indicator'));
   const domainId = domain?.id ?? null;

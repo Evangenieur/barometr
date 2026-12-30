@@ -103,6 +103,14 @@ const LOOKUP: Map<string, DomainModule> = new Map([
   ...OUTLOOK_MODULES.map((m) => [m.definition.id, m] as const),
 ]);
 
+/** Average chosen by the visitor (lib/mix.ts): found by its id, listed nowhere */
+export function registerDomain(mod: DomainModule): void {
+  LOOKUP.set(mod.definition.id, mod);
+}
+export function unregisterDomain(id: string): void {
+  LOOKUP.delete(id);
+}
+
 /** Sorted list of active domain definitions */
 export function getAllDomains(): DomainModule[] {
   return [...DOMAIN_REGISTRY.values()];

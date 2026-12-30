@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { DomainIcon } from '@/components/ui/DomainIcon';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
@@ -20,6 +20,7 @@ import { getOutlook, getOutlookRow, getOutlookYear, outlookDomainId, OUTLOOK_YEA
 import { GLOBAL_PAST, loadArchive } from '@/lib/history';
 import { useNavigation } from '@/lib/context/NavigationContext';
 import { domainMark, indicatorMark, isRowMark } from '@/lib/marks';
+import { markMember, mixId } from '@/lib/mix';
 import { MotionContext } from '@/lib/motion';
 import { placeOf, rankColor } from '@/lib/standing';
 import { getScoreColor } from '@/lib/scoring';
@@ -172,6 +173,12 @@ export const CountryPanel = memo(function CountryPanel({
     e.preventDefault();
     e.stopPropagation();
     toggleMark(id, display === 'value');
+    if (!isRowMark(id)) return;
+    // The map takes the colours of the circled row, or of the average of several
+    const rows = (marks.includes(id) ? marks.filter((m) => m !== id) : [...marks, id]).filter(isRowMark);
+    const only = rows.length === 1 ? markMember(rows[0]!) : null;
+    if (rows.length > 1) onFigureSelect(mixId(rows), null);
+    else onFigureSelect(only?.domain.id ?? null, only?.indicator?.id ?? null);
   };
 
   // A shared link opens on its first circled row, when nothing is circled at the top of the panel
@@ -187,6 +194,20 @@ export const CountryPanel = memo(function CountryPanel({
     };
     reveal();
   }, [linkMarks]);
+
+  // The top of the panel changes with the view: the row under the finger stays where it is
+  const touched = useRef<{ row: Element; top: number } | null>(null);
+  const hold = (e: SyntheticEvent) => {
+    const row = (e.target as Element).closest('[data-row]');
+    touched.current = row && { row, top: row.getBoundingClientRect().top };
+    // The figures of the new view can take a moment
+    const held = touched.current;
+    setTimeout(() => { if (touched.current === held) touched.current = null; }, 300);
+  };
+  useLayoutEffect(() => {
+    const [box, held] = [scroller.current, touched.current];
+    if (box && held?.row.isConnected) box.scrollTop += held.row.getBoundingClientRect().top - held.top;
+  });
 
   const toggleDomain = (domainId: string) => {
     setExpandedDomains((prev) => {
@@ -205,7 +226,7 @@ export const CountryPanel = memo(function CountryPanel({
         : ui('latestFigures', locale)}
       icon={<Flag code={countryCode} className="w-[30px] h-[21px] rounded-[3px]" />}
       action={
-        <span className="flex">
+        <span className="flex gap-1">
           {aggregate && (
             <button
               onClick={() => setPenOn((isOn) => !isOn)}
@@ -312,7 +333,7 @@ export const CountryPanel = memo(function CountryPanel({
       <div
         ref={scroller}
         className={cn('flex-1 overflow-y-auto', isPenOn && 'pen-on')}
-        onClickCapture={circle}
+        onClickCapture={(e) => { hold(e); circle(e); }}
         onKeyDownCapture={(e) => { if (e.key === 'Enter' || e.key === ' ') circle(e); }}
       >
         <div className="px-4 pt-4 pb-4 border-b border-border-subtle">
@@ -472,6 +493,7 @@ export const CountryPanel = memo(function CountryPanel({
                 return (
                   <div key={definition.id} className={isExpanded ? 'bg-base' : undefined}>
                     <div
+                      data-row
                       className={cn(
                         'flex items-center gap-2 h-[34px] pe-3 text-sm transition-colors duration-100 hover:bg-elevated hover:text-text-primary',
                         isActive || isExpanded ? 'text-text-primary' : 'text-text-secondary',
@@ -541,6 +563,7 @@ export const CountryPanel = memo(function CountryPanel({
                           return (
                             <button
                               key={ind.id}
+                              data-row
                               data-mark={indicatorMark(ind.id)}
                               className={cn(
                                 'flex items-start gap-2 w-full ps-4 pe-3 py-1.5 text-start text-xs transition-colors duration-100 hover:bg-elevated',

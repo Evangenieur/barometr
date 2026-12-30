@@ -436,5 +436,7 @@
   "Share of land territory protected by law (national parks, nature reserves), not counting marine areas": "আইনে সুরক্ষিত স্থলভাগের অংশ (জাতীয় উদ্যান, প্রাকৃতিক সংরক্ষিত এলাকা), সামুদ্রিক এলাকা বাদে",
   "A country’s exposure to climate change, sensitivity to its effects and capacity to cope with them (ND-GAIN index)": "জলবায়ু পরিবর্তনে একটি দেশের ঝুঁকি, এর প্রভাবের প্রতি সংবেদনশীলতা এবং তা মোকাবিলার সক্ষমতা (ND-GAIN সূচক)",
   "Circle a figure": "সংখ্যা গোল করে চিহ্নিত করুন",
-  "Tap a figure to circle it. The circles stay in the shared link.": "কোনো সংখ্যা গোল করে চিহ্নিত করতে সেটিতে ট্যাপ করুন। চিহ্নগুলো শেয়ার করা লিংকে থেকে যায়।"
+  "Tap a figure to circle it: the map takes its colours, or those of the average if you circle several. The circles stay in the shared link.": "কোনো সংখ্যা গোল করে চিহ্নিত করতে সেটিতে ট্যাপ করুন: মানচিত্র সেটির রং নেয়, একাধিক হলে সেগুলোর গড়ের রং। চিহ্নগুলো শেয়ার করা লিংকে থেকে যায়।",
+  "Average of {n} figures": "{n}টি সংখ্যার গড়",
+  "Simple average of the chosen scores, for the countries that have them all.": "বাছাই করা স্কোরগুলোর সরল গড়, যেসব দেশের সবগুলো আছে তাদের জন্য।"
 }

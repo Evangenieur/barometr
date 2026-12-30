@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { loadCatalog } from '@/lib/i18n/catalog';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
+import { ensureMix } from '@/lib/mix';
 import { navSearch, readNav, recallMap } from '@/lib/mapMemory';
 import { marksOfCountry } from '@/lib/marks';
 import { ui } from '@/lib/utils/i18n';
@@ -63,6 +64,9 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     marks: [],
     showsValues: false,
   });
+
+  // Before anything reads the view
+  ensureMix(nav.domainId);
 
   // Track whether the next URL update should push a new history entry
   const shouldPushRef = useRef(false);

@@ -18,17 +18,17 @@ interface PanelHeaderProps {
 
 export function PanelHeader({ title, context, icon, action, onClose, locale }: PanelHeaderProps) {
   return (
-    <div className="flex items-start gap-3 ps-4 pe-3 py-3 border-b border-border-subtle flex-shrink-0">
-      <div className="flex-1 min-w-0 flex items-center gap-2.5 min-h-[28px]">
+    <div className="flex items-start gap-1 ps-4 pe-3 py-3 border-b border-border-subtle flex-shrink-0">
+      <div className="flex-1 min-w-0 flex items-center gap-2.5 min-h-[28px] pe-1">
         {icon}
         <div className="min-w-0">
-          {context && <p className="text-xs text-text-muted">{context}</p>}
+          {context && <p className="text-xs text-text-muted truncate">{context}</p>}
           <h2 className="text-md font-semibold text-text-primary text-balance">{title}</h2>
         </div>
       </div>
       <ShareButton locale={locale} className="lg:hidden" />
       {action}
-      <PanelSizeButton locale={locale} className="-me-2" />
+      <PanelSizeButton locale={locale} />
       <button
         onClick={onClose}
         className="w-[28px] h-[28px] flex items-center justify-center rounded-md text-text-muted hover:text-text-primary hover:bg-elevated transition-colors flex-shrink-0"

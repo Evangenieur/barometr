@@ -78,7 +78,8 @@ export interface TimelineState {
 }
 
 /**
- * Plays the years of a view when it opens, from the first to the latest, unless the address asks for one of them.
+ * Plays the years of a view when it opens, from the first to the latest. On arrival with a link to a year,
+ * it stops there; a year asked for later shows at once.
  * `hidden`: the map is covered by a panel or not drawn yet, the animation waits.
  */
 export function useTimeline(
@@ -100,6 +101,11 @@ export function useTimeline(
 
   const { year: askedYear, setYear } = address;
   const leftRef = useRef(left);
+  const isArrival = useRef(left === null);
+  /** Where the animation stops, before the latest year */
+  const [stopAt, setStopAt] = useState<number | null>(null);
+  const stopRef = useRef(stopAt);
+  stopRef.current = stopAt;
   const askedRef = useRef(askedYear);
   askedRef.current = askedYear;
 
@@ -114,9 +120,13 @@ export function useTimeline(
         const wanted = back?.year ?? askedRef.current;
         // Not every year has an edition: the one before stands for it, as in the country panel
         const asked = wanted === null ? -1 : frames.findLastIndex((f) => f.year <= wanted);
-        const autoplay = (back?.isPlaying ?? asked === -1) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const arrives = isArrival.current && asked > 0;
+        isArrival.current = false;
+        const autoplay = (back?.isPlaying ?? (asked === -1 || arrives)) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         setLoaded({ view, frames });
-        setPosition(settled(asked !== -1 ? asked : autoplay ? 0 : frames.length - 1));
+        const plays = autoplay && arrives;
+        setStopAt(plays ? asked : null);
+        setPosition(settled(asked !== -1 && !plays ? asked : autoplay ? 0 : frames.length - 1));
         setPlaying(autoplay && frames.length > 1);
       },
       () => { if (!stale) setLoaded({ view, frames: null }); }
@@ -124,6 +134,7 @@ export function useTimeline(
     return () => {
       stale = true;
       setPlaying(false);
+      setStopAt(null);
       setLoaded({ view: '', frames: null });
     };
   }, [view, available, domainId, indicatorId, attempt]);
@@ -138,7 +149,8 @@ export function useTimeline(
   useEffect(() => {
     if (!isPlaying || hidden || !frames || last < 1) return;
     const start = indexRef.current;
-    if (start >= last) { setPlaying(false); return; }
+    const end = stopAt ?? last;
+    if (start >= end) { setPlaying(false); return; }
     const from = frames[start]!.year;
     const span = frames[last]!.year - frames[0]!.year;
     const running: Clock = {
@@ -153,10 +165,11 @@ export function useTimeline(
       const now = performance.now();
       const reached = yearAt(running, now) + 0.02;
       let next = start;
-      while (next < last && frames[next + 1]!.year <= reached) next++;
-      if (next === last) {
-        setPosition({ ...settled(last), fadeMs: 0 });
+      while (next < end && frames[next + 1]!.year <= reached) next++;
+      if (next === end) {
+        setPosition({ ...settled(end), fadeMs: 0 });
         setPlaying(false);
+        setStopAt(null);
         return;
       }
       const due = dueAt(next + 1);
@@ -164,7 +177,7 @@ export function useTimeline(
       if (now >= panelDue - 8) {
         // The first year far enough ahead: the figures set off for it now, and get there with the dial
         let ahead = next + 1;
-        while (ahead < last && dueAt(ahead) - now < PANEL_MS) ahead++;
+        while (ahead < end && dueAt(ahead) - now < PANEL_MS) ahead++;
         panelDue = dueAt(ahead);
         panel = { index: ahead, ms: panelDue - now, playing: true };
       }
@@ -177,10 +190,11 @@ export function useTimeline(
       clearTimeout(timer);
       setClock(null);
     };
-  }, [isPlaying, hidden, frames, last]);
+  }, [isPlaying, hidden, frames, last, stopAt]);
 
   const seek = useCallback((next: number) => {
     setPlaying(false);
+    setStopAt(null);
     setPosition(settled(next));
   }, []);
 
@@ -194,11 +208,12 @@ export function useTimeline(
       });
     } else if (index >= last) setPosition(settled(0));
     setPlaying(!isPlaying);
+    setStopAt(null);
   }, [isPlaying, clock, frames, index, last]);
 
   // The address carries the year the visitor stopped on, so that it can be shared; never the latest one,
   // for the link to stay current
-  const shownYear = !frames || isPlaying || index >= last ? null : frames[index]!.year;
+  const shownYear = !frames ? null : stopAt !== null ? frames[stopAt]!.year : isPlaying || index >= last ? null : frames[index]!.year;
   const isSettled = !available || frames !== null;
   useEffect(() => {
     if (!isSettled) return;
@@ -208,7 +223,7 @@ export function useTimeline(
 
   // Back or Forward to the same view, on another year
   useEffect(() => {
-    if (askedYear === null || !frames) return;
+    if (askedYear === null || !frames || stopRef.current !== null) return;
     const asked = frames.findIndex((f) => f.year === askedYear);
     if (asked !== -1 && asked !== indexRef.current) seek(asked);
   }, [askedYear, frames, seek]);

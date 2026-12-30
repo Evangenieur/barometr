@@ -23,7 +23,7 @@ const CUP = (
 /** Cap with a donkey's ears */
 const DONKEY = (
   <>
-    <path fillOpacity=".3" d="M8.600 13.200C6 11.200 3.400 6.600 4 2.400c3.300 1 6 4.600 6.500 8.700M15.400 13.200C18 11.200 20.600 6.600 20 2.400c-3.300 1-6 4.600-6.500 8.700" />
+    <path fillOpacity=".3" d="M7.200 13.600C3.600 12 1.200 8.200 1.400 3.200c4.200.6 7.700 3.600 8.800 7.600M16.800 13.600c3.600-1.600 6-5.400 5.800-10.400-4.200.6-7.700 3.600-8.800 7.600" />
     <path fillOpacity=".3" d="M5.500 18.500c0-5 2.700-8 6.500-8s6.500 3 6.500 8z" />
     <path d="M4 18.500h16v3H4z" />
   </>
@@ -92,7 +92,7 @@ export function PlaceIcon({ place, size, className, locale }: PlaceIconProps) {
       {layers.map(({ id, isShown, color, key, drawing }) => (
         <span
           key={id}
-          className={cn('absolute inset-0 transition duration-300 motion-reduce:transition-none', isShown ? 'opacity-100' : 'opacity-0 scale-50')}
+          className={cn('absolute inset-0 transition duration-300 motion-reduce:transition-none', isShown ? 'place-in' : 'opacity-0 scale-50')}
           style={{ color }}
           {...(isShown ? { role: 'img', 'aria-label': ui(key, locale), title: ui(key, locale) } : { 'aria-hidden': true })}
         >
