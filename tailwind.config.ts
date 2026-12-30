@@ -20,6 +20,9 @@ const config: Config = {
         elevated: '#1A2531',
         overlay:  '#1F2C3A',
 
+        // Red pen of the circled figures, apart from the reds of the scale
+        pen: '#FF3344',
+
         // Borders
         'border-subtle':  '#202D3B',
         'border-default': '#2C3C4E',

@@ -1,9 +1,11 @@
 'use client';
 
-import { memo, useContext, useEffect, useState } from 'react';
+import { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Pencil } from 'lucide-react';
 import { DomainIcon } from '@/components/ui/DomainIcon';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { Flag } from '@/components/ui/Flag';
+import { Markable, MarksContext } from '@/components/ui/Markable';
 import { PlaceIcon } from '@/components/ui/PlaceIcon';
 import { RankText } from '@/components/ui/RankText';
 import { Rolling, RollingRank, wholeNumber, wholeYear } from '@/components/ui/Rolling';
@@ -16,12 +18,15 @@ import { DOMAIN_GROUPS, getDomain, getDomainsByGroup, getGroupLabel } from '@/li
 import { AGGREGATE_DATA, computeGlobalStats, getCountryRank, isWholeSeries } from '@/lib/aggregate';
 import { getOutlook, getOutlookRow, getOutlookYear, outlookDomainId, OUTLOOK_YEARS } from '@/lib/outlook';
 import { loadArchive } from '@/lib/history';
+import { useNavigation } from '@/lib/context/NavigationContext';
+import { domainMark, indicatorMark, isRowMark } from '@/lib/marks';
 import { MotionContext } from '@/lib/motion';
 import { placeOf, rankColor } from '@/lib/standing';
 import { getScoreColor } from '@/lib/scoring';
 import { t, ui } from '@/lib/utils/i18n';
 import { formatChange, formatHeadline, formatPeriod, formatTurning, formatValue, hasRaisedOrdinals, ordinalSuffix } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
+import type { SyntheticEvent } from 'react';
 import type { Archive, HistoryFrame } from '@/lib/history';
 import type { Position } from '@/lib/standing';
 import type { Locale } from '@/lib/domains/types';
@@ -55,6 +60,12 @@ function Rank({ position, locale }: RankProps) {
   );
 }
 
+/** Domains of the circled indicators */
+const getDomainsWith = (marks: string[]) =>
+  DOMAIN_GROUPS.flatMap((group) => getDomainsByGroup().get(group.id) ?? [])
+    .filter(({ definition }) => definition.indicators.some((ind) => marks.includes(indicatorMark(ind.id))))
+    .map(({ definition }) => definition.id);
+
 interface CountryPanelProps {
   countryCode: string;
   countryName: string;
@@ -70,6 +81,8 @@ interface CountryPanelProps {
   pastGlobal: HistoryFrame | null;
   /** What the global score of that year rests on */
   globalNote: string | null;
+  /** The map is drawn: the circles of a shared link can be drawn too */
+  isMapReady: boolean;
   onClose: () => void;
   onIndicatorSelect?: (domainId: string, indicatorId: string) => void;
   onDomainSelect: (domainId: string) => void;
@@ -86,6 +99,7 @@ export const CountryPanel = memo(function CountryPanel({
   isLatest,
   pastGlobal,
   globalNote,
+  isMapReady,
   onClose,
   onIndicatorSelect,
   onDomainSelect,
@@ -118,22 +132,59 @@ export const CountryPanel = memo(function CountryPanel({
   const globalPosition = pastGlobal ? getCountryRank(countryCode, null, null, pastGlobal) : position;
 
   // A rank speaks to more people than a raw figure; the choice is kept for the next visits
-  const [display, setDisplay] = useState<DisplayMode>('rank');
+  // unless the link circles some of these figures: they show as they did when they were circled.
+  const { nav: { marks, showsValues }, toggleMark, setShowsValues } = useNavigation();
+  const [linkMarks] = useState(marks);
+  const [display, setDisplay] = useState<DisplayMode>(linkMarks.length > 0 && showsValues ? 'value' : 'rank');
   useEffect(() => {
+    if (linkMarks.length > 0) return;
     try {
       if (localStorage.getItem(DISPLAY_KEY) === 'value') setDisplay('value');
     } catch { /* storage blocked: keep the default */ }
-  }, []);
+  }, [linkMarks]);
   const chooseDisplay = (mode: DisplayMode) => {
     setDisplay(mode);
+    setShowsValues(mode === 'value');
     try {
       localStorage.setItem(DISPLAY_KEY, mode);
     } catch { /* storage blocked: the choice lasts for this visit */ }
   };
 
   const [expandedDomains, setExpandedDomains] = useState<Set<string>>(
-    activeDomainId ? new Set([activeDomainId]) : new Set<string>()
+    () => new Set([
+      ...(activeDomainId ? [activeDomainId] : []),
+      // A circled indicator must not stay hidden in a closed domain
+      ...getDomainsWith(linkMarks),
+    ])
   );
+
+  // Pen in hand, a tap circles a figure instead of opening its row
+  const [isPenOn, setPenOn] = useState(false);
+  const marking = useMemo(() => ({ marks, isPenOn, isReady: isMapReady }), [marks, isPenOn, isMapReady]);
+  const circle = (e: SyntheticEvent) => {
+    const id = isPenOn && (e.target as Element).closest<HTMLElement>('[data-mark]')?.dataset.mark;
+    if (!id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    toggleMark(id, display === 'value');
+  };
+
+  // A shared link opens on its first circled row, when nothing is circled at the top of the panel
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (linkMarks.length === 0 || !linkMarks.every(isRowMark)) return;
+    const reveal = () => {
+      const box = scroller.current;
+      const row = box?.querySelector(linkMarks.map((id) => `[data-mark="${id}"]`).join());
+      if (!box || !row) return;
+      const [outer, inner] = [box.getBoundingClientRect(), row.getBoundingClientRect()];
+      box.scrollTop += inner.top - outer.top - (outer.height - inner.height) / 2;
+    };
+    reveal();
+    // The rows above get their true height once they come near the screen
+    const frame = requestAnimationFrame(reveal);
+    return () => cancelAnimationFrame(frame);
+  }, [linkMarks]);
 
   const toggleDomain = (domainId: string) => {
     setExpandedDomains((prev) => {
@@ -151,7 +202,22 @@ export const CountryPanel = memo(function CountryPanel({
         : pastYear !== null || playing ? <Rolling value={year} format={wholeYear} className="tabular-nums" />
         : ui('latestFigures', locale)}
       icon={<Flag code={countryCode} className="w-[30px] h-[21px] rounded-[3px]" />}
-      action={<FavoriteButton geoCode={countryCode} geoName={countryName} locale={locale} size={18} className="w-[28px] h-[28px] rounded-md hover:bg-elevated" />}
+      action={
+        <span className="flex">
+          {aggregate && (
+            <button
+              onClick={() => setPenOn((isOn) => !isOn)}
+              aria-pressed={isPenOn}
+              aria-label={ui('markFigure', locale)}
+              title={ui('markFigure', locale)}
+              className={cn('w-[28px] h-[28px] flex items-center justify-center rounded-md transition-colors', isPenOn ? 'bg-pen text-white' : 'text-text-muted hover:text-text-primary hover:bg-elevated')}
+            >
+              <Pencil size={16} aria-hidden="true" />
+            </button>
+          )}
+          <FavoriteButton geoCode={countryCode} geoName={countryName} locale={locale} size={18} className="w-[28px] h-[28px] rounded-md hover:bg-elevated" />
+        </span>
+      }
       onClose={onClose}
       locale={locale}
     />
@@ -236,10 +302,17 @@ export const CountryPanel = memo(function CountryPanel({
   })();
 
   return (
+    <MarksContext.Provider value={marking}>
     <aside className="flex flex-col flex-1 overflow-hidden" aria-label={countryName}>
       {header}
+      {isPenOn && <p role="status" className="px-4 py-2 text-xs text-text-secondary border-b border-border-subtle">{ui('markHint', locale)}</p>}
 
-      <div className="flex-1 overflow-y-auto">
+      <div
+        ref={scroller}
+        className={cn('flex-1 overflow-y-auto', isPenOn && 'pen-on')}
+        onClickCapture={circle}
+        onKeyDownCapture={(e) => { if (e.key === 'Enter' || e.key === ' ') circle(e); }}
+      >
         <div className="px-4 pt-4 pb-4 border-b border-border-subtle">
           {activeView ? (
             <div aria-live={hasDial ? undefined : 'polite'}>
@@ -249,16 +322,19 @@ export const CountryPanel = memo(function CountryPanel({
                   {activeView.empty && <p className={cn('text-sm', keepsPlace && 'absolute inset-x-0 top-0')}>{playing ? '–' : activeView.empty}</p>}
                   {activeView.unit !== null && (keepsPlace || activeView.value !== null) && (
                     <p className={cn('pb-0.5', whenShown(activeView.value !== null))}>
+                      <Markable id="value">
                       <Rolling
                         value={activeView.value}
                         format={(v, isSettled) => (isSettled ? formatHeadline(v, locale) : formatTurning(v, activeView.value ?? v, activeView.isWhole, locale, true))}
                         className="text-[32px] leading-none font-bold text-text-primary"
                       />{' '}
                       <span className="text-sm">{activeView.unit}</span>
+                      </Markable>
                     </p>
                   )}
                   {(keepsPlace || activeView.position) && (
                     <p className={cn('text-sm', whenShown(activeView.position !== null))}>
+                      <Markable id="rank">
                       <RankText
                         rank={activeView.position?.rank ?? null}
                         total={activeView.position?.total ?? null}
@@ -266,6 +342,7 @@ export const CountryPanel = memo(function CountryPanel({
                         rankStyle={{ color: rankColor(activeView.position) }}
                         locale={locale}
                       />
+                      </Markable>
                       <PlaceIcon place={placeOf(activeView.position)} size={15} className="ms-1.5 align-[-2px]" locale={locale} />
                     </p>
                   )}
@@ -280,18 +357,18 @@ export const CountryPanel = memo(function CountryPanel({
                   )}
                 </div>
                 {(keepsPlace || activeView.score !== -1) && (
-                  <div className={cn('flex-shrink-0', whenShown(activeView.score !== -1))}><ScoreDial score={activeView.score} locale={locale} compact /></div>
+                  <div className={cn('flex-shrink-0', whenShown(activeView.score !== -1))}><ScoreDial score={activeView.score} locale={locale} compact mark={<Markable id="score" fills />} /></div>
                 )}
               </div>
               {/* Does not depend on the view nor on its year: said as such */}
               <p className="flex items-baseline justify-between gap-2 mt-3 pt-2.5 border-t border-border-subtle text-xs text-text-muted tabular-nums">
                 <span>{ui('globalScore', locale)}{hasDial && ` · ${ui('latestFigures', locale)}`}</span>
-                <span className="flex-shrink-0">
+                <Markable id="global" className="flex-shrink-0">
                   <span dir="ltr"><span className="font-semibold text-text-secondary">{aggregate.globalScore === -1 ? '–' : aggregate.globalScore}</span>/100</span>
                   {position && (hasRaisedOrdinals(locale)
                     ? <> · {position.rank}<sup>{ordinalSuffix(position.rank, locale)}</sup> {ui('of', locale)} {position.total}</>
                     : <> · {ui('rank', locale)} <span dir="ltr">{position.rank}/{position.total}</span></>)}
-                </span>
+                </Markable>
               </p>
             </div>
           ) : (
@@ -299,11 +376,13 @@ export const CountryPanel = memo(function CountryPanel({
               <ScoreDial
                 score={shownGlobal}
                 locale={locale}
+                mark={shownGlobal === -1 ? null : <Markable id="score" fills />}
                 reference={{ score: computeGlobalStats(pastGlobal ?? undefined).worldAvgScore, label: ui('worldAvg', locale) }}
               />
               {(keepsPlace || globalPosition) && (
                 <p className={cn('text-center text-xs text-text-muted mt-1 tabular-nums', whenShown(globalPosition !== null))}>
                   <span className="relative">
+                    <Markable id="rank">
                     <RankText
                       rank={globalPosition?.rank ?? null}
                       total={globalPosition?.total ?? null}
@@ -312,6 +391,7 @@ export const CountryPanel = memo(function CountryPanel({
                       rankStyle={{ color: rankColor(globalPosition) }}
                       locale={locale}
                     />
+                    </Markable>
                     <span className="absolute top-0 start-full ps-1.5 h-full flex items-center"><PlaceIcon place={placeOf(globalPosition)} size={14} locale={locale} /></span>
                   </span>
                 </p>
@@ -359,10 +439,12 @@ export const CountryPanel = memo(function CountryPanel({
                 const isExpanded = expandedDomains.has(definition.id);
                 const domainPosition = past !== null ? getCountryRank(countryCode, definition.id, null, past) : null;
                 const domainPlace = placeOf(domainPosition);
+                // A row laid out only when in sight cuts what goes past its edges, circles included
+                const hasMark = marks.includes(domainMark(definition.id)) || definition.indicators.some((ind) => marks.includes(indicatorMark(ind.id)));
 
                 return (
                   // Rows out of sight are not laid out: their figures turn too while the years play
-                  <div key={definition.id} className={cn('[content-visibility:auto] [contain-intrinsic-height:auto_34px]', isExpanded && 'bg-base')}>
+                  <div key={definition.id} className={cn(!hasMark && '[content-visibility:auto] [contain-intrinsic-height:auto_34px]', isExpanded && 'bg-base')}>
                     <button
                       onClick={() => toggleDomain(definition.id)}
                       className={cn(
@@ -377,7 +459,7 @@ export const CountryPanel = memo(function CountryPanel({
                         // Too few figures for a score: the ones we have stay readable below
                         <span className="text-2xs text-text-muted flex-shrink-0">{pastYear !== null ? '–' : ui('partialData', locale)}</span>
                       ) : (
-                        <span className="relative flex items-center gap-2 flex-shrink-0">
+                        <span data-mark={domainMark(definition.id)} className="relative flex items-center gap-2 h-full flex-shrink-0">
                           <span className={cn('absolute end-0 text-2xs text-text-muted', whenShown(domainScore === undefined))} aria-hidden={domainScore !== undefined}>–</span>
                           {/* A first or last place says it all: its mark takes the place of the bar */}
                           <span className={cn('relative flex items-center', display === 'rank' ? 'w-[28px]' : 'w-[48px]')}>
@@ -385,9 +467,11 @@ export const CountryPanel = memo(function CountryPanel({
                             <PlaceIcon place={domainPlace} size={15} className="!absolute end-0" locale={locale} />
                           </span>
                           <span className={cn('text-end font-semibold text-text-primary tabular-nums', display === 'rank' ? 'w-[62px]' : 'w-[24px]', whenShown(domainScore !== undefined))}>
-                            {display === 'rank'
-                              ? <Rank position={domainPosition} locale={locale} />
-                              : <Rolling value={domainScore ?? null} format={wholeNumber} />}
+                            <Markable id={domainMark(definition.id)} isRow>
+                              {display === 'rank'
+                                ? <Rank position={domainPosition} locale={locale} />
+                                : <Rolling value={domainScore ?? null} format={wholeNumber} />}
+                            </Markable>
                           </span>
                         </span>
                       )}
@@ -419,6 +503,7 @@ export const CountryPanel = memo(function CountryPanel({
                           return (
                             <button
                               key={ind.id}
+                              data-mark={indicatorMark(ind.id)}
                               className={cn(
                                 'flex items-start gap-2 w-full ps-4 pe-3 py-1.5 text-start text-xs transition-colors duration-100 hover:bg-elevated',
                                 isIndActive && 'bg-elevated'
@@ -439,6 +524,7 @@ export const CountryPanel = memo(function CountryPanel({
                                 )}
                                 {(keepsPlace || hasFigure) && (
                                   <span className={cn('block', whenShown(hasFigure))} title={hasFigure ? undefined : missing}>
+                                    <Markable id={indicatorMark(ind.id)} isRow>
                                     {display === 'rank' ? (
                                       <Rank position={indPosition} locale={locale} />
                                     ) : (
@@ -447,6 +533,7 @@ export const CountryPanel = memo(function CountryPanel({
                                         {' '}<span className="text-text-secondary">{t(ind.unitLabel, locale)}</span>
                                       </>
                                     )}
+                                    </Markable>
                                     <span className="block text-2xs text-text-muted">
                                       {display === 'rank' && <>{value} {t(ind.unitLabel, locale)} · </>}
                                       {playing
@@ -481,5 +568,6 @@ export const CountryPanel = memo(function CountryPanel({
         )}
       </div>
     </aside>
+    </MarksContext.Provider>
   );
 });

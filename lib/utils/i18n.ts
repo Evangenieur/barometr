@@ -31,6 +31,8 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   worst:            { fr: 'Pire',                    en: 'Worst',                  es: 'Peor'                    },
   distribution:     { fr: 'Distribution',            en: 'Distribution',           es: 'Distribución'            },
   fullRanking:      { fr: 'Classement complet',      en: 'Full ranking',           es: 'Clasificación completa'  },
+  markFigure:       { fr: 'Entourer un chiffre',      en: 'Circle a figure',        es: 'Rodear una cifra'        },
+  markHint:         { fr: 'Touchez un chiffre pour l’entourer. Les cercles restent dans le lien partagé.', en: 'Tap a figure to circle it. The circles stay in the shared link.', es: 'Toca una cifra para rodearla. Los círculos se conservan en el enlace compartido.' },
   favorite:         { fr: 'Favori',                  en: 'Favourite',              es: 'Favorito'                },
   favorites:        { fr: 'Favoris',                 en: 'Favourites',             es: 'Favoritos'               },
   showMore:         { fr: 'Voir plus',               en: 'Show more',              es: 'Ver más'                 },

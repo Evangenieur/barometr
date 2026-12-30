@@ -5,6 +5,7 @@ import { openingView } from '@/lib/mapView';
 import { loadCatalog } from '@/lib/i18n/catalog';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
 import { navSearch, readNav, recallMap } from '@/lib/mapMemory';
+import { marksOfCountry } from '@/lib/marks';
 import { ui } from '@/lib/utils/i18n';
 import type { NavState, Locale } from '@/lib/domains/types';
 
@@ -15,6 +16,9 @@ export interface NavigationContextValue {
   setCountry: (geoCode: string | null) => void;
   /** Written over the current address: no new entry in the history */
   setYear: (year: number | null) => void;
+  /** Circles a figure of the open country, or takes its circle away; same address rule as the year */
+  toggleMark: (id: string, showsValues: boolean) => void;
+  setShowsValues: (showsValues: boolean) => void;
   locale: Locale;
   setLocale: (locale: Locale) => void;
   /** false until the address is read and its language downloaded */
@@ -55,6 +59,8 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     indicatorId: null,
     countryCode: null,
     year: null,
+    marks: [],
+    showsValues: false,
   });
 
   // Track whether the next URL update should push a new history entry
@@ -99,11 +105,12 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
       domainId,
       indicatorId: null, // reset indicator when domain changes
       year: null,
+      marks: marksOfCountry(prev.marks),
     }));
   }, []);
 
   const setIndicator = useCallback((indicatorId: string | null) => {
-    setNav((prev) => ({ ...prev, indicatorId, year: null }));
+    setNav((prev) => ({ ...prev, indicatorId, year: null, marks: marksOfCountry(prev.marks) }));
   }, []);
 
   const setYear = useCallback((year: number | null) => {
@@ -112,11 +119,23 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
 
   const setCountry = useCallback((geoCode: string | null) => {
     shouldPushRef.current = true;
-    setNav((prev) => ({ ...prev, countryCode: geoCode }));
+    setNav((prev) => ({ ...prev, countryCode: geoCode, marks: prev.countryCode === geoCode ? prev.marks : [] }));
+  }, []);
+
+  const toggleMark = useCallback((id: string, showsValues: boolean) => {
+    setNav((prev) => ({
+      ...prev,
+      marks: prev.marks.includes(id) ? prev.marks.filter((m) => m !== id) : [...prev.marks, id],
+      showsValues,
+    }));
+  }, []);
+
+  const setShowsValues = useCallback((showsValues: boolean) => {
+    setNav((prev) => (prev.showsValues === showsValues ? prev : { ...prev, showsValues }));
   }, []);
 
   return (
-    <NavigationContext.Provider value={{ nav, setDomain, setIndicator, setCountry, setYear, locale, setLocale, isReady }}>
+    <NavigationContext.Provider value={{ nav, setDomain, setIndicator, setCountry, setYear, toggleMark, setShowsValues, locale, setLocale, isReady }}>
       {children}
     </NavigationContext.Provider>
   );
