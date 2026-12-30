@@ -145,12 +145,10 @@ export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, chi
     onSeek(Math.min(end, Math.max(0, next)));
   };
 
-  const bound = 'text-md font-semibold tabular-nums text-[#6F8398] select-none';
-
   return (
     <div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
-        <span className={bound} aria-hidden="true">{first}</span>
+        <span aria-hidden="true" />
         <span
           className="flex overflow-hidden text-[44px] md:text-[56px] font-extrabold tabular-nums text-text-primary select-none [text-shadow:none] [mask-image:linear-gradient(transparent,#000_16%,#000_84%,transparent)]"
           style={{ height: `${DIGIT_EM}em`, lineHeight: DIGIT_EM }}
@@ -167,10 +165,7 @@ export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, chi
             </span>
           ))}
         </span>
-        <span className="flex items-center justify-between">
-          {children}
-          <span className={bound} aria-hidden="true">{last}</span>
-        </span>
+        {children}
       </div>
 
       <div

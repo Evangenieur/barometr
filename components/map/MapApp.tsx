@@ -10,6 +10,7 @@ import { PanelHeader } from '@/components/panels/PanelHeader';
 import { GlobalStatsPanel } from '@/components/panels/GlobalStatsPanel';
 import { MapLibreMap } from '@/components/map/MapLibreMap';
 import { MapLegend } from '@/components/map/MapLegend';
+import { MapSource } from '@/components/map/MapSource';
 import { MapTimeline } from '@/components/map/MapTimeline';
 import {
   computeScoreMap,
@@ -22,6 +23,7 @@ import {
 import { OutlookYearFilter } from '@/components/ui/OutlookYearFilter';
 import { getDomain } from '@/lib/domains/registry';
 import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
+import { getSeriesInfo } from '@/lib/history';
 import { useTimeline } from '@/lib/useTimeline';
 import type { OutlookYear } from '@/lib/outlook';
 import { Trophy } from 'lucide-react';
@@ -156,6 +158,7 @@ function MapAppInner() {
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
+  const seriesInfo = timeline ? getSeriesInfo(nav.indicatorId) : undefined;
   const historyNote = outlookYear !== null ? undefined
     : historyStatus === 'none' ? ui('noHistory', locale)
     : historyStatus === 'error' ? ui('historyError', locale)
@@ -322,14 +325,28 @@ function MapAppInner() {
             </div>
           )}
 
-          <div className={cn('map-overlay map-overlay-bottom', sheet && 'hidden')}>
-            <MapLegend
-              note={historyNote}
-              title={viewTitle ?? ui('globalScore', locale)}
-              locale={locale}
-              {...(activeIndicator ? { indicator: activeIndicator } : {})}
-            />
-          </div>
+          {sheet === null && (
+            <div className="map-overlay map-overlay-bottom">
+              <div className="flex items-end justify-between">
+                <div className="map-legend-shade">
+                  <MapLegend
+                    note={historyNote}
+                    title={viewTitle ?? ui('globalScore', locale)}
+                    locale={locale}
+                    {...(activeIndicator ? { indicator: activeIndicator } : {})}
+                  />
+                </div>
+                <button
+                  className={cn(mapButton, 'lg:hidden pointer-events-auto mr-4')}
+                  onClick={() => setMobileStatsOpen(true)}
+                  aria-label={ui('fullRanking', locale)}
+                >
+                  <Trophy size={20} aria-hidden="true" />
+                </button>
+              </div>
+              {seriesInfo && <div className="px-4 mt-2"><MapSource info={seriesInfo} locale={locale} /></div>}
+            </div>
+          )}
 
           {/* Reopens the right panel once closed (desktop) */}
           {rightPanel === null && (
@@ -342,14 +359,6 @@ function MapAppInner() {
               <Trophy size={20} aria-hidden="true" />
             </button>
           )}
-
-          {sheet === null && <button
-            className={cn(mapButton, 'lg:hidden absolute bottom-[calc(1rem+var(--bottom-clear))] right-4 z-10')}
-            onClick={() => setMobileStatsOpen(true)}
-            aria-label={ui('fullRanking', locale)}
-          >
-            <Trophy size={20} aria-hidden="true" />
-          </button>}
 
           {/* Below the desktop width, the panels open over part of the map: the year dial stays in reach */}
           {sheet === 'stats' && (

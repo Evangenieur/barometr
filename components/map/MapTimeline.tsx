@@ -1,6 +1,5 @@
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { YearDial } from '@/components/map/YearDial';
-import { getSeriesInfo, sourceName } from '@/lib/history';
 import { ui } from '@/lib/utils/i18n';
 import type { Timeline } from '@/lib/useTimeline';
 import type { Locale } from '@/lib/domains/types';
@@ -16,7 +15,6 @@ interface MapTimelineProps {
 /** The year in large type and the dial that turns it, laid over the top of the map without a frame */
 export function MapTimeline({ timeline, indicatorId, reducedMotion, locale }: MapTimelineProps) {
   const { frames, index, frame, isLatest, isPlaying, fadeMs, seek, toggle } = timeline;
-  const info = getSeriesInfo(indicatorId);
   const action = ui(isPlaying ? 'pause' : isLatest ? 'replay' : 'play', locale);
   const Icon = isPlaying ? Pause : isLatest ? RotateCcw : Play;
 
@@ -37,15 +35,6 @@ export function MapTimeline({ timeline, indicatorId, reducedMotion, locale }: Ma
         {frame.countries} {ui(indicatorId === null ? 'countriesComparable' : 'countries', locale)}
         {frame.older > 0 && `, ${ui('including', locale)} ${frame.older} ${ui('olderFigure', locale)}`}
       </p>
-      {info && (
-        <p className="text-2xs text-text-secondary text-center">
-          {ui('source', locale)}{' '}
-          <a href={info.url} target="_blank" rel="noopener noreferrer" className="pointer-events-auto underline underline-offset-2 hover:text-text-primary">
-            {sourceName(info.source, locale)}
-          </a>
-          {info.note && `. ${ui(info.note, locale)}`}
-        </p>
-      )}
     </section>
   );
 }

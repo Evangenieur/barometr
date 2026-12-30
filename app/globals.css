@@ -109,7 +109,12 @@ html, body {
 }
 .map-overlay-bottom {
   bottom: 0;
-  padding: 56px 72px calc(16px + var(--bottom-clear)) 16px;
+  right: 0;
+  padding-bottom: calc(10px + var(--bottom-clear));
+}
+.map-legend-shade {
+  margin: 0 -72px -30px 0;
+  padding: 56px 72px 30px 16px;
   background: radial-gradient(farthest-side at 0 100%, rgba(11, 18, 25, 0.92), rgba(11, 18, 25, 0.8) 60%, rgba(11, 18, 25, 0)) 0 100% / 100% 100% no-repeat;
 }
 

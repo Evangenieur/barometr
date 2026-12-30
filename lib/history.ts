@@ -18,7 +18,7 @@ const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 
 export type HistoryNote = 'yearlyMean' | 'currentPrices' | 'tenYearMean';
 
-interface SeriesInfo {
+export interface SeriesInfo {
   from: number;
   to: number;
   hold: number;

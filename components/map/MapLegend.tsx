@@ -1,4 +1,4 @@
-import { BANDS, MAP_GRADIENT_CSS, WEATHER_CONFIG, BAND_COLORS } from '@/lib/scoring';
+import { BANDS, MAP_GRADIENT_CSS, WEATHER_CONFIG } from '@/lib/scoring';
 import { t, ui } from '@/lib/utils/i18n';
 import { formatValue } from '@/lib/utils/format';
 import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
@@ -61,14 +61,7 @@ export function MapLegend({ title, indicator, note, locale }: MapLegendProps) {
         ))}
       </div>
 
-      <div className="flex items-center justify-between text-2xs text-text-secondary mt-1">
-        <span>{worst}</span>
-        <span className="flex items-center gap-1.5">
-          <span className="w-[10px] h-[10px] rounded-[2px] border border-border-strong" style={{ backgroundColor: BAND_COLORS.nodata }} aria-hidden="true" />
-          {ui('noData', locale)}
-        </span>
-        <span>{best}</span>
-      </div>
+      <p className="sr-only">{worst} – {best}</p>
       {note && <p className="text-2xs text-text-secondary mt-1">{note}</p>}
     </section>
   );
