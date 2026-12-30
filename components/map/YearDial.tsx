@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useRef } from 'react';
 import { OrientationContext, pointIn } from '@/lib/orientation';
+import { recorder } from '@/lib/replay/recorder';
 import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
 import type { HistoryFrame } from '@/lib/history';
@@ -24,6 +25,10 @@ const PLACES = [1000, 100, 10, 1];
 /** The graduations sit above the year; false puts them back below it */
 export const DIAL_ABOVE = true;
 const DIAL_HEIGHT = 30;
+/** What the visitor did meanwhile, and the link will show again: on the free side of the graduations */
+const TRACE_COLOR = '#F0445A';
+const TRACE_PX = 4;
+const TRACE_Y = DIAL_ABOVE ? 24 : 6;
 /** The whole strip at the top of the map, behind the year and the header's buttons: nothing there reaches the countries.
     As wide as the screen on a phone, as the dial on a computer. It ends where the shade starts to fade. */
 export const TOP_STRIP = 'pointer-events-auto touch-none absolute -z-10 top-0 bottom-10 inset-x-0 md:mx-auto md:max-w-[552px]';
@@ -82,7 +87,25 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
       ctx.globalAlpha = Math.cos(angle) * (published.has(y) ? 0.9 : 0.3);
       ctx.fillRect(radius + radius * Math.sin(angle) - 0.75, DIAL_ABOVE ? 0 : DIAL_HEIGHT - height, 1.5, height);
     }
+    // Round ends: a choice is a dot, a move of the map a line as long as it lasted
+    ctx.strokeStyle = TRACE_COLOR;
+    ctx.lineWidth = TRACE_PX;
+    ctx.lineCap = 'round';
     ctx.globalAlpha = 1;
+    const edge = radius - TRACE_PX;
+    const placeOf = (y: number) => {
+      const angle = ((Math.min(last, y) - position.current) * spacing(width)) / radius;
+      return radius + edge * Math.sin(Math.min(Math.PI / 2, Math.max(-Math.PI / 2, angle)));
+    };
+    for (const { from, to } of recorder.traces) {
+      const [start, end] = [placeOf(from), placeOf(to)];
+      // Turned out of sight, on either side
+      if (end <= radius - edge || start >= radius + edge) continue;
+      ctx.beginPath();
+      ctx.moveTo(start, TRACE_Y);
+      ctx.lineTo(end + 0.01, TRACE_Y);
+      ctx.stroke();
+    }
     ctx.fillStyle = '#5CA4F5';
     // Longer than the graduations, on the side of the year
     ctx.fillRect(radius - 1.5, DIAL_ABOVE ? 0 : 2, 3, DIAL_HEIGHT - 2);
@@ -132,12 +155,14 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
     if (!canvas) return;
     const observer = new ResizeObserver(draw);
     observer.observe(canvas);
+    const unsubscribe = recorder.subscribe(draw);
     // Safari can drop the drawing of a page left in the background
     const redraw = () => { if (!document.hidden) draw(); };
     document.addEventListener('visibilitychange', redraw);
     window.addEventListener('pageshow', redraw);
     return () => {
       observer.disconnect();
+      unsubscribe();
       document.removeEventListener('visibilitychange', redraw);
       window.removeEventListener('pageshow', redraw);
       cancelAnimationFrame(frameRef.current);

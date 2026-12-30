@@ -5,6 +5,7 @@
 import { encodeReplay, navAfter } from '@/lib/replay/codec';
 import { TICK_MS } from '@/lib/replay/path';
 import type { NavState } from '@/lib/domains/types';
+import type { Clock } from '@/lib/useTimeline';
 import type { FrameSize, Recorded, ReplayAction, ReplayEvent } from '@/lib/replay/codec';
 import type { Pose } from '@/lib/replay/path';
 
@@ -16,7 +17,11 @@ const LAST_GESTURE_MS = 2500;
 /** Without a move for that long, the map is at rest */
 const STILL_MS = 150;
 
+/** Where something was recorded, on the dial of the years: a move of the map lasts, a choice does not */
+export interface Trace { from: number; to: number }
+
 interface Tape {
+  traces: Trace[];
   start: NavState;
   frame: FrameSize;
   events: ReplayEvent[];
@@ -36,30 +41,52 @@ export class Recorder {
   private lastAt = 0;
   private pose: Pose | null = null;
   private frame: FrameSize | null = null;
+  /** The dial: its clock while it turns, its year otherwise */
+  private clock: Clock | null = null;
+  private year = 0;
+  private isByHand = false;
+
+  private listeners = new Set<() => void>();
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  };
+  private tell(): void { this.listeners.forEach((listener) => listener()); }
+
+  /** Something was recorded, and what comes next will be too */
+  isRecording = (): boolean => this.isOn && !!this.tape?.hasGesture;
+  /** Of what a shared link would show again */
+  get traces(): Trace[] { return (this.tape?.hasGesture ? this.tape : this.kept)?.traces ?? []; }
 
   /** The recording is on: a change of view with the same year belongs to it */
   get isOn(): boolean { return this.state === 'playing' || this.state === 'paused'; }
 
   /** `isFromStart`: from the first year of the dial */
-  play(now: number, isFromStart: boolean, year: number, nav: NavState): void {
+  play(clock: Clock, isFromStart: boolean, nav: NavState): void {
+    const { setAt: now, from: year } = clock;
     if (isFromStart || !this.isOn || !this.tape) {
       if (!this.pose || !this.frame) return;
       if (this.tape?.hasGesture) this.kept = this.tape;
       const start = { ...nav, year: isFromStart ? null : year };
-      this.tape = { start, frame: this.frame, events: [], poses: [{ at: 0, pose: this.pose }], nav: start, hasGesture: false };
+      this.tape = { start, frame: this.frame, events: [], poses: [{ at: 0, pose: this.pose }], nav: start, hasGesture: false, traces: [] };
       this.lastAt = 0;
       this.lastNow = now;
     }
     this.add({ kind: 'play' }, now);
     this.state = 'playing';
+    this.clock = clock;
+    this.tell();
   }
 
   /** The dial stopped, or was turned by hand */
   stop(now: number, year: number, isEnd: boolean): void {
+    this.clock = null;
+    this.year = year;
     if (!this.isOn) return;
     if (isEnd) {
       this.state = now - this.movedAt < STILL_MS ? 'ending' : 'idle';
       this.endsAt = now + LAST_GESTURE_MS;
+      this.tell();
       return;
     }
     this.add({ kind: 'year', year }, now);
@@ -76,11 +103,16 @@ export class Recorder {
       this.add(action, now);
       tape.nav = navAfter(tape.nav, action);
       tape.hasGesture = true;
+      const year = this.yearAt(now);
+      tape.traces.push({ from: year, to: year });
+      this.tell();
     };
     if (nav.countryCode !== tape.nav.countryCode) act({ kind: 'country', code: nav.countryCode });
     if ((nav.domainId !== tape.nav.domainId || nav.indicatorId !== tape.nav.indicatorId) && nav.year !== null) {
       act({ kind: 'view', domainId: nav.domainId, indicatorId: nav.indicatorId, year: nav.year });
       // The other map opens on that year, and waits
+      this.clock = null;
+      this.year = nav.year;
       this.state = 'paused';
     }
     if (nav.showsValues !== tape.nav.showsValues) act({ kind: 'values', shows: nav.showsValues });
@@ -102,6 +134,8 @@ export class Recorder {
     if (this.state === 'ending' && now > this.endsAt) this.state = 'idle';
     if (!this.tape || this.state === 'idle') { this.frame = frame; return; }
     this.tape.poses.push({ at: this.stamp(now), pose: this.pose });
+    const trace = this.tape.traces[this.tape.traces.length - 1];
+    if (this.isByHand && trace) trace.to = Math.max(trace.to, this.yearAt(now));
     // Sliding to its new size: the last one counts
     if (resized) {
       this.frame = frame;
@@ -111,15 +145,32 @@ export class Recorder {
     }
   }
   /** The map has come to rest */
-  rest(): void { if (this.state === 'ending') this.state = 'idle'; }
+  rest(): void {
+    this.isByHand = false;
+    if (this.state === 'ending') this.state = 'idle';
+  }
 
   /** The visitor's own hand on the map */
-  touch(): void { if (this.tape && this.state !== 'idle') this.tape.hasGesture = true; }
+  touch(): void {
+    if (!this.tape || this.state === 'idle' || this.isByHand) return;
+    this.isByHand = true;
+    this.tape.hasGesture = true;
+    const year = this.yearAt(performance.now());
+    this.tape.traces.push({ from: year, to: year });
+    this.tell();
+  }
+
+  private yearAt(now: number): number {
+    return this.clock ? this.clock.from + Math.max(0, now - this.clock.startedAt) / this.clock.yearMs : this.year;
+  }
 
   /** Another view, or another year chosen once the years have played: the link opens there */
   forget(): void {
     this.tape = this.kept = null;
     this.state = 'idle';
+    this.isByHand = false;
+    this.clock = null;
+    this.tell();
   }
 
   /** What to add to the address after the # sign, null when there is nothing to show again */
@@ -136,7 +187,10 @@ export class Recorder {
     const passed = Math.max(0, now - this.lastNow);
     this.lastAt += this.state === 'paused' ? Math.min(passed, LONGEST_REST_MS) : passed;
     this.lastNow = Math.max(now, this.lastNow);
-    if (this.lastAt > MAX_MS) this.state = 'idle';
+    if (this.lastAt > MAX_MS && this.state !== 'idle') {
+      this.state = 'idle';
+      this.tell();
+    }
     return this.lastAt;
   }
 

@@ -31,7 +31,7 @@ export function useRecorder(timeline: Timeline | null, nav: NavState, isReplayin
     if (isReplaying || !frames || year === null) return;
     const now = performance.now();
     if (clock) {
-      if (clock !== before.clock) recorder.play(clock.setAt, clock.from === frames[0]!.year, clock.from, navRef.current);
+      if (clock !== before.clock) recorder.play(clock, clock.from === frames[0]!.year, navRef.current);
     } else if (before.frames !== frames) {
       // Another view, on the year it opens on
     } else if (before.clock) {
