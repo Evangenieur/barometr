@@ -97,6 +97,7 @@ export const CountryPanel = memo(function CountryPanel({
   // Past years need every series: fetched once, when a country is open next to a dial
   const [archive, setArchive] = useState<Archive | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const hasDial = year !== null;
   useEffect(() => {
     if (!hasDial) return;
@@ -104,7 +105,7 @@ export const CountryPanel = memo(function CountryPanel({
     setFailed(false);
     loadArchive().then((a) => { if (!stale) setArchive(a); }, () => { if (!stale) setFailed(true); });
     return () => { stale = true; };
-  }, [hasDial]);
+  }, [hasDial, attempt]);
   const pastYear = isLatest ? null : year;
   const { playing } = useContext(MotionContext);
 
@@ -341,6 +342,14 @@ export const CountryPanel = memo(function CountryPanel({
             ))}
           </div>
         </div>
+
+        {/* Without them, every row of a past year is a dash: that must not read as a country without figures */}
+        {pastYear !== null && !archive && (
+          <p className="flex items-center justify-between gap-2 px-4 pt-3 text-xs text-text-secondary" role="status">
+            {ui(failed ? 'historyError' : 'loading', locale)}
+            {failed && <button onClick={() => setAttempt((n) => n + 1)} className="min-h-[28px] px-2.5 rounded-md bg-elevated font-medium text-text-primary">{ui('retry', locale)}</button>}
+          </p>
+        )}
 
         {DOMAIN_GROUPS.map((group) => {
           const domains = (domainsByGroup.get(group.id) ?? []).filter(

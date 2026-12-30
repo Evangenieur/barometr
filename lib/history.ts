@@ -163,23 +163,23 @@ async function globalFrames(): Promise<HistoryFrame[]> {
 const files = new Map<string, Promise<SeriesFile>>();
 
 /** A phone on the move loses a request now and then: two more tries, and none waits forever */
-async function download(id: string, triesLeft = 2): Promise<SeriesFile> {
+async function download<T = SeriesFile>(id: string, triesLeft = 2): Promise<T> {
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 10000);
+  const timer = setTimeout(() => abort.abort(), 25000);
   try {
     const res = await fetch(`${BASE_PATH}/history/${id}.json`, { signal: abort.signal });
     if (!res.ok) throw new Error(`${res.status} history/${id}.json`);
-    return await (res.json() as Promise<SeriesFile>);
+    return await (res.json() as Promise<T>);
   } catch (error) {
     if (triesLeft === 0) throw error;
   } finally {
     clearTimeout(timer);
   }
   await new Promise((resolve) => setTimeout(resolve, 500));
-  return download(id, triesLeft - 1);
+  return download<T>(id, triesLeft - 1);
 }
 
-let readSeries: (id: string) => Promise<SeriesFile> = download;
+let readSeries: (id: string) => Promise<SeriesFile> = (id) => download(id);
 
 /** The server has no address to fetch from: it reads the same files from its disk (lib/share.ts) */
 export function setSeriesReader(read: (id: string) => Promise<SeriesFile>): void {
@@ -324,8 +324,8 @@ export interface Archive {
 let archive: Promise<Archive> | null = null;
 
 export function loadArchive(): Promise<Archive> {
-  archive ??= Promise.all(Object.keys(INDEX).map(async (id) => [id, await loadSeries(id)] as const)).then((entries) => {
-    const series = new Map(entries);
+  archive ??= download<Record<string, SeriesFile>>('all').then((all) => {
+    const series = new Map(Object.entries(all));
     // The year changes several times a second while the animation plays: keep what was computed
     const cache = new Map<string, HistoryFrame | null>();
     const cached = (key: string, compute: () => HistoryFrame | null) => {

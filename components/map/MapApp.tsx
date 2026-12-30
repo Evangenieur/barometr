@@ -26,7 +26,7 @@ import {
 import { OutlookYearFilter } from '@/components/ui/OutlookYearFilter';
 import { getDomain } from '@/lib/domains/registry';
 import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
-import { getCurrentYears, getSeriesInfo, GLOBAL_PAST } from '@/lib/history';
+import { getCurrentYears, getSeriesInfo, GLOBAL_PAST, loadArchive } from '@/lib/history';
 import { MotionContext } from '@/lib/motion';
 import { useTimeline } from '@/lib/useTimeline';
 import type { OutlookYear } from '@/lib/outlook';
@@ -141,8 +141,18 @@ function MapAppInner() {
     return () => clearTimeout(timer);
   }, [showMap]);
 
+  // Nor without the figures of the country the page opens on
+  const [isDetailReady, setDetailReady] = useState(nav.countryCode === null);
+  useEffect(() => {
+    if (isDetailReady) return;
+    const show = () => setDetailReady(true);
+    const timer = setTimeout(show, MAP_WAIT_MS);
+    loadArchive().then(show, show);
+    return () => clearTimeout(timer);
+  }, [isDetailReady]);
+
   // Past years: played when a map opens, once it is drawn and the menu no longer covers it
-  const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isMobileSidebarOpen || !isMapReady, { year: nav.year, setYear },
+  const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isMobileSidebarOpen || !isMapReady || !isDetailReady, { year: nav.year, setYear },
     left && left.year !== null ? { view: `${left.nav.domainId ?? ''}/${left.nav.indicatorId ?? ''}`, year: left.year, isPlaying: left.isPlaying } : null);
   const latestFrame = timeline?.frames[timeline.frames.length - 1];
   const pastFrame = timeline && timeline.mapFrame !== latestFrame ? timeline.mapFrame : null;
