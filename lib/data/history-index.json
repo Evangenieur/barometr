@@ -1,0 +1,450 @@
+{
+ "life_expectancy": {
+  "from": 1960,
+  "to": 2024,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/SP.DYN.LE00.IN"
+ },
+ "health_expenditure_gdp": {
+  "from": 2000,
+  "to": 2024,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/SH.XPD.CHEX.GD.ZS"
+ },
+ "hospital_beds": {
+  "from": 1960,
+  "to": 2023,
+  "hold": 8,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/SH.MED.BEDS.ZS"
+ },
+ "uhc_index": {
+  "from": 2000,
+  "to": 2023,
+  "hold": 3,
+  "source": "OMS",
+  "url": "https://ourworldindata.org/grapher/universal-health-coverage-index"
+ },
+ "old_age_dependency": {
+  "from": 1960,
+  "to": 2025,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/SP.POP.DPND.OL"
+ },
+ "pension_assets_gdp": {
+  "from": 2001,
+  "to": 2025,
+  "hold": 3,
+  "source": "OCDE",
+  "url": "https://www.oecd.org/en/topics/pensions.html"
+ },
+ "life_satisfaction": {
+  "from": 2011,
+  "to": 2025,
+  "hold": 4,
+  "source": "World Happiness Report",
+  "url": "https://ourworldindata.org/grapher/happiness-cantril-ladder"
+ },
+ "working_hours": {
+  "from": 1970,
+  "to": 2023,
+  "hold": 3,
+  "source": "Penn World Table, OCDE",
+  "url": "https://ourworldindata.org/grapher/annual-working-hours-per-worker"
+ },
+ "pisa_score": {
+  "from": 2006,
+  "to": 2025,
+  "hold": 3,
+  "source": "OCDE (PISA)",
+  "url": "https://www.oecd.org/pisa/"
+ },
+ "higher_education_rate": {
+  "from": 1990,
+  "to": 2025,
+  "hold": 3,
+  "source": "OCDE",
+  "url": "https://www.oecd.org/en/data/indicators/adult-education-level.html"
+ },
+ "r_and_d_gdp_share": {
+  "from": 1996,
+  "to": 2025,
+  "hold": 10,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/GB.XPD.RSDV.GD.ZS"
+ },
+ "literacy_rate": {
+  "from": 1981,
+  "to": 2025,
+  "hold": 9,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/SE.ADT.LITR.ZS"
+ },
+ "fertility_rate": {
+  "from": 1960,
+  "to": 2024,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/SP.DYN.TFRT.IN"
+ },
+ "median_age": {
+  "from": 1950,
+  "to": 2025,
+  "hold": 3,
+  "source": "ONU",
+  "url": "https://ourworldindata.org/grapher/median-age"
+ },
+ "urbanization_rate": {
+  "from": 1960,
+  "to": 2025,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/SP.URB.TOTL.IN.ZS"
+ },
+ "population_growth": {
+  "from": 1961,
+  "to": 2025,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/SP.POP.GROW"
+ },
+ "internet_access": {
+  "from": 1990,
+  "to": 2025,
+  "hold": 6,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/IT.NET.USER.ZS"
+ },
+ "logistics_performance": {
+  "from": 2007,
+  "to": 2022,
+  "hold": 6,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/LP.LPI.OVRL.XQ"
+ },
+ "electricity_access": {
+  "from": 1990,
+  "to": 2024,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS"
+ },
+ "road_deaths": {
+  "from": 2000,
+  "to": 2019,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/SH.STA.TRAF.P5"
+ },
+ "women_parliament": {
+  "from": 1997,
+  "to": 2025,
+  "hold": 6,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/SG.GEN.PARL.ZS"
+ },
+ "gender_wage_gap": {
+  "from": 1998,
+  "to": 2025,
+  "hold": 3,
+  "source": "OCDE",
+  "url": "https://www.oecd.org/en/data/indicators/gender-wage-gap.html"
+ },
+ "gii_index": {
+  "from": 1990,
+  "to": 2025,
+  "hold": 3,
+  "source": "PNUD",
+  "url": "https://ourworldindata.org/grapher/gender-inequality-index-from-the-human-development-report"
+ },
+ "digital_skills": {
+  "from": 2021,
+  "to": 2025,
+  "hold": 4,
+  "source": "Eurostat",
+  "url": "https://ec.europa.eu/eurostat/databrowser/view/isoc_sk_dskl_i21/default/table"
+ },
+ "cci_index": {
+  "from": 1983,
+  "to": 2026,
+  "hold": 3,
+  "source": "OCDE",
+  "url": "https://www.oecd.org/en/data/indicators/consumer-confidence-index-cci.html",
+  "note": "yearlyMean"
+ },
+ "consumer_spending_growth": {
+  "from": 1966,
+  "to": 2025,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/NE.CON.PRVT.KD.ZG"
+ },
+ "housing_cost_ratio": {
+  "from": 2004,
+  "to": 2025,
+  "hold": 3,
+  "source": "Eurostat",
+  "url": "https://ec.europa.eu/eurostat/databrowser/view/ilc_lvho08a/default/table"
+ },
+ "energy_poverty_rate": {
+  "from": 2004,
+  "to": 2024,
+  "hold": 3,
+  "source": "Eurostat",
+  "url": "https://ec.europa.eu/eurostat/databrowser/view/ilc_mdes01/default/table"
+ },
+ "gini_coefficient": {
+  "from": 1987,
+  "to": 2025,
+  "hold": 10,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/SI.POV.GINI"
+ },
+ "median_income": {
+  "from": 1987,
+  "to": 2025,
+  "hold": 10,
+  "source": "Banque mondiale",
+  "url": "https://ourworldindata.org/grapher/daily-median-income"
+ },
+ "public_debt_gdp": {
+  "from": 1993,
+  "to": 2025,
+  "hold": 6,
+  "source": "FMI",
+  "url": "https://www.imf.org/external/datamapper/GGXWDG_NGDP@WEO"
+ },
+ "budget_balance_gdp": {
+  "from": 1990,
+  "to": 2025,
+  "hold": 6,
+  "source": "FMI",
+  "url": "https://www.imf.org/external/datamapper/GGXCNL_NGDP@WEO"
+ },
+ "tax_burden_gdp": {
+  "from": 1990,
+  "to": 2025,
+  "hold": 3,
+  "source": "OCDE",
+  "url": "https://www.oecd.org/en/data/datasets/global-revenue-statistics-database.html"
+ },
+ "gdp_per_capita": {
+  "from": 1990,
+  "to": 2025,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/NY.GDP.PCAP.PP.CD",
+  "note": "currentPrices"
+ },
+ "unemployment_rate": {
+  "from": 1991,
+  "to": 2025,
+  "hold": 4,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS"
+ },
+ "services_share": {
+  "from": 1968,
+  "to": 2025,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/NV.SRV.TOTL.ZS"
+ },
+ "manufacturing_share": {
+  "from": 1968,
+  "to": 2025,
+  "hold": 5,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/NV.IND.MANF.ZS"
+ },
+ "energy_import_dependence": {
+  "from": 1990,
+  "to": 2024,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/EG.IMP.CONS.ZS"
+ },
+ "food_insecurity": {
+  "from": 2015,
+  "to": 2024,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/SN.ITK.MSFI.ZS"
+ },
+ "commodity_export_ratio": {
+  "from": 1962,
+  "to": 2025,
+  "hold": 4,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/TX.VAL.FUEL.ZS.UN"
+ },
+ "fiscal_space_index": {
+  "from": 1994,
+  "to": 2025,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://www.worldbank.org/en/research/brief/fiscal-space"
+ },
+ "wui_index": {
+  "from": 1955,
+  "to": 2026,
+  "hold": 3,
+  "source": "Ahir, Bloom et Furceri (WUI)",
+  "url": "https://worlduncertaintyindex.com/data/",
+  "note": "yearlyMean"
+ },
+ "epu_index": {
+  "from": 1991,
+  "to": 2026,
+  "hold": 3,
+  "source": "Baker, Bloom et Davis",
+  "url": "https://www.policyuncertainty.com/all_country_data.html",
+  "note": "yearlyMean"
+ },
+ "gpr_index": {
+  "from": 1985,
+  "to": 2026,
+  "hold": 3,
+  "source": "Caldara et Iacoviello",
+  "url": "https://www.matteoiacoviello.com/gpr.htm",
+  "note": "yearlyMean"
+ },
+ "cpi_annual": {
+  "from": 1980,
+  "to": 2026,
+  "hold": 3,
+  "source": "FMI",
+  "url": "https://www.imf.org/external/datamapper/PCPIPCH@WEO"
+ },
+ "food_inflation": {
+  "from": 1961,
+  "to": 2026,
+  "hold": 3,
+  "source": "OCDE",
+  "url": "https://www.oecd.org/en/data/indicators/inflation-cpi.html",
+  "note": "yearlyMean"
+ },
+ "cpi_score": {
+  "from": 2012,
+  "to": 2025,
+  "hold": 3,
+  "source": "Transparency International",
+  "url": "https://ourworldindata.org/grapher/ti-corruption-perception-index"
+ },
+ "homicide_rate": {
+  "from": 1990,
+  "to": 2024,
+  "hold": 6,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/VC.IHR.PSRC.P5"
+ },
+ "rule_of_law": {
+  "from": 1996,
+  "to": 2025,
+  "hold": 3,
+  "source": "Banque mondiale (WGI)",
+  "url": "https://www.worldbank.org/en/publication/worldwide-governance-indicators"
+ },
+ "political_stability": {
+  "from": 1996,
+  "to": 2025,
+  "hold": 3,
+  "source": "Banque mondiale (WGI)",
+  "url": "https://www.worldbank.org/en/publication/worldwide-governance-indicators"
+ },
+ "conflict_death_rate": {
+  "from": 1989,
+  "to": 2025,
+  "hold": 3,
+  "source": "UCDP",
+  "url": "https://ourworldindata.org/grapher/death-rate-in-armed-conflicts-by-type-and-country"
+ },
+ "freedom_score": {
+  "from": 2002,
+  "to": 2025,
+  "hold": 3,
+  "source": "Freedom House",
+  "url": "https://ourworldindata.org/grapher/freedom-score-fh"
+ },
+ "co2_per_capita": {
+  "from": 1970,
+  "to": 2024,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/EN.GHG.CO2.PC.CE.AR5"
+ },
+ "renewables_share": {
+  "from": 1990,
+  "to": 2025,
+  "hold": 3,
+  "source": "Ember, Energy Institute",
+  "url": "https://ourworldindata.org/grapher/share-electricity-renewables"
+ },
+ "forest_coverage": {
+  "from": 1990,
+  "to": 2024,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/AG.LND.FRST.ZS"
+ },
+ "pm25_exposure": {
+  "from": 1990,
+  "to": 2023,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/EN.ATM.PM25.MC.M3"
+ },
+ "safe_water_access": {
+  "from": 2000,
+  "to": 2024,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/SH.H2O.SMDW.ZS"
+ },
+ "water_stress": {
+  "from": 1985,
+  "to": 2022,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/ER.H2O.FWST.ZS"
+ },
+ "red_list_index": {
+  "from": 1980,
+  "to": 2025,
+  "hold": 3,
+  "source": "UICN",
+  "url": "https://ourworldindata.org/grapher/red-list-index"
+ },
+ "protected_areas": {
+  "from": 2013,
+  "to": 2025,
+  "hold": 3,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/ER.LND.PTLD.ZS"
+ },
+ "nd_gain_readiness": {
+  "from": 1995,
+  "to": 2023,
+  "hold": 3,
+  "source": "ND-GAIN",
+  "url": "https://gain.nd.edu/our-work/country-index/"
+ },
+ "climate_vulnerability": {
+  "from": 1995,
+  "to": 2023,
+  "hold": 3,
+  "source": "ND-GAIN",
+  "url": "https://gain.nd.edu/our-work/country-index/"
+ },
+ "natural_disaster_deaths": {
+  "from": 2009,
+  "to": 2021,
+  "hold": 3,
+  "source": "IHME",
+  "url": "https://ourworldindata.org/grapher/death-rate-from-natural-disasters",
+  "note": "tenYearMean"
+ }
+}

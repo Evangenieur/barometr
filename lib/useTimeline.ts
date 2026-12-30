@@ -1,0 +1,97 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { hasHistory, loadFrames } from '@/lib/history';
+import type { HistoryFrame } from '@/lib/history';
+
+/** The whole animation lasts about this long, however many years it covers */
+const DURATION_MS = 8000;
+const MIN_FRAME_MS = 110;
+const MAX_FRAME_MS = 900;
+/** The first year stays a little longer, so that it can be read */
+const FIRST_FRAME_MS = 900;
+
+export interface Timeline {
+  frames: HistoryFrame[];
+  index: number;
+  frame: HistoryFrame;
+  isLatest: boolean;
+  isPlaying: boolean;
+  seek: (index: number) => void;
+  /** Pauses, resumes, or starts again from the first year */
+  toggle: () => void;
+}
+
+export interface TimelineState {
+  /** none: this view has no comparable past */
+  status: 'none' | 'loading' | 'ready' | 'error';
+  timeline: Timeline | null;
+}
+
+/**
+ * Plays the years of a view when it opens, from the first to the latest.
+ * `hidden`: the map is covered by a panel, the animation waits.
+ */
+export function useTimeline(domainId: string | null, indicatorId: string | null, hidden: boolean): TimelineState {
+  const view = `${domainId ?? ''}/${indicatorId ?? ''}`;
+  const available = hasHistory(domainId, indicatorId);
+  const [loaded, setLoaded] = useState<{ view: string; frames: HistoryFrame[] | null }>({ view: '', frames: null });
+  const [index, setIndex] = useState(0);
+  const [isPlaying, setPlaying] = useState(false);
+
+  useEffect(() => {
+    if (!available) return;
+    let stale = false;
+    loadFrames(domainId, indicatorId).then(
+      (frames) => {
+        if (stale) return;
+        const autoplay = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        setLoaded({ view, frames });
+        setIndex(autoplay ? 0 : frames.length - 1);
+        setPlaying(autoplay && frames.length > 1);
+      },
+      () => { if (!stale) setLoaded({ view, frames: null }); }
+    );
+    return () => {
+      stale = true;
+      setPlaying(false);
+      setLoaded({ view: '', frames: null });
+    };
+  }, [view, available, domainId, indicatorId]);
+
+  const frames = loaded.view === view ? loaded.frames : null;
+  const last = (frames?.length ?? 0) - 1;
+
+  // When each year should appear, so that a slow phone skips years rather than play for longer
+  const startRef = useRef<{ time: number; index: number } | null>(null);
+  useEffect(() => {
+    if (!isPlaying || hidden || last < 1) { startRef.current = null; return; }
+    if (index >= last) { setPlaying(false); return; }
+    const step = Math.min(MAX_FRAME_MS, Math.max(MIN_FRAME_MS, DURATION_MS / last));
+    const now = performance.now();
+    startRef.current ??= { time: now + (index === 0 ? Math.max(0, FIRST_FRAME_MS - step) : 0), index };
+    const { time, index: from } = startRef.current;
+    const timer = setTimeout(() => {
+      const due = from + Math.floor((performance.now() - time) / step + 0.05);
+      setIndex(Math.min(last, Math.max(index + 1, due)));
+    }, Math.max(0, time + (index + 1 - from) * step - now));
+    return () => clearTimeout(timer);
+  }, [isPlaying, hidden, index, last]);
+
+  const seek = useCallback((next: number) => {
+    setPlaying(false);
+    setIndex(next);
+  }, []);
+
+  const toggle = useCallback(() => {
+    if (!isPlaying && index >= last) setIndex(0);
+    setPlaying(!isPlaying);
+  }, [isPlaying, index, last]);
+
+  if (!available) return { status: 'none', timeline: null };
+  if (loaded.view !== view) return { status: 'loading', timeline: null };
+  if (!frames) return { status: 'error', timeline: null };
+  const frame = frames[Math.min(index, last)];
+  if (last < 1 || !frame) return { status: 'none', timeline: null };
+  return { status: 'ready', timeline: { frames, index, frame, isLatest: index >= last, isPlaying, seek, toggle } };
+}

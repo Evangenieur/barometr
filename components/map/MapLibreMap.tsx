@@ -54,6 +54,8 @@ export interface MapLibreMapProps {
   onCountryClick?: (geoCode: string, geoName: string) => void;
   selectedCode: string | null;
   rawValueMap?: Record<string, number>;
+  /** Set when the map shows a past year: that year, or the one of each country's figure */
+  yearOf?: ((geoCode: string) => number) | undefined;
   indicator?: IndicatorDefinition;
   locale: Locale;
 }
@@ -64,6 +66,7 @@ export function MapLibreMap({
   onCountryClick,
   selectedCode,
   rawValueMap,
+  yearOf,
   indicator,
   locale,
 }: MapLibreMapProps) {
@@ -258,6 +261,7 @@ export function MapLibreMap({
           rank={rankMap[tooltip.countryCode] ?? 0}
           totalRanked={Object.keys(rankMap).length}
           rawValue={rawValueMap?.[tooltip.countryCode]}
+          year={yearOf?.(tooltip.countryCode)}
           indicator={indicator}
           locale={locale}
         />

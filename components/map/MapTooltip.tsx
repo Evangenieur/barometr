@@ -18,6 +18,8 @@ interface MapTooltipProps {
   rank: number;
   totalRanked: number;
   rawValue?: number | undefined;
+  /** Year of the figure, when the map shows a past one */
+  year?: number | undefined;
   indicator?: IndicatorDefinition | undefined;
   locale: Locale;
 }
@@ -25,7 +27,7 @@ interface MapTooltipProps {
 const OFFSET = 14;
 const MARGIN = 8;
 
-export function MapTooltip({ x, y, countryName, countryCode, score, rank, totalRanked, rawValue, indicator, locale }: MapTooltipProps) {
+export function MapTooltip({ x, y, countryName, countryCode, score, rank, totalRanked, rawValue, year, indicator, locale }: MapTooltipProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x + OFFSET, top: y + OFFSET });
 
@@ -69,6 +71,7 @@ export function MapTooltip({ x, y, countryName, countryCode, score, rank, totalR
             )}
             <WeatherBadge score={score} locale={locale} className="self-center" />
           </div>
+          {year !== undefined && <p className="text-xs text-text-muted tabular-nums mt-0.5">{year}</p>}
           {rank > 0 && (
             <p className="text-xs text-text-muted tabular-nums mt-0.5">
               {rank}<sup>{ordinalSuffix(rank, locale)}</sup> {ui('of', locale)} {totalRanked} {ui('countries', locale)}

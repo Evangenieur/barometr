@@ -8,6 +8,8 @@ interface MapLegendProps {
   title: string;
   /** Set when the map shows a raw indicator: the scale is then labelled in its unit */
   indicator?: IndicatorDefinition;
+  /** Why the map has no past years to show */
+  note?: string | undefined;
   locale: Locale;
 }
 
@@ -15,7 +17,7 @@ interface MapLegendProps {
  * The colour always encodes the score, worst on the left. For an indicator, the ticks are the raw
  * values that earn 25, 50, 75 and 100 points, so they decrease when a lower value is better.
  */
-export function MapLegend({ title, indicator, locale }: MapLegendProps) {
+export function MapLegend({ title, indicator, note, locale }: MapLegendProps) {
   const ticks: Array<{ at: number; label: string }> = indicator
     ? (() => {
         const { poor, fair, good, excellent } = indicator.thresholds;
@@ -67,6 +69,7 @@ export function MapLegend({ title, indicator, locale }: MapLegendProps) {
         </span>
         <span>{best}</span>
       </div>
+      {note && <p className="text-2xs text-text-muted mt-1">{note}</p>}
     </section>
   );
 }

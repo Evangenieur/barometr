@@ -9,6 +9,7 @@ import { PanelHeader } from '@/components/panels/PanelHeader';
 import { GlobalStatsPanel } from '@/components/panels/GlobalStatsPanel';
 import { MapLibreMap } from '@/components/map/MapLibreMap';
 import { MapLegend } from '@/components/map/MapLegend';
+import { MapTimeline, MapYear } from '@/components/map/MapTimeline';
 import {
   computeScoreMap,
   computeRawValueMap,
@@ -20,6 +21,7 @@ import {
 import { OutlookYearFilter } from '@/components/ui/OutlookYearFilter';
 import { getDomain } from '@/lib/domains/registry';
 import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
+import { useTimeline } from '@/lib/useTimeline';
 import type { OutlookYear } from '@/lib/outlook';
 import { Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
@@ -119,6 +121,15 @@ function MapAppInner() {
     <OutlookYearFilter year={outlookYear} onChange={changeOutlookYear} locale={locale} />
   );
 
+  // Past years: played when a map opens, once nothing covers it
+  const isMapCovered = isMobileSidebarOpen || isMobileStatsOpen;
+  const { status: historyStatus, timeline } = useTimeline(nav.domainId, nav.indicatorId, isMapCovered);
+  const pastFrame = timeline && !timeline.isLatest ? timeline.frame : null;
+  const historyNote = outlookYear !== null ? undefined
+    : historyStatus === 'none' ? ui('noHistory', locale)
+    : historyStatus === 'error' ? ui('historyError', locale)
+    : undefined;
+
   const handleCountryClick = useCallback((code: string, name: string) => {
     setCountry(code, name);
   }, [setCountry]);
@@ -181,6 +192,7 @@ function MapAppInner() {
       />
       <div className="flex-1 overflow-y-auto">
         {yearFilter && <div className="px-4 pt-3">{yearFilter}</div>}
+        {timeline && <p className="px-4 pt-3 text-xs text-text-muted">{ui('latestFigures', locale)}</p>}
         <GlobalStatsPanel
           stats={stats}
           mode={statsMode}
@@ -221,19 +233,24 @@ function MapAppInner() {
         {/* Map container */}
         <div className="flex-1 relative overflow-hidden">
           <MapLibreMap
-            scoreMap={scoreMap}
-            rankMap={rankMap}
+            scoreMap={pastFrame?.scores ?? scoreMap}
+            rankMap={pastFrame ? {} : rankMap}
+            yearOf={pastFrame ? (code) => pastFrame.valueYears[code] ?? pastFrame.year : undefined}
             onCountryClick={handleCountryClick}
             selectedCode={nav.countryCode}
             locale={locale}
-            {...(rawValueMap !== undefined ? { rawValueMap } : {})}
+            {...(rawValueMap !== undefined ? { rawValueMap: pastFrame?.rawValues ?? rawValueMap } : {})}
             {...(activeIndicator ? { indicator: activeIndicator } : {})}
           />
+
+          {timeline && <MapYear year={timeline.frame.year} />}
 
           <div className="absolute bottom-[calc(1rem+var(--bottom-clear))] left-4 z-10 flex flex-col gap-2">
             {/* The stats panel has its own */}
             {yearFilter && <div className={cn(rightPanel === 'stats' && 'lg:hidden')}>{yearFilter}</div>}
+            {timeline && <MapTimeline timeline={timeline} indicatorId={nav.indicatorId} locale={locale} />}
             <MapLegend
+              note={historyNote}
               title={viewTitle ?? ui('globalScore', locale)}
               locale={locale}
               {...(activeIndicator ? { indicator: activeIndicator } : {})}
