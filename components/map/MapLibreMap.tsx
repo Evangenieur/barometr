@@ -22,12 +22,19 @@ const MAP_STYLE: string | maplibregl.StyleSpecification = process.env.NEXT_PUBLI
   layers: [{ id: 'ocean', type: 'background', paint: { 'background-color': OCEAN } }],
 };
 
-const FILL_COLOR_EXPRESSION = [
+const fillColor = (state: 'below' | 'above') => [
   'case',
-  ['<', ['coalesce', ['feature-state', 'score'], -1], 0],
+  ['<', ['coalesce', ['feature-state', state], -1], 0],
   BAND_COLORS.nodata,
-  ['interpolate', ['linear'], ['coalesce', ['feature-state', 'score'], 0], ...MAP_COLOR_STOPS.flat()],
+  ['interpolate', ['linear'], ['coalesce', ['feature-state', state], 0], ...MAP_COLOR_STOPS.flat()],
 ] as unknown as maplibregl.ExpressionSpecification;
+
+/**
+ * Two fills, one over the other, so that one map fades into the next: the new scores go into the
+ * hidden fill, then only the opacity of the upper one moves. The countries are recoloured once per
+ * change, not once per screen refresh, which phones could not follow.
+ */
+const UPPER_FILL = 'countries-fill-above';
 
 /** Antarctica has no data and would fill a quarter of the view */
 const INHABITED: maplibregl.FilterSpecification = ['!=', ['get', 'ISO3166-1-Alpha-2'], 'AQ'];
@@ -50,6 +57,8 @@ interface TooltipState {
 
 export interface MapLibreMapProps {
   scoreMap: Record<string, number>;
+  /** How long the colours take to reach a new scoreMap, in ms */
+  fadeMs?: number;
   rankMap: Record<string, number>;
   onCountryClick?: (geoCode: string, geoName: string) => void;
   selectedCode: string | null;
@@ -62,6 +71,7 @@ export interface MapLibreMapProps {
 
 export function MapLibreMap({
   scoreMap,
+  fadeMs = 0,
   rankMap,
   onCountryClick,
   selectedCode,
@@ -79,17 +89,39 @@ export function MapLibreMap({
   const onCountryClickRef = useRef<((geoCode: string, geoName: string) => void) | undefined>(onCountryClick);
   useEffect(() => { onCountryClickRef.current = onCountryClick; }, [onCountryClick]);
 
-  // Apply feature states for all countries
+  // Colours: write the scores in the hidden fill, then fade to it
+  const fade = useRef({ showsAbove: false, frame: 0, written: { below: {}, above: {} } as Record<'below' | 'above', Record<string, number>> });
+  const fadeMsRef = useRef(fadeMs);
+  fadeMsRef.current = fadeMs;
   const applyScores = useCallback(() => {
     const map = mapRef.current;
     if (!map || !geojsonLoaded.current) return;
+    const state = fade.current;
+    const setOpacity = (value: number) => map.setPaintProperty(UPPER_FILL, 'fill-opacity', value);
 
+    // A fade still running ends at once: its fill becomes the starting point
+    cancelAnimationFrame(state.frame);
+    setOpacity(state.showsAbove ? 1 : 0);
+
+    const target = state.showsAbove ? 'below' : 'above';
+    const written = state.written[target];
     for (const [geoCode, score] of Object.entries(scoreMap)) {
-      map.setFeatureState(
-        { source: 'countries', id: geoCode },
-        { score }
-      );
+      if (written[geoCode] === score) continue;
+      written[geoCode] = score;
+      map.setFeatureState({ source: 'countries', id: geoCode }, { [target]: score });
     }
+    state.showsAbove = !state.showsAbove;
+
+    const duration = fadeMsRef.current;
+    let start: number | null = null;
+    const step = (now: number) => {
+      start ??= now;
+      const progress = duration > 0 ? Math.min(1, (now - start) / duration) : 1;
+      setOpacity(target === 'above' ? progress : 1 - progress);
+      if (progress < 1) state.frame = requestAnimationFrame(step);
+    };
+    if (duration > 0) state.frame = requestAnimationFrame(step);
+    else step(0);
   }, [scoreMap]);
 
   // Outline the selected country
@@ -144,8 +176,17 @@ export function MapLibreMap({
         type: 'fill',
         source: 'countries',
         filter: INHABITED,
-        paint: { 'fill-color': FILL_COLOR_EXPRESSION },
+        paint: { 'fill-color': fillColor('below') },
       }, firstLabel);
+
+      map.addLayer({
+        id: UPPER_FILL,
+        type: 'fill',
+        source: 'countries',
+        filter: INHABITED,
+        paint: { 'fill-color': fillColor('above'), 'fill-opacity': 0 },
+      }, firstLabel);
+      map.setPaintProperty(UPPER_FILL, 'fill-opacity-transition', { duration: 0 });
 
       // Borders in the ocean colour: a thin gap between countries rather than an outline
       map.addLayer({
@@ -235,7 +276,11 @@ export function MapLibreMap({
       }
     });
 
+    const colours = fade.current;
     return () => {
+      cancelAnimationFrame(colours.frame);
+      colours.showsAbove = false;
+      colours.written = { below: {}, above: {} };
       map.remove();
       mapRef.current = null;
       geojsonLoaded.current = false;

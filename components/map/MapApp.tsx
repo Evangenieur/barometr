@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigation } from '@/lib/context/NavigationContext';
 import { AppHeader, MENU_ID } from '@/components/layout/AppHeader';
 import { DomainSidebar } from '@/components/navigation/DomainSidebar';
@@ -76,7 +76,8 @@ function MapAppInner() {
   }, [nav.domainId, rightPanel]);
 
   // Computed maps
-  const scoreMap = computeScoreMap(nav.domainId, nav.indicatorId);
+  // Kept between renders: a new object would start the colour fade again
+  const scoreMap = useMemo(() => computeScoreMap(nav.domainId, nav.indicatorId), [nav.domainId, nav.indicatorId]);
 
   const rawValueMap = nav.indicatorId !== null
     ? computeRawValueMap(nav.indicatorId)
@@ -124,6 +125,14 @@ function MapAppInner() {
   // Past years: played when a map opens, once nothing covers it
   const isMapCovered = isMobileSidebarOpen || isMobileStatsOpen;
   const { status: historyStatus, timeline } = useTimeline(nav.domainId, nav.indicatorId, isMapCovered);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setReducedMotion(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
   const pastFrame = timeline && !timeline.isLatest ? timeline.frame : null;
   const historyNote = outlookYear !== null ? undefined
     : historyStatus === 'none' ? ui('noHistory', locale)
@@ -234,6 +243,7 @@ function MapAppInner() {
         <div className="flex-1 relative overflow-hidden">
           <MapLibreMap
             scoreMap={pastFrame?.scores ?? scoreMap}
+            fadeMs={reducedMotion ? 0 : timeline?.fadeMs ?? 300}
             rankMap={pastFrame ? {} : rankMap}
             yearOf={pastFrame ? (code) => pastFrame.valueYears[code] ?? pastFrame.year : undefined}
             onCountryClick={handleCountryClick}

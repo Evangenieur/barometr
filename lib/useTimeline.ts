@@ -10,6 +10,14 @@ const MIN_FRAME_MS = 110;
 const MAX_FRAME_MS = 900;
 /** The first year stays a little longer, so that it can be read */
 const FIRST_FRAME_MS = 900;
+/** Longest colour fade: with few years to show, each one then stays still for a moment */
+const MAX_FADE_MS = 600;
+/** Fade when a view opens, starts again or follows the slider */
+const JUMP_FADE_MS = 300;
+
+function stepMs(last: number): number {
+  return Math.min(MAX_FRAME_MS, Math.max(MIN_FRAME_MS, DURATION_MS / last));
+}
 
 export interface Timeline {
   frames: HistoryFrame[];
@@ -17,6 +25,8 @@ export interface Timeline {
   frame: HistoryFrame;
   isLatest: boolean;
   isPlaying: boolean;
+  /** Time for the colours to reach this year: they are blended on the way, the figures never are */
+  fadeMs: number;
   seek: (index: number) => void;
   /** Pauses, resumes, or starts again from the first year */
   toggle: () => void;
@@ -67,7 +77,7 @@ export function useTimeline(domainId: string | null, indicatorId: string | null,
   useEffect(() => {
     if (!isPlaying || hidden || last < 1) { startRef.current = null; return; }
     if (index >= last) { setPlaying(false); return; }
-    const step = Math.min(MAX_FRAME_MS, Math.max(MIN_FRAME_MS, DURATION_MS / last));
+    const step = stepMs(last);
     const now = performance.now();
     startRef.current ??= { time: now + (index === 0 ? Math.max(0, FIRST_FRAME_MS - step) : 0), index };
     const { time, index: from } = startRef.current;
@@ -93,5 +103,6 @@ export function useTimeline(domainId: string | null, indicatorId: string | null,
   if (!frames) return { status: 'error', timeline: null };
   const frame = frames[Math.min(index, last)];
   if (last < 1 || !frame) return { status: 'none', timeline: null };
-  return { status: 'ready', timeline: { frames, index, frame, isLatest: index >= last, isPlaying, seek, toggle } };
+  const fadeMs = isPlaying && index > 0 ? Math.min(MAX_FADE_MS, stepMs(last)) : JUMP_FADE_MS;
+  return { status: 'ready', timeline: { frames, index, frame, isLatest: index >= last, isPlaying, fadeMs, seek, toggle } };
 }
