@@ -11,9 +11,11 @@ import { BAND_COLORS, MAP_COLOR_STOPS } from '@/lib/scoring';
 import { countryName } from '@/lib/utils/countries';
 import { ui } from '@/lib/utils/i18n';
 import { currentView, keepView, stopWritingView } from '@/lib/mapView';
-import { MIN_ZOOM, boundsAround, cameraOf, constrainLat, initialZoom, lowestZoom } from '@/lib/mapMargins';
+import { MIN_ZOOM, boundsAround, cameraOf, constrainLat, freeSize, initialZoom, latOfY, lowestZoom, yOfLat } from '@/lib/mapMargins';
 import { OrientationContext, isLowScreen, quarterAt, quarterWhileTurning, restingBearing, toInterface, toScreen } from '@/lib/orientation';
 import { offsetIn, turnWith } from '@/lib/turnTransition';
+import { recorder } from '@/lib/replay/recorder';
+import type { Pilot } from '@/lib/replay/useReplay';
 import type { Quarter } from '@/lib/orientation';
 import type { Margins } from '@/lib/mapMargins';
 import type { Camera } from '@/lib/mapMemory';
@@ -92,6 +94,25 @@ function openOn(map: maplibregl.Map, bounds: Bounds, margins: Margins, quarter: 
   map.jumpTo(cameraOf(bounds, sizeOf(map.getContainer(), quarter), toInterface(margins, quarter)));
 }
 
+/** Tells the recorder where the map is, and the room the interface leaves it */
+function record(map: maplibregl.Map, quarter: Quarter): void {
+  const { lng, lat } = map.getCenter();
+  recorder.move(
+    performance.now(),
+    { x: lng / 360 + 0.5, y: yOfLat(lat), zoom: map.getZoom(), bearing: map.getBearing() },
+    freeSize(sizeOf(map.getContainer(), quarter), toInterface(paddingOf(map), quarter))
+  );
+}
+
+/** Time the map takes, during a replay, to follow a panel that opens */
+const PILOT_EASE_MS = 500;
+const halfTurn = (bearing: number) => bearing - Math.round(bearing / 360) * 360;
+/**
+ * On a screen that needs no turning, a map laid on its side is shown upright: the first degrees turn it
+ * as recorded, then it comes back straight as the quarter turn completes.
+ */
+const uprightBearing = (bearing: number) => 28.6 * Math.sin((2 * bearing * Math.PI) / 180);
+
 interface TooltipState {
   x: number;
   y: number;
@@ -128,6 +149,8 @@ export interface MapLibreMapProps {
   opensOn?: Bounds | null;
   /** Bearing it opens at */
   startBearing?: number;
+  /** Leads the map during a replay */
+  pilot?: Pilot | null;
   onMove?: (camera: Camera) => void;
   locale: Locale;
 }
@@ -151,6 +174,7 @@ export function MapLibreMap({
   startsAt = null,
   opensOn = null,
   startBearing = 0,
+  pilot = null,
   onMove,
   locale,
 }: MapLibreMapProps) {
@@ -248,6 +272,13 @@ export function MapLibreMap({
   const applyRef = useRef({ applyScores, applySelection });
   useEffect(() => { applyRef.current = { applyScores, applySelection }; }, [applyScores, applySelection]);
 
+  const pilotRef = useRef(pilot);
+  pilotRef.current = pilot;
+  /** Brought here by a replay: the address keeps the view of the link until the visitor moves the map */
+  const isLanded = useRef(false);
+  /** Margins to reach during a replay */
+  const pilotMargins = useRef<Margins | null>(null);
+
   /** Set until the map is drawn: the panels that open meanwhile must not move it elsewhere */
   const opening = useRef(opensOn);
 
@@ -284,6 +315,8 @@ export function MapLibreMap({
   }, [coveredShare, topRef, bottomRef, quarter, isLow, sideWidth]);
   const readMarginsRef = useRef(readMargins);
   useLayoutEffect(() => { readMarginsRef.current = readMargins; }, [readMargins]);
+
+  const turnPageRef = useRef<(next: Quarter) => void>(() => {});
 
   // Initialize map
   useEffect(() => {
@@ -328,7 +361,9 @@ export function MapLibreMap({
     if (startsAt) map.jumpTo(startsAt);
     else if (coveredShare > 0) map.jumpTo({ center: START_CENTER, zoom: ZOOM_UNDER_SHEET });
     else map.jumpTo(homeView(map.getContainer(), readMargins(), quarterRef.current));
+    record(map, quarterRef.current);
     map.on('move', () => {
+      if (!pilotRef.current) record(map, quarterRef.current);
       const { lng, lat } = map.getCenter();
       onMove?.({ center: [lng, lat], zoom: map.getZoom(), bearing: map.getBearing(), padding: paddingOf(map) });
     });
@@ -339,6 +374,8 @@ export function MapLibreMap({
       isPlaced = true;
       isHome.current = false;
       opening.current = null;
+      isLanded.current = false;
+      recorder.touch();
     };
     /** How things were when the fingers took the map */
     let before: { isHome: boolean; quarter: Quarter } | null = null;
@@ -352,6 +389,7 @@ export function MapLibreMap({
       const now = quarterRef.current;
       if (next !== now) turnWith(now, next, () => flushSync(() => turnRef.current.onTurn(next)));
     };
+    turnPageRef.current = turnPage;
 
     /** Once let go, a map that is almost straight ends up straight. false: it was where it had to be */
     const settle = (): boolean => {
@@ -383,9 +421,11 @@ export function MapLibreMap({
       turnPage(quarterWhileTurning(map.getBearing(), quarterRef.current));
     });
     map.on('moveend', (e) => {
+      if (pilotRef.current) return;
       placeByGesture(e);
-      if (opening.current || !(isPlaced || currentView())) return;
+      if (opening.current || isLanded.current || !(isPlaced || currentView())) return;
       if (before && settle()) return;
+      recorder.rest();
       const seen = quarterRef.current;
       keepView(boundsAround(map.getCenter(), map.getZoom(), sizeOf(map.getContainer(), seen), toInterface(paddingOf(map), seen)), map.getBearing());
     });
@@ -542,6 +582,11 @@ export function MapLibreMap({
     if (movedFor.current === reason && !opening.current) return;
     movedFor.current = reason;
     const padding = readMargins();
+    if (pilotRef.current) {
+      pilotMargins.current = padding;
+      wasCovered.current = coveredShare > 0;
+      return;
+    }
     const moveTo = (options: maplibregl.EaseToOptions) => {
       nextMargins.current = padding;
       map.easeTo({ padding, ...options });
@@ -563,8 +608,13 @@ export function MapLibreMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const follow = () => {
+    const follow = (e?: { type?: string }) => {
       const container = map.getContainer();
+      if (pilotRef.current) {
+        // A move of the replay itself changes nothing to the margins
+        if (!e || e.type !== 'moveend') pilotMargins.current = readMargins();
+        return;
+      }
       const padding = readMargins();
       const fitted = [quarter, container.clientWidth, container.clientHeight, ...Object.values(padding)].join();
       if (map.isMoving() || fitted === fittedTo.current) return;
@@ -581,7 +631,7 @@ export function MapLibreMap({
         map.jumpTo({ center });
       }
     };
-    const sizes = new ResizeObserver(follow);
+    const sizes = new ResizeObserver(() => follow());
     if (topRef.current) sizes.observe(topRef.current);
     if (bottomRef.current) sizes.observe(bottomRef.current);
     map.on('resize', follow);
@@ -594,6 +644,82 @@ export function MapLibreMap({
       map.off('moveend', follow);
     };
   }, [coveredShare, readMargins, topRef, bottomRef, quarter]);
+
+  // A replay leads the map: at each screen refresh, what the screen of the recording showed
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !pilot) return;
+    isHome.current = false;
+    opening.current = null;
+    map.stop();
+    let shown = '';
+    let margins = { from: paddingOf(map), to: paddingOf(map), since: -Infinity };
+    pilotMargins.current = margins.to = readMarginsRef.current();
+    margins.from = margins.to;
+    let ratio: { value: number; at: number } | null = null;
+    let frame = 0;
+    const step = () => {
+      frame = requestAnimationFrame(step);
+      const now = performance.now();
+      const { pose, frame: room } = pilot.now();
+      const { canTurn: isFree } = turnRef.current;
+      // Before the map moves: its limits depend on the side the interface is on
+      if (isFree) turnPageRef.current(quarterWhileTurning(halfTurn(pose.bearing), quarterRef.current));
+      const quarterNow = quarterRef.current;
+
+      const eased = () => {
+        const t = Math.min(1, (now - margins.since) / PILOT_EASE_MS);
+        const share = 1 - (1 - t) ** 3;
+        const of = (side: keyof Margins) => margins.from[side] + (margins.to[side] - margins.from[side]) * share;
+        return { top: of('top'), bottom: of('bottom'), left: of('left'), right: of('right') };
+      };
+      const wanted = pilotMargins.current;
+      if (wanted && wanted !== margins.to) {
+        if (Object.values(wanted).join() !== Object.values(margins.to).join()) margins = { from: eased(), to: wanted, since: now };
+        else margins.to = wanted;
+      }
+      const padding = eased();
+
+      // All that was visible there is visible here, whatever the shape of this screen
+      const here = freeSize(sizeOf(map.getContainer(), quarterNow), toInterface(margins.to, quarterNow));
+      const fit = Math.log2(Math.min(here.width / room.width, here.height / room.height));
+      const pace = ratio ? 1 - Math.exp(-(now - ratio.at) / (PILOT_EASE_MS / 4)) : 1;
+      ratio = { value: ratio ? ratio.value + (fit - ratio.value) * pace : fit, at: now };
+      if (Math.abs(fit - ratio.value) < 0.002) ratio.value = fit;
+
+      const camera = {
+        center: [(pose.x - 0.5) * 360, latOfY(pose.y)] as [number, number],
+        zoom: pose.zoom + ratio.value,
+        bearing: isFree || !pilot.turns ? halfTurn(pose.bearing) : uprightBearing(pose.bearing),
+      };
+      const next = [...camera.center, camera.zoom, camera.bearing, ...Object.values(padding)].map((n) => n.toFixed(5)).join();
+      if (next === shown) return;
+      shown = next;
+      nextMargins.current = padding;
+      map.jumpTo({ ...camera, padding });
+      nextMargins.current = null;
+    };
+    step();
+    return () => {
+      cancelAnimationFrame(frame);
+      if (mapRef.current !== map) return;
+      record(map, quarterRef.current);
+      const { landing } = pilot;
+      const side = quarterRef.current;
+      const padding = readMarginsRef.current();
+      if (!landing) {
+        // The visitor took over: the address holds the place they are at
+        keepView(boundsAround(map.getCenter(), map.getZoom(), sizeOf(map.getContainer(), side), toInterface(paddingOf(map), side)), map.getBearing());
+        return;
+      }
+      isLanded.current = true;
+      // The view of the link: most often where the map already is
+      const target = cameraOf(landing.bounds, sizeOf(map.getContainer(), side), toInterface(padding, side));
+      nextMargins.current = padding;
+      map.easeTo({ ...target, bearing: restingBearing(landing.bearing, turnRef.current.canTurn), padding, duration: PILOT_EASE_MS });
+      nextMargins.current = null;
+    };
+  }, [pilot]);
 
   // The phone itself is laid on its side, screen included: the map no longer has to be
   useEffect(() => {

@@ -1,13 +1,20 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { recorder } from '@/lib/replay/recorder';
 
 /** Shares the address of the current view: the phone's own share sheet, a copied link elsewhere */
 export function useShareLink() {
   const [isCopied, setIsCopied] = useState(false);
+  /** The link shows again what the visitor did while the years played */
+  const [hasMoves, setHasMoves] = useState(false);
 
   const share = useCallback(async () => {
-    const url = window.location.href;
+    const address = new URL(window.location.href);
+    // Without one, the address keeps the replay it came with
+    address.hash = recorder.hash() ?? address.hash;
+    setHasMoves(address.hash !== '');
+    const url = address.href;
     if (typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches) {
       try {
         await navigator.share({ url });
@@ -26,5 +33,5 @@ export function useShareLink() {
   }, []);
 
   const dismiss = useCallback(() => setIsCopied(false), []);
-  return { share, isCopied, dismiss };
+  return { share, isCopied, hasMoves, dismiss };
 }

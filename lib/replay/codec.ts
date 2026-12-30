@@ -182,7 +182,7 @@ function write({ start, frame, events, positions }: Recorded, tolerance: number)
     tick = key.tick;
     const { key: read, steps } = rounded(key, before);
     before = read;
-    out.signed(steps.zoom, 2);
+    out.signed(steps.zoom, 3);
     out.signed(steps.x, 5);
     out.signed(steps.y, 5);
     out.flag(steps.bearing !== 0);
@@ -240,7 +240,7 @@ export function decodeReplay(hash: string): Replay | null {
     let before: Pose = ORIGIN;
     const keys = Array.from({ length: input.natural(4) + 1 }, (_, i): Key => {
       if (i > 0) tick += input.natural(3) + 1;
-      const zoom = before.zoom + input.signed(2) * STEP.zoom;
+      const zoom = before.zoom + input.signed(3) * STEP.zoom;
       const unit = STEP.px / worldPx(zoom);
       const x = before.x + input.signed(5) * unit;
       const y = before.y + input.signed(5) * unit;

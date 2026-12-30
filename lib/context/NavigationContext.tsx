@@ -2,10 +2,11 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { openingView } from '@/lib/mapView';
+import { addressReplay, holdAddress, isAddressHeld } from '@/lib/replay/address';
 import { loadCatalog } from '@/lib/i18n/catalog';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
 import { ensureMix } from '@/lib/mix';
-import { navSearch, readNav, recallMap } from '@/lib/mapMemory';
+import { isSameNav, navSearch, readNav, recallMap } from '@/lib/mapMemory';
 import { marksOfCountry } from '@/lib/marks';
 import { ui } from '@/lib/utils/i18n';
 import type { NavState, Locale } from '@/lib/domains/types';
@@ -17,6 +18,8 @@ export interface NavigationContextValue {
   /** Domain, indicator and year at once */
   setView: (domainId: string | null, indicatorId: string | null, year: number | null) => void;
   setCountry: (geoCode: string | null) => void;
+  /** For a replay: no new entry in the history */
+  changeNav: (change: (nav: NavState) => NavState) => void;
   /** Written over the current address: no new entry in the history */
   setYear: (year: number | null) => void;
   /** Circles a figure of the open country, or takes its circle away; same address rule as the year */
@@ -80,7 +83,16 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
       return setLocale(readLocale(new URLSearchParams(window.location.search).get('lang')) ?? 'fr');
     };
     openingView();
-    void read().then(() => setReady(true));
+    const opened = read();
+    // The link holds the view a replay ends on: the page opens on the one it starts from
+    const memory = recallMap();
+    const isBack = memory !== null && isSameNav(memory.nav, readNav(window.location.search));
+    const replay = isAbout() || isBack ? null : addressReplay();
+    if (replay) {
+      holdAddress(true);
+      setNav(replay.start);
+    }
+    void opened.then(() => setReady(true));
     window.addEventListener('popstate', read);
     return () => window.removeEventListener('popstate', read);
   }, [setLocale]);
@@ -94,7 +106,7 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
 
   // Sync state → URL
   useEffect(() => {
-    if (!isReady) return;
+    if (!isReady || isAddressHeld()) return;
     const newUrl = window.location.pathname + navSearch(isAbout() ? null : nav, locale) + window.location.hash;
     if (shouldPushRef.current) {
       window.history.pushState(null, '', newUrl);
@@ -103,6 +115,8 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
       window.history.replaceState(null, '', newUrl);
     }
   }, [nav, locale, isReady]);
+
+  const changeNav = useCallback((change: (nav: NavState) => NavState) => setNav(change), []);
 
   const setDomain = useCallback((domainId: string | null) => {
     shouldPushRef.current = true;
@@ -146,7 +160,7 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
   }, []);
 
   return (
-    <NavigationContext.Provider value={{ nav, setDomain, setIndicator, setView, setCountry, setYear, toggleMark, setShowsValues, locale, setLocale, isReady }}>
+    <NavigationContext.Provider value={{ nav, setDomain, setIndicator, setView, setCountry, changeNav, setYear, toggleMark, setShowsValues, locale, setLocale, isReady }}>
       {children}
     </NavigationContext.Provider>
   );

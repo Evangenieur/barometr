@@ -60,6 +60,7 @@ export function MapTimeline({ timeline, reducedMotion, note, locale }: MapTimeli
       <YearDial frames={frames} index={index} onSeek={seek} turnMs={reducedMotion ? 0 : fadeMs} clock={clock} locale={locale}>
         <button
           onClick={toggle}
+          data-play
           aria-label={action}
           title={action}
           className={BUTTON}

@@ -17,6 +17,7 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   searchPlaceholder:{ fr: 'Rechercher un pays…',    en: 'Search a country…',      es: 'Buscar un país…'         },
   share:            { fr: 'Partager',                en: 'Share',                  es: 'Compartir'               },
   linkCopied:       { fr: 'Lien copié !',            en: 'Link copied!',           es: '¡Enlace copiado!'        },
+  linkCopiedMoves:  { fr: 'Lien copié, avec vos gestes', en: 'Link copied, with your moves', es: 'Enlace copiado, con tus gestos' },
   about:            { fr: 'À propos',                en: 'About',                  es: 'Acerca de'               },
   close:            { fr: 'Fermer',                  en: 'Close',                  es: 'Cerrar'                  },
   rank:             { fr: 'Rang',                    en: 'Rank',                   es: 'Rango'                   },

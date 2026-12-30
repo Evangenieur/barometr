@@ -42,7 +42,7 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
   menuButtonRef
 ) {
   const { locale } = useNavigation();
-  const { share, isCopied, dismiss } = useShareLink();
+  const { share, isCopied, hasMoves, dismiss } = useShareLink();
 
   const handleShare = async () => {
     await share();
@@ -87,7 +87,7 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
             <Info size={17} aria-hidden="true" />
           </button>
 
-          <button onClick={handleShare} className={action} aria-label={ui('share', locale)} title={ui('share', locale)}>
+          <button onClick={handleShare} data-keeps-replay className={action} aria-label={ui('share', locale)} title={ui('share', locale)}>
             <Share2 size={16} aria-hidden="true" />
           </button>
 
@@ -97,7 +97,7 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
 
       {isCopied && (
         <Toast
-          message={ui('linkCopied', locale)}
+          message={ui(hasMoves ? 'linkCopiedMoves' : 'linkCopied', locale)}
           type="success"
           duration={2000}
           onDismiss={dismiss}

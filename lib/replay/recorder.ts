@@ -13,6 +13,8 @@ const LONGEST_REST_MS = 1500;
 const MAX_MS = 90_000;
 /** A gesture started before the last year is followed to its end, this long at most */
 const LAST_GESTURE_MS = 2500;
+/** Without a move for that long, the map is at rest */
+const STILL_MS = 150;
 
 interface Tape {
   start: NavState;
@@ -42,6 +44,7 @@ export class Recorder {
   play(now: number, isFromStart: boolean, year: number, nav: NavState): void {
     if (isFromStart || !this.isOn || !this.tape) {
       if (!this.pose || !this.frame) return;
+      if (this.tape?.hasGesture) this.kept = this.tape;
       const start = { ...nav, year: isFromStart ? null : year };
       this.tape = { start, frame: this.frame, events: [], poses: [{ at: 0, pose: this.pose }], nav: start, hasGesture: false };
       this.lastAt = 0;
@@ -54,11 +57,16 @@ export class Recorder {
   /** The dial stopped, or was turned by hand */
   stop(now: number, year: number, isEnd: boolean): void {
     if (!this.isOn) return;
-    if (isEnd) { this.state = 'ending'; this.endsAt = now + LAST_GESTURE_MS; return; }
+    if (isEnd) {
+      this.state = now - this.movedAt < STILL_MS ? 'ending' : 'idle';
+      this.endsAt = now + LAST_GESTURE_MS;
+      return;
+    }
     this.add({ kind: 'year', year }, now);
     this.state = 'paused';
   }
   private endsAt = 0;
+  private movedAt = -Infinity;
 
   /** Brings the recording to this view, one action at a time */
   follow(now: number, nav: NavState): void {
@@ -72,6 +80,8 @@ export class Recorder {
     if (nav.countryCode !== tape.nav.countryCode) act({ kind: 'country', code: nav.countryCode });
     if ((nav.domainId !== tape.nav.domainId || nav.indicatorId !== tape.nav.indicatorId) && nav.year !== null) {
       act({ kind: 'view', domainId: nav.domainId, indicatorId: nav.indicatorId, year: nav.year });
+      // The other map opens on that year, and waits
+      this.state = 'paused';
     }
     if (nav.showsValues !== tape.nav.showsValues) act({ kind: 'values', shows: nav.showsValues });
     const changed = [...tape.nav.marks, ...nav.marks].filter((id) => tape.nav.marks.includes(id) !== nav.marks.includes(id));
@@ -80,6 +90,7 @@ export class Recorder {
 
   /** At each move of the map, whoever moves it */
   move(now: number, pose: Pose, frame: FrameSize): void {
+    this.movedAt = now;
     const before = this.pose;
     // The library brings the longitude back between -180 and 180, and the angle too
     this.pose = !before ? pose : {
@@ -112,12 +123,11 @@ export class Recorder {
   }
 
   /** What to add to the address after the # sign, null when there is nothing to show again */
-  hash(now: number): string | null {
+  hash(): string | null {
     if (this.tape?.hasGesture) this.kept = this.tape;
     const tape = this.kept;
     if (!tape) return null;
-    const length = Math.ceil(Math.max(tape === this.tape && this.state === 'playing' ? this.lastAt + now - this.lastNow : 0,
-      tape.poses[tape.poses.length - 1]!.at) / TICK_MS);
+    const length = Math.ceil(tape.poses[tape.poses.length - 1]!.at / TICK_MS);
     const recorded: Recorded = { start: tape.start, frame: tape.frame, events: tape.events, positions: everyTick(tape.poses, length) };
     return encodeReplay(recorded);
   }
@@ -136,8 +146,8 @@ export class Recorder {
   }
 }
 
-/** The map stays put between two moves, unless they follow each other closely */
-const SAME_GESTURE_MS = 90;
+/** The map stays put between two moves, unless they follow each other closely; a slow phone draws few of them */
+const SAME_GESTURE_MS = 250;
 
 function everyTick(poses: Tape['poses'], length: number): Pose[] {
   const positions: Pose[] = [];

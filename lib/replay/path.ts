@@ -17,7 +17,7 @@ const TILE_SIZE = 512;
 export const worldPx = (zoom: number): number => TILE_SIZE * 2 ** zoom;
 
 /** Steps the keys are written in: a position in screen pixels, a zoom, an angle */
-export const STEP = { px: 2, zoom: 1 / 32, bearing: 1 };
+export const STEP = { px: 2, zoom: 1 / 64, bearing: 0.5 };
 const DIMENSIONS = ['x', 'y', 'zoom', 'bearing'] as const;
 
 /** Slope at each key, null at the turns and rests, so that the curve never goes past a key (Fritsch–Carlson) */
