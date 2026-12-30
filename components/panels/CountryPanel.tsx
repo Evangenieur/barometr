@@ -371,7 +371,7 @@ export const CountryPanel = memo(function CountryPanel({
 
                 return (
                   // Rows out of sight are not laid out: their figures turn too while the years play
-                  <div key={definition.id} className={cn('[content-visibility:auto] [contain-intrinsic-height:auto_34px]', isExpanded && 'bg-base')}>
+                  <div key={definition.id} className={cn(isExpanded && 'bg-base')}>
                     <button
                       onClick={() => toggleDomain(definition.id)}
                       className={cn(
