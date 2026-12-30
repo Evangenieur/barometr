@@ -401,6 +401,7 @@ function MapAppInner() {
       isLatest={panelFrame === null}
       pastGlobal={nav.domainId === null ? panelFrame : null}
       globalNote={timeline ? globalNote(panelFrame !== null) : null}
+      isMapReady={isMapReady}
       onClose={closeCountryPanel}
       onFigureSelect={openFigure}
       onDomainSelect={openDomain}

@@ -144,6 +144,10 @@ export interface NavState {
   countryCode: string | null;
   /** Past year on the dial; null on the latest one */
   year: number | null;
+  /** Figures circled in the country panel, see lib/marks.ts */
+  marks: string[];
+  /** The circled rows were showing their values, not their ranks */
+  showsValues: boolean;
 }
 
 // ─── Domain registry ──────────────────────────────────────────────────────────
