@@ -54,6 +54,9 @@ function buildAggregates(): CountryAggregate[] {
   for (const domainMod of DOMAIN_REGISTRY.values()) {
     const { definition, seedData, seedDataPrev } = domainMod;
     if (!definition.active) continue;
+    // Below half of the domain, by weight, a score says more about the gaps than about the country
+    // (North Korea came first in health on its hospital beds alone)
+    const minWeight = definition.indicators.reduce((sum, i) => sum + i.weight, 0) / 2;
 
     // ── Current year ──
     for (const row of seedData) {
@@ -99,7 +102,7 @@ function buildAggregates(): CountryAggregate[] {
         totalWeight += indicator.weight;
       }
 
-      if (totalWeight > 0) {
+      if (totalWeight >= minWeight) {
         entry.domainScores[definition.id] = Math.round(weightedSum / totalWeight);
       }
     }

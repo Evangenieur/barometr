@@ -154,7 +154,7 @@ export function CountryPanel({
 
         {DOMAIN_GROUPS.map((group) => {
           const domains = (domainsByGroup.get(group.id) ?? []).filter(
-            (mod) => aggregate.domainScores[mod.definition.id] !== undefined
+            (mod) => mod.definition.indicators.some((ind) => aggregate.indicatorScores[ind.id] !== undefined)
           );
           if (domains.length === 0) return null;
 
@@ -162,7 +162,7 @@ export function CountryPanel({
             <section key={group.id} className="py-2 border-b border-border-subtle last:border-b-0">
               <h3 className="px-4 py-1 text-xs text-text-muted">{getGroupLabel(group.id, locale)}</h3>
               {domains.map(({ definition }) => {
-                const domainScore = aggregate.domainScores[definition.id]!;
+                const domainScore = aggregate.domainScores[definition.id];
                 const isActive = activeDomainId === definition.id;
                 const isExpanded = expandedDomains.has(definition.id);
                 const domainPosition = display === 'rank' ? getCountryRank(countryCode, definition.id) : null;
@@ -179,10 +179,17 @@ export function CountryPanel({
                     >
                       <DomainIcon definition={definition} size={15} className="text-text-muted flex-shrink-0" />
                       <span className={cn('flex-1 min-w-0 truncate', isActive && 'font-medium')}>{t(definition.label, locale)}</span>
-                      <ScoreBar score={domainScore} className={cn('flex-shrink-0', domainPosition ? 'w-[28px]' : 'w-[48px]')} />
-                      <span className={cn('text-right font-semibold text-text-primary tabular-nums flex-shrink-0', domainPosition ? 'w-[62px]' : 'w-[24px]')}>
-                        {domainPosition ? <Rank position={domainPosition} locale={locale} /> : domainScore}
-                      </span>
+                      {domainScore === undefined ? (
+                        // Too few figures for a score: the ones we have stay readable below
+                        <span className="text-2xs text-text-muted flex-shrink-0">{ui('partialData', locale)}</span>
+                      ) : (
+                        <>
+                          <ScoreBar score={domainScore} className={cn('flex-shrink-0', domainPosition ? 'w-[28px]' : 'w-[48px]')} />
+                          <span className={cn('text-right font-semibold text-text-primary tabular-nums flex-shrink-0', domainPosition ? 'w-[62px]' : 'w-[24px]')}>
+                            {domainPosition ? <Rank position={domainPosition} locale={locale} /> : domainScore}
+                          </span>
+                        </>
+                      )}
                       <TrendBadge trend={aggregate.domainTrends[definition.id] ?? 'nodata'} locale={locale} />
                     </button>
 

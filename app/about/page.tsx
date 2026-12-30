@@ -40,8 +40,8 @@ const ABOUT_TEXT: Record<string, Record<Locale, string>> = {
     es: 'Datos brutos',
   },
   step01Desc: {
-    fr: 'Les indicateurs bruts proviennent de sources officielles : IMF, OCDE, OMS, Banque Mondiale, Transparency International, RSF. Les valeurs dont la source publiée n’a pas été retrouvée sont exclues du site et des scores. Les estimations et prévisions du FMI affichées par pays sont hors score, sauf l’inflation, dont le score utilise l’estimation de l’année en cours.',
-    en: 'Raw indicators come from official sources: IMF, OECD, WHO, World Bank, Transparency International, RSF. Values we could not trace to a published source are left out of the site and the scores. The IMF estimates and forecasts shown per country are not part of the score, except inflation, which is scored on the current-year estimate.',
+    fr: 'Les indicateurs bruts proviennent de sources officielles : IMF, OCDE, OMS, Banque Mondiale, Transparency International, RSF. Les valeurs dont la source publiée n’a pas été retrouvée sont exclues du site et des scores. Les estimations et prévisions du FMI ont leur propre score et n’entrent pas dans le score global, sauf l’inflation, dont le score utilise l’estimation de l’année en cours.',
+    en: 'Raw indicators come from official sources: IMF, OECD, WHO, World Bank, Transparency International, RSF. Values we could not trace to a published source are left out of the site and the scores. The IMF estimates and forecasts have their own score and are not part of the global score, except inflation, which is scored on the current-year estimate.',
     es: 'Los indicadores brutos provienen de fuentes oficiales: FMI, OCDE, OMS, Banco Mundial, Transparency International, RSF. Los valores cuya fuente publicada no se ha encontrado quedan fuera del sitio y de las puntuaciones. Las estimaciones y previsiones del FMI por país no cuentan en la puntuación, salvo la inflación, puntuada con la estimación del año en curso.',
   },
   step02Title: {
@@ -60,8 +60,8 @@ const ABOUT_TEXT: Record<string, Record<Locale, string>> = {
     es: 'Agregación ponderada',
   },
   step03Desc: {
-    fr: "Les scores d'indicateurs sont agrégés en score de domaine selon leur poids relatif. Les domaines sont moyennés pour le score global.",
-    en: 'Indicator scores are aggregated into domain scores by their relative weight. Domains are averaged to produce the global score.',
+    fr: "Les scores d'indicateurs sont agrégés en score de domaine selon leur poids relatif, à condition que le pays ait au moins la moitié des données du domaine. Les domaines sont moyennés pour le score global, qui demande au moins 60 % des domaines.",
+    en: 'Indicator scores are aggregated into domain scores by their relative weight, provided the country has at least half of the domain’s data. Domains are averaged to produce the global score, which needs at least 60% of the domains.',
     es: 'Las puntuaciones de indicadores se agregan en puntuaciones de dominio según su peso relativo. Los dominios se promedian para obtener la puntuación global.',
   },
   scoreWeatherTitle: {

@@ -59,6 +59,7 @@ export const UI_LABELS: Record<string, Record<Locale, string>> = {
   showAs:           { fr: 'Afficher les indicateurs en', en: 'Show indicators as',  es: 'Mostrar los indicadores en' },
   outlook:          { fr: 'Estimations et prévisions', en: 'Estimates and forecasts', es: 'Estimaciones y previsiones' },
   outlookNote:      { fr: 'Hors score global, sauf l’inflation 2026. e : estimation, p : prévision.', en: 'Not part of the global score, except 2026 inflation. e: estimate, f: forecast.', es: 'Fuera de la puntuación global, salvo la inflación de 2026. e: estimación, p: previsión.' },
+  partialData:      { fr: 'données partielles',      en: 'partial data',           es: 'datos parciales'         },
   outlookScore:     { fr: 'Score de conjoncture (/100)', en: 'Outlook score (/100)', es: 'Puntuación de coyuntura (/100)' },
   outlookYear:      { fr: 'Année affichée',          en: 'Year shown',             es: 'Año mostrado'            },
   outlookMap:       { fr: 'Voir la carte et le classement', en: 'See the map and the ranking', es: 'Ver el mapa y la clasificación' },

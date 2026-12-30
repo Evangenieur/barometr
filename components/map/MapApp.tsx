@@ -21,7 +21,7 @@ import { OutlookYearFilter } from '@/components/ui/OutlookYearFilter';
 import { getDomain } from '@/lib/domains/registry';
 import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
 import type { OutlookYear } from '@/lib/outlook';
-import { BarChart3, Menu } from 'lucide-react';
+import { Menu, Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { t, ui } from '@/lib/utils/i18n';
 
@@ -177,7 +177,7 @@ function MapAppInner() {
   );
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-void">
+    <div className="h-app flex flex-col overflow-hidden bg-void">
       <AppHeader />
 
       <div className="flex flex-1 overflow-hidden relative">
@@ -205,7 +205,7 @@ function MapAppInner() {
             {...(activeIndicator ? { indicator: activeIndicator } : {})}
           />
 
-          <div className="absolute bottom-4 left-4 z-10 flex flex-col gap-2">
+          <div className="absolute bottom-[calc(1rem+var(--bottom-clear))] left-4 z-10 flex flex-col gap-2">
             {/* The stats panel has its own */}
             {yearFilter && <div className={cn(rightPanel === 'stats' && 'lg:hidden')}>{yearFilter}</div>}
             <MapLegend
@@ -220,21 +220,28 @@ function MapAppInner() {
             <button
               className={cn(mapButton, 'hidden lg:flex absolute top-4 right-4 z-10')}
               onClick={() => setRightPanel('stats')}
-              aria-label={ui('worldStats', locale)}
-              title={ui('worldStats', locale)}
+              aria-label={ui('fullRanking', locale)}
+              title={ui('fullRanking', locale)}
             >
-              <BarChart3 size={20} aria-hidden="true" />
+              <Trophy size={20} aria-hidden="true" />
             </button>
           )}
 
-          <div className="absolute bottom-4 right-4 z-10 flex flex-col gap-2">
-            <button className={cn(mapButton, 'lg:hidden')} onClick={() => setMobileStatsOpen(true)} aria-label={ui('worldStats', locale)}>
-              <BarChart3 size={20} aria-hidden="true" />
-            </button>
-            <button className={cn(mapButton, 'md:hidden')} onClick={() => setMobileSidebarOpen((v) => !v)} aria-label={ui('openNav', locale)}>
-              <Menu size={20} aria-hidden="true" />
-            </button>
-          </div>
+          <button
+            className={cn(mapButton, 'md:hidden absolute top-4 left-4 z-10')}
+            onClick={() => setMobileSidebarOpen((v) => !v)}
+            aria-label={ui('openNav', locale)}
+          >
+            <Menu size={20} aria-hidden="true" />
+          </button>
+
+          <button
+            className={cn(mapButton, 'lg:hidden absolute bottom-[calc(1rem+var(--bottom-clear))] right-4 z-10')}
+            onClick={() => setMobileStatsOpen(true)}
+            aria-label={ui('fullRanking', locale)}
+          >
+            <Trophy size={20} aria-hidden="true" />
+          </button>
         </div>
 
         {/* Right panel — single slot, same width */}
@@ -269,7 +276,7 @@ function MapAppInner() {
 
         {/* Mobile country panel — full-screen overlay */}
         {nav.countryCode !== null && nav.countryName !== null && (
-          <div className="lg:hidden fixed inset-0 z-40 bg-surface flex flex-col animate-slide-in-right">
+          <div className="lg:hidden fixed inset-0 z-40 bg-surface flex flex-col [&_.overflow-y-auto]:pb-[var(--bottom-clear)] animate-slide-in-right">
             <CountryPanel
               countryCode={nav.countryCode}
               countryName={nav.countryName}
@@ -294,14 +301,14 @@ function MapAppInner() {
 
         {/* Mobile stats panel — full-screen overlay */}
         {isMobileStatsOpen && (
-          <div className="lg:hidden fixed inset-0 z-40 bg-surface flex flex-col animate-slide-in-right">
+          <div className="lg:hidden fixed inset-0 z-40 bg-surface flex flex-col [&_.overflow-y-auto]:pb-[var(--bottom-clear)] animate-slide-in-right">
             {renderStats(() => setMobileStatsOpen(false), () => setMobileStatsOpen(false))}
           </div>
         )}
 
         {/* Mobile left panel */}
         {isMobileSidebarOpen && (
-          <div className="md:hidden fixed inset-y-0 left-0 z-40 w-[300px] max-w-[85vw] bg-surface border-r border-border-default animate-slide-in-left flex flex-col">
+          <div className="md:hidden fixed inset-y-0 left-0 z-40 w-[300px] max-w-[85vw] pb-[var(--bottom-clear)] bg-surface border-r border-border-default animate-slide-in-left flex flex-col">
             <PanelHeader title={ui('domains', locale)} onClose={() => setMobileSidebarOpen(false)} locale={locale} />
             <DomainSidebar
               activeDomainId={nav.domainId}
