@@ -19,7 +19,7 @@ export interface RankEntry {
 interface CountryRankingListProps {
   entries: RankEntry[];
   activeCountryCode: string | null;
-  onCountrySelect: (geoCode: string, geoName: string) => void;
+  onCountrySelect: (geoCode: string) => void;
   locale: Locale;
 }
 
@@ -32,7 +32,7 @@ export function CountryRankingList({ entries, activeCountryCode, onCountrySelect
         return (
           <li key={entry.geoCode} className="flex items-stretch">
             <button
-              onClick={() => onCountrySelect(entry.geoCode, entry.geoName)}
+              onClick={() => onCountrySelect(entry.geoCode)}
               className={cn(
                 'flex-1 min-w-0 h-[32px] flex items-center gap-2 ps-4 pe-1 text-start text-sm transition-colors duration-100',
                 isActive ? 'bg-accent-blue-dim/40 text-text-primary' : 'text-text-secondary hover:bg-elevated hover:text-text-primary',

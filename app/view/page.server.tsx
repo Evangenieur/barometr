@@ -14,7 +14,7 @@ export { default } from '../page';
 export async function generateMetadata({ searchParams }: { searchParams: ShareParams }): Promise<Metadata> {
   const locale = readLocale(typeof searchParams.lang === 'string' ? searchParams.lang : null) ?? 'fr';
   await loadCatalog(locale);
-  const view = readShareView(searchParams);
+  const view = await readShareView(searchParams);
   const { title, description } = describeShareView(view);
   const images = [{ url: shareImagePath(view), width: 1200, height: 630, alt: title, type: 'image/png' }];
   return {

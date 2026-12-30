@@ -53,7 +53,7 @@ interface GlobalStatsPanelProps {
   locale: Locale;
   rankedCountries: RankedCountry[];
   activeCountryCode: string | null;
-  onCountrySelect: (geoCode: string, geoName: string) => void;
+  onCountrySelect: (geoCode: string) => void;
   activeDomainId: string | null;
   activeIndicatorId: string | null;
   /** Years behind the figures, when the map shows a past one */
@@ -197,7 +197,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
 interface ExtremeProps {
   label: string;
   country: RankedCountry | undefined;
-  onSelect: (geoCode: string, geoName: string) => void;
+  onSelect: (geoCode: string) => void;
   locale: Locale;
 }
 
@@ -205,7 +205,7 @@ function Extreme({ label, country, onSelect, locale }: ExtremeProps) {
   if (!country) return null;
   return (
     <button
-      onClick={() => onSelect(country.geoCode, country.geoName)}
+      onClick={() => onSelect(country.geoCode)}
       className="px-4 py-2.5 text-start hover:bg-elevated transition-colors min-w-0"
     >
       <span className="block text-xs text-text-muted mb-1">{label}</span>

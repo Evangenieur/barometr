@@ -10,7 +10,7 @@ export interface NavigationContextValue {
   nav: NavState;
   setDomain: (domainId: string | null) => void;
   setIndicator: (indicatorId: string | null) => void;
-  setCountry: (geoCode: string | null, geoName: string | null) => void;
+  setCountry: (geoCode: string | null) => void;
   locale: Locale;
   setLocale: (locale: Locale) => void;
   /** false until the address is read and its language downloaded */
@@ -47,27 +47,25 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     domainId: null,
     indicatorId: null,
     countryCode: null,
-    countryName: null,
   });
 
   // Track whether the next URL update should push a new history entry
   const shouldPushRef = useRef(false);
 
-  // Read initial state from URL
+  // Read the state from the URL: when the page opens, and when Back or Forward changes the address
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const domainId    = params.get('domain');
-    const indicatorId = params.get('indicator');
-    const countryCode = params.get('country');
-    const countryName = params.get('name');
-    const lang        = readLocale(params.get('lang'));
-    setNav({
-      domainId:    domainId    ?? null,
-      indicatorId: indicatorId ?? null,
-      countryCode: countryCode ?? null,
-      countryName: countryName ?? null,
-    });
-    void setLocale(lang ?? 'fr').then(() => setReady(true));
+    const read = () => {
+      const params = new URLSearchParams(window.location.search);
+      setNav({
+        domainId:    params.get('domain'),
+        indicatorId: params.get('indicator'),
+        countryCode: params.get('country'),
+      });
+      return setLocale(readLocale(params.get('lang')) ?? 'fr');
+    };
+    void read().then(() => setReady(true));
+    window.addEventListener('popstate', read);
+    return () => window.removeEventListener('popstate', read);
   }, [setLocale]);
 
   useEffect(() => {
@@ -84,7 +82,6 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     if (nav.domainId    !== null) params.set('domain',    nav.domainId);
     if (nav.indicatorId !== null) params.set('indicator', nav.indicatorId);
     if (nav.countryCode !== null) params.set('country',   nav.countryCode);
-    if (nav.countryName !== null) params.set('name',      nav.countryName);
     if (locale !== 'fr')          params.set('lang',      locale);
     const search = params.toString();
     const newUrl = window.location.pathname + (search ? '?' + search : '') + window.location.hash;
@@ -109,9 +106,9 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     setNav((prev) => ({ ...prev, indicatorId }));
   }, []);
 
-  const setCountry = useCallback((geoCode: string | null, geoName: string | null) => {
+  const setCountry = useCallback((geoCode: string | null) => {
     shouldPushRef.current = true;
-    setNav((prev) => ({ ...prev, countryCode: geoCode, countryName: geoName }));
+    setNav((prev) => ({ ...prev, countryCode: geoCode }));
   }, []);
 
   return (

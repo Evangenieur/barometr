@@ -17,7 +17,7 @@ interface Country {
 
 interface SearchInputProps {
   countries: Country[];
-  onSelect: (geoCode: string, geoName: string) => void;
+  onSelect: (geoCode: string) => void;
   placeholder?: string;
 }
 
@@ -46,8 +46,8 @@ export function SearchInput({ countries, onSelect, placeholder }: SearchInputPro
         .slice(0, 6)
     : [];
 
-  const handleSelect = useCallback((code: string, name: string) => {
-    onSelect(code, name);
+  const handleSelect = useCallback((code: string) => {
+    onSelect(code);
     setQuery('');
     setOpen(false);
     setActiveIndex(-1);
@@ -64,7 +64,7 @@ export function SearchInput({ countries, onSelect, placeholder }: SearchInputPro
     } else if (e.key === 'Enter' && activeIndex >= 0) {
       e.preventDefault();
       const country = filtered[activeIndex];
-      if (country) handleSelect(country.geoCode, country.geoName);
+      if (country) handleSelect(country.geoCode);
     } else if (e.key === 'Escape') {
       setQuery('');
       setOpen(false);
@@ -158,7 +158,7 @@ export function SearchInput({ countries, onSelect, placeholder }: SearchInputPro
               )}
               onMouseDown={(e) => {
                 e.preventDefault();
-                handleSelect(country.geoCode, country.geoName);
+                handleSelect(country.geoCode);
               }}
               onMouseEnter={() => setActiveIndex(i)}
             >

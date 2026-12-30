@@ -85,6 +85,7 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   currentPrices:    { fr: 'Prix courants, inflation comprise.', en: 'Current prices, inflation included.', es: 'Precios corrientes, inflación incluida.' },
   noHistory:        { fr: 'Pas d’historique comparable', en: 'No comparable history', es: 'Sin historial comparable' },
   historyError:     { fr: 'Historique non chargé',   en: 'History not loaded',     es: 'Historial no cargado'    },
+  retry:            { fr: 'Réessayer',                en: 'Try again',              es: 'Reintentar'              },
   latestFigures:    { fr: 'Derniers chiffres publiés', en: 'Latest published figures',  es: 'Últimos datos publicados' },
   loading:          { fr: 'Chargement…',             en: 'Loading…',               es: 'Cargando…'               },
   enlarge:          { fr: 'Agrandir le panneau',     en: 'Enlarge the panel',      es: 'Ampliar el panel'        },

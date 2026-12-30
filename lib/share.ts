@@ -3,15 +3,19 @@
  * The texts of its language must be there first: await loadCatalog(readLocale(lang) ?? 'fr').
  * Ids that the site does not know are ignored, and no text is taken from the URL.
  */
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import {
   AGGREGATE_DATA,
   computeDomainStats,
   computeGlobalStats,
   computeIndicatorStats,
-  getCountryRank,
+  computeScoreMap,
   getRankedCountries,
 } from '@/lib/aggregate';
 import { getDomain } from '@/lib/domains/registry';
+import { loadFrames, setSeriesReader } from '@/lib/history';
+import type { HistoryFrame, SeriesFile } from '@/lib/history';
 import { WEATHER_CONFIG, getWeatherBand } from '@/lib/scoring';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
 import { countryName } from '@/lib/utils/countries';
@@ -29,6 +33,10 @@ export interface ShareView {
   context: string | null;
   domainId: string | null;
   indicatorId: string | null;
+  /** Year in the link, when it is not the latest */
+  year: number | null;
+  /** Score of each country, -1 without data */
+  scores: Record<string, number>;
   /** World average score */
   average: number;
   /** Countries that have a figure */
@@ -52,6 +60,23 @@ export interface ShareView {
 }
 
 const TOP = 3;
+
+setSeriesReader(async (id) => JSON.parse(await readFile(join(process.cwd(), `public/history/${id}.json`), 'utf8')) as SeriesFile);
+
+/** Figures of the year in the link; null for the latest year, an unknown one, or a view without a past */
+async function readPast(year: string | undefined, domainId: string | null, indicatorId: string | null): Promise<HistoryFrame | null> {
+  if (year === undefined || !/^\d{4}$/.test(year)) return null;
+  try {
+    return (await loadFrames(domainId, indicatorId)).slice(0, -1).find((frame) => frame.year === Number(year)) ?? null;
+  } catch {
+    return null; // the link still shows the latest figures
+  }
+}
+
+function averageScore(scores: Record<string, number>): number {
+  const known = Object.values(scores).filter((score) => score !== -1);
+  return Math.round(known.reduce((sum, score) => sum + score, 0) / known.length);
+}
 
 /** '2026', 'déc. 2026', or '2021–2026' when the figures date from several years */
 function periodRange(periods: string[], locale: Locale): string | null {
@@ -79,7 +104,7 @@ function scoreOf(agg: CountryAggregate, domain?: DomainDefinition, indicator?: I
   return agg.globalScore === -1 ? null : agg.globalScore;
 }
 
-export function readShareView(params: ShareParams): ShareView {
+export async function readShareView(params: ShareParams): Promise<ShareView> {
   const get = (key: string) => (typeof params[key] === 'string' ? params[key] : undefined);
   const locale = readLocale(get('lang')) ?? 'fr';
   const domain = getDomain(get('domain') ?? '')?.definition;
@@ -87,8 +112,12 @@ export function readShareView(params: ShareParams): ShareView {
   const domainId = domain?.id ?? null;
   const indicatorId = indicator?.id ?? null;
 
-  const ranked = getRankedCountries(domainId, indicatorId);
-  const average = indicator
+  const past = await readPast(get('year'), domainId, indicatorId);
+
+  const ranked = getRankedCountries(domainId, indicatorId, past ?? undefined);
+  const average = past
+    ? averageScore(past.scores)
+    : indicator
     ? computeIndicatorStats(indicator.id)?.avgScore
     : domain
     ? computeDomainStats(domain.id)?.avgScore
@@ -97,30 +126,38 @@ export function readShareView(params: ShareParams): ShareView {
   const aggregate = AGGREGATE_DATA.find((a) => a.geoCode === get('country'));
   const ids = indicator ? [indicator.id] : domain ? domain.indicators.map((i) => i.id) : null;
   const rankedCodes = new Set(ranked.map((c) => c.geoCode));
-  const periods = (aggregate ? [aggregate] : AGGREGATE_DATA.filter((a) => rankedCodes.has(a.geoCode)))
-    .flatMap((a) => periodsOf(a, ids));
+  const shown = aggregate ? [aggregate] : AGGREGATE_DATA.filter((a) => rankedCodes.has(a.geoCode));
+  const periods = past
+    ? shown.flatMap((a) => (past.valueYears[a.geoCode] === undefined ? [] : [String(past.valueYears[a.geoCode])]))
+    : shown.flatMap((a) => periodsOf(a, ids));
+  const period = periodRange(periods, locale);
+  const label = indicator ? t(indicator.label, locale) : domain ? t(domain.label, locale) : ui('globalScore', locale);
 
-  const rawValue = aggregate && indicator ? aggregate.rawValues[indicator.id] : undefined;
+  const rawValue = !aggregate || !indicator ? undefined : past ? past.rawValues[aggregate.geoCode] : aggregate.rawValues[indicator.id];
+  const pastScore = aggregate && past ? past.scores[aggregate.geoCode] ?? -1 : -1;
   const isTopShared = ranked[TOP]?.rank === 1;
 
   return {
     locale,
-    label: indicator ? t(indicator.label, locale) : domain ? t(domain.label, locale) : ui('globalScore', locale),
+    label: past ? `${label} (${past.year})` : label,
     context: indicator && domain ? t(domain.label, locale) : null,
     domainId,
     indicatorId,
+    year: past?.year ?? null,
+    scores: past?.scores ?? computeScoreMap(domainId, indicatorId),
     average: average ?? 0,
     total: ranked.length,
-    period: periodRange(periods, locale),
+    // Said by the label already when it is that year
+    period: past && period === String(past.year) ? null : period,
     country: aggregate
       ? {
           code: aggregate.geoCode,
           name: countryName(aggregate.geoCode, aggregate.geoName, locale),
-          score: scoreOf(aggregate, domain, indicator),
-          rank: getCountryRank(aggregate.geoCode, domainId, indicatorId)?.rank ?? null,
+          score: past ? (pastScore === -1 ? null : pastScore) : scoreOf(aggregate, domain, indicator),
+          rank: ranked.find((c) => c.geoCode === aggregate.geoCode)?.rank ?? null,
           value: rawValue !== undefined && indicator ? withUnit(rawValue, indicator, locale) : null,
-          provisional: indicator !== undefined && aggregate.provisional.includes(indicator.id),
-          hasFigures: (ids ?? Object.keys(aggregate.rawValues)).some((id) => aggregate.rawValues[id] !== undefined),
+          provisional: !past && indicator !== undefined && aggregate.provisional.includes(indicator.id),
+          hasFigures: !past && (ids ?? Object.keys(aggregate.rawValues)).some((id) => aggregate.rawValues[id] !== undefined),
         }
       : null,
     top: isTopShared
@@ -175,11 +212,12 @@ export function describeShareView(view: ShareView): { title: string; description
 }
 
 /** Address of the image for a view; only the parameters that change it are kept */
-export function shareImagePath({ locale, domainId, indicatorId, country }: ShareView): string {
+export function shareImagePath({ locale, domainId, indicatorId, year, country }: ShareView): string {
   const params = new URLSearchParams();
   if (country) params.set('country', country.code);
   if (domainId !== null) params.set('domain', domainId);
   if (indicatorId !== null) params.set('indicator', indicatorId);
+  if (year !== null) params.set('year', String(year));
   if (locale !== 'fr') params.set('lang', locale);
   const query = params.toString();
   return `/og/${query ? `?${query}` : ''}`;

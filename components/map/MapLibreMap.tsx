@@ -72,7 +72,7 @@ export interface MapLibreMapProps {
   /** How long the colours take to reach a new scoreMap, in ms */
   fadeMs?: number;
   rankMap: Record<string, number>;
-  onCountryClick?: (geoCode: string, geoName: string) => void;
+  onCountryClick?: (geoCode: string) => void;
   selectedCode: string | null;
   /** Share of the map's height under a sheet: a country chosen meanwhile is brought above it */
   coveredShare?: number;
@@ -101,7 +101,7 @@ export function MapLibreMap({
   const geojsonLoaded = useRef(false);
 
   // Ref to keep the click handler up-to-date without re-registering it
-  const onCountryClickRef = useRef<((geoCode: string, geoName: string) => void) | undefined>(onCountryClick);
+  const onCountryClickRef = useRef<((geoCode: string) => void) | undefined>(onCountryClick);
   useEffect(() => { onCountryClickRef.current = onCountryClick; }, [onCountryClick]);
 
   // Colours: write the scores in the hidden fill, then fade to it
@@ -284,10 +284,8 @@ export function MapLibreMap({
       const feature = e.features[0];
       if (!feature) return;
       const id = feature.id as string | undefined;
-      const props = feature.properties as Record<string, unknown> | undefined;
-      const name = (props?.['name'] ?? props?.['ADMIN'] ?? props?.['NAME'] ?? '') as string;
-      if (id && name) {
-        onCountryClickRef.current?.(id, name);
+      if (id) {
+        onCountryClickRef.current?.(id);
         setTooltip(null);
       }
     });

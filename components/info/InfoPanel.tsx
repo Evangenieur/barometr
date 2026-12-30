@@ -68,7 +68,7 @@ export default function InfoPanel({ view, domainId, indicatorId, countryCode, on
               tabIndex={tab === id ? 0 : -1}
               onClick={() => setTab(id)}
               className={cn(
-                'min-h-[36px] px-2 pb-2 pt-1 text-sm leading-tight text-center transition-colors',
+                'min-h-[36px] px-2 pb-2 pt-1 text-sm lg:text-xs leading-tight text-center transition-colors',
                 tab === id ? 'text-text-primary font-semibold' : 'text-text-muted hover:text-text-primary'
               )}
             >
