@@ -23,6 +23,7 @@ const pensionsModule: DomainModule = {
         description: {
           fr: 'Pension nette d\'un salarié au salaire moyen ayant eu une carrière complète, en % de son dernier salaire net (OCDE)',
           en: 'Net pension of an average earner after a full career, as % of net pre-retirement earnings (OECD)',
+          es: 'Pensión neta de un asalariado con sueldo medio y carrera completa, en % de su último salario neto (OCDE)',
         },
         unit: 'percent',
         unitLabel: { fr: '% du salaire', en: '% of salary', es: '% del salario' },
@@ -38,6 +39,7 @@ const pensionsModule: DomainModule = {
         description: {
           fr: "Nombre de personnes âgées de 65 ans et plus pour 100 personnes en âge de travailler (15-64 ans), indicateur de pression sur les retraites",
           en: 'Number of people aged 65 and over per 100 working-age people (15-64), an indicator of pension system pressure',
+          es: 'Número de personas de 65 años o más por cada 100 en edad de trabajar (15-64 años), indicador de la presión sobre las pensiones',
         },
         unit: 'percent',
         unitLabel: { fr: '%', en: '%', es: '%' },
@@ -53,6 +55,7 @@ const pensionsModule: DomainModule = {
         description: {
           fr: "Total des actifs financiers gérés par les fonds de pension (retraite par capitalisation) rapporté au PIB",
           en: 'Total financial assets managed by pension funds (funded pension schemes) as a share of GDP',
+          es: 'Total de activos financieros gestionados por los fondos de pensiones (capitalización) en relación con el PIB',
         },
         unit: 'percent',
         unitLabel: { fr: '% PIB', en: '% GDP', es: '% PIB' },

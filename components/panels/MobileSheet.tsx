@@ -11,12 +11,14 @@ const DRAG_PX = 30;
 
 interface MobileSheetProps {
   label: string;
+  /** Share of the map covered at first */
+  share?: number;
   children: ReactNode;
   locale: Locale;
 }
 
 /** Floats over the bottom of the map: the year dial and part of the map stay in view and in use */
-export function MobileSheet({ label, children, locale }: MobileSheetProps) {
+export function MobileSheet({ label, share = SHEET_SHARE, children, locale }: MobileSheetProps) {
   const [isLarge, setLarge] = useState(false);
   const ref = useRef<HTMLElement>(null);
   const dragStart = useRef<number | null>(null);
@@ -28,7 +30,7 @@ export function MobileSheet({ label, children, locale }: MobileSheetProps) {
       tabIndex={-1}
       aria-label={label}
       className="lg:hidden absolute z-20 end-2 start-2 md:start-auto md:w-[360px] bottom-[calc(8px+var(--bottom-clear))] flex flex-col overflow-hidden !outline-none rounded-xl bg-surface border border-border-default shadow-lg animate-slide-in-up transition-[height] duration-default"
-      style={{ height: isLarge ? `calc(100% - ${DIAL_ROOM}px - var(--map-top) - var(--bottom-clear))` : `${SHEET_SHARE * 100}%` }}
+      style={{ height: isLarge ? `calc(100% - ${DIAL_ROOM}px - var(--map-top) - var(--bottom-clear))` : `${share * 100}%` }}
     >
       <button
         className="h-[22px] flex-shrink-0 flex items-center justify-center touch-none"

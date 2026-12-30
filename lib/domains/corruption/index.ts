@@ -24,6 +24,7 @@ const corruptionModule: DomainModule = {
         description: {
           fr: "Score de perception de la corruption dans le secteur public, de 0 (très corrompu) à 100 (très propre) — Transparency International",
           en: 'Public sector corruption perception score from 0 (highly corrupt) to 100 (very clean) — Transparency International',
+          es: 'Puntuación de percepción de la corrupción en el sector público, de 0 (muy corrupto) a 100 (muy limpio) — Transparency International',
         },
         unit: 'index',
         unitLabel: { fr: 'score /100', en: 'score /100', es: 'score /100' },
@@ -39,6 +40,7 @@ const corruptionModule: DomainModule = {
         description: {
           fr: "Score d'indépendance éditoriale et de sécurité des journalistes, de 0 (pas de liberté) à 100 (totale) — RSF",
           en: 'Editorial independence and journalist safety score from 0 (no freedom) to 100 (full) — Reporters Without Borders',
+          es: 'Puntuación de independencia editorial y seguridad de los periodistas, de 0 (sin libertad) a 100 (total) — RSF',
         },
         unit: 'index',
         unitLabel: { fr: 'score /100', en: 'score /100', es: 'score /100' },
@@ -54,6 +56,7 @@ const corruptionModule: DomainModule = {
         description: {
           fr: "Accessibilité et exhaustivité des informations budgétaires publiques mises à disposition des citoyens (Open Budget Survey)",
           en: 'Accessibility and comprehensiveness of public budget information made available to citizens (Open Budget Survey)',
+          es: 'Accesibilidad y exhaustividad de la información presupuestaria pública a disposición de los ciudadanos (Open Budget Survey)',
         },
         unit: 'index',
         unitLabel: { fr: 'score /100', en: 'score /100', es: 'score /100' },

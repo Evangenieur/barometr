@@ -25,6 +25,7 @@ const securityModule: DomainModule = {
         description: {
           fr: "Nombre annuel d'homicides intentionnels pour 100 000 habitants, mesure directe de la violence létale (ONUDC)",
           en: 'Annual number of intentional homicides per 100,000 inhabitants, a direct measure of lethal violence (UNODC)',
+          es: 'Número anual de homicidios intencionados por cada 100 000 habitantes, medida directa de la violencia letal (UNODC)',
         },
         unit: 'ratio',
         unitLabel: { fr: '/100 000', en: '/100,000', es: '/100.000' },
@@ -40,6 +41,7 @@ const securityModule: DomainModule = {
         description: {
           fr: "Percentile de confiance dans les règles de la société, qualité de l'exécution des contrats, droits de propriété et indépendance judiciaire (BM-WGI)",
           en: 'Percentile of confidence in societal rules, contract enforcement quality, property rights and judicial independence (WB-WGI)',
+          es: 'Percentil de confianza en las reglas de la sociedad, cumplimiento de los contratos, derechos de propiedad e independencia judicial (BM-WGI)',
         },
         unit: 'index',
         unitLabel: { fr: 'indice /100', en: 'index /100', es: 'índice /100' },
@@ -53,8 +55,9 @@ const securityModule: DomainModule = {
         id: 'political_stability',
         label: { fr: 'Stabilité politique', en: 'Political stability', es: 'Estabilidad política' },
         description: {
-          fr: "Score d'absence de violence politique, de coups d'État et d'attentats terroristes menaçant la stabilité gouvernementale (BM-WGI)",
-          en: 'Score of absence of political violence, coups and terrorist attacks threatening governmental stability (WB-WGI)',
+          fr: 'Percentile d’absence de violence politique, coups d’État et terrorisme (0-100, 100 = plus stable) — Banque Mondiale WGI',
+          en: 'Percentile of absence of political violence, coups and terrorism (0-100, 100 = most stable) — World Bank WGI',
+          es: 'Percentil de ausencia de violencia política, golpes de Estado y terrorismo (0-100, 100 = más estable) — Banco Mundial WGI',
         },
         unit: 'index',
         unitLabel: { fr: 'indice /100', en: 'index /100', es: 'índice /100' },
@@ -70,6 +73,7 @@ const securityModule: DomainModule = {
         description: {
           fr: 'Absence de conflit, de violence et de militarisation, de 1 (très paisible) à 5 (Institute for Economics & Peace)',
           en: 'Absence of conflict, violence and militarisation, from 1 (very peaceful) to 5 (Institute for Economics & Peace)',
+          es: 'Ausencia de conflicto, violencia y militarización, de 1 (muy pacífico) a 5 (Institute for Economics & Peace)',
         },
         unit: 'index',
         unitLabel: { fr: 'indice 1 à 5', en: 'index 1 to 5', es: 'índice 1 a 5' },

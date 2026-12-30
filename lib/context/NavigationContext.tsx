@@ -87,7 +87,7 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     if (nav.countryName !== null) params.set('name',      nav.countryName);
     if (locale !== 'fr')          params.set('lang',      locale);
     const search = params.toString();
-    const newUrl = window.location.pathname + (search ? '?' + search : '');
+    const newUrl = window.location.pathname + (search ? '?' + search : '') + window.location.hash;
     if (shouldPushRef.current) {
       window.history.pushState(null, '', newUrl);
       shouldPushRef.current = false;

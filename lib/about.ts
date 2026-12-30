@@ -1,5 +1,7 @@
 import type { SourceLocale } from '@/lib/domains/types';
 
+export const REPOSITORY = 'https://github.com/Evangenieur/barometr';
+
 /** Texts of the About page */
 export const ABOUT_TEXT: Record<string, Record<SourceLocale, string>> = {
   title: {
@@ -157,11 +159,24 @@ export const ABOUT_TEXT: Record<string, Record<SourceLocale, string>> = {
 export const CREDITS: Array<{ name: Record<string, string>; url: string }> = [
   { name: { fr: 'Banque mondiale', en: 'World Bank', es: 'Banco Mundial' },              url: 'https://data.worldbank.org' },
   { name: { fr: 'OMS', en: 'WHO', es: 'OMS' },                    url: 'https://www.who.int/data' },
+  { name: { fr: 'ONU', en: 'UN', es: 'ONU' },                     url: 'https://population.un.org/wpp/' },
+  { name: { fr: 'PNUD', en: 'UNDP', es: 'PNUD' },                 url: 'https://hdr.undp.org/data-center' },
+  { name: { en: 'Eurostat' },                    url: 'https://ec.europa.eu/eurostat' },
   { name: { fr: 'OCDE', en: 'OECD', es: 'OCDE' },                  url: 'https://data.oecd.org' },
   { name: { fr: 'FMI', en: 'IMF', es: 'FMI' },                    url: 'https://www.imf.org/en/Data' },
   { name: { en: 'Transparency International' },   url: 'https://www.transparency.org/en/cpi' },
   { name: { fr: 'RSF — Reporters sans frontières', en: 'RSF — Reporters Without Borders', es: 'RSF — Reporteros sin Fronteras' }, url: 'https://rsf.org/en/index' },
   { name: { en: 'International Budget Partnership' }, url: 'https://internationalbudget.org' },
-  { name: { en: 'IQAir — Air Quality Report' },   url: 'https://www.iqair.com/world-air-quality-report' },
+  { name: { en: 'Freedom House' },               url: 'https://freedomhouse.org/report/freedom-world' },
+  { name: { en: 'World Happiness Report' },      url: 'https://worldhappiness.report/' },
+  { name: { en: 'World Economic Forum' },        url: 'https://www.weforum.org/reports/global-gender-gap-report/' },
+  { name: { en: 'Institute for Economics & Peace' }, url: 'https://www.visionofhumanity.org/maps/' },
+  { name: { en: 'UCDP' },                        url: 'https://ucdp.uu.se/' },
+  { name: { fr: 'OMPI', en: 'WIPO', es: 'OMPI' }, url: 'https://www.wipo.int/global_innovation_index/' },
+  { name: { fr: 'UICN', en: 'IUCN', es: 'UICN' }, url: 'https://www.iucnredlist.org/' },
+  { name: { en: 'ND-GAIN' },                     url: 'https://gain.nd.edu/our-work/country-index/' },
+  { name: { en: 'USGS' },                        url: 'https://www.usgs.gov/data/mineral-commodity-summaries-2026-data-release' },
+  { name: { en: 'S&P Global, Trading Economics' }, url: 'https://tradingeconomics.com/country-list/manufacturing-pmi' },
+  { name: { en: 'Our World in Data' },           url: 'https://ourworldindata.org' },
   { name: { en: 'Natural Earth GeoJSON' },        url: 'https://github.com/datasets/geo-countries' },
 ];

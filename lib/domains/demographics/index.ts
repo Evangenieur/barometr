@@ -25,6 +25,7 @@ const demographicsModule: DomainModule = {
         description: {
           fr: "Nombre moyen d'enfants qu'une femme aura au cours de sa vie, à fécondité constante",
           en: 'Average number of children a woman will have during her lifetime at current fertility rates',
+          es: 'Número medio de hijos que tendrá una mujer a lo largo de su vida, con la fecundidad actual',
         },
         unit: 'ratio',
         unitLabel: { fr: 'enfants/femme', en: 'children/woman', es: 'hijos/mujer' },
@@ -40,6 +41,7 @@ const demographicsModule: DomainModule = {
         description: {
           fr: "Âge qui divise la population en deux moitiés égales : la moitié est plus jeune, la moitié est plus âgée",
           en: 'Age that divides the population into two equal halves: half are younger, half are older',
+          es: 'Edad que divide a la población en dos mitades iguales: una más joven y otra mayor',
         },
         unit: 'years',
         unitLabel: { fr: 'ans', en: 'years', es: 'años' },
@@ -55,6 +57,7 @@ const demographicsModule: DomainModule = {
         description: {
           fr: "Part de la population totale vivant dans des zones urbaines ou agglomérations",
           en: 'Share of the total population living in urban areas or agglomerations',
+          es: 'Parte de la población total que vive en zonas urbanas o aglomeraciones',
         },
         unit: 'percent',
         unitLabel: { fr: '% population', en: '% population', es: '% población' },
@@ -70,6 +73,7 @@ const demographicsModule: DomainModule = {
         description: {
           fr: "Variation annuelle de la population totale en pourcentage (naissances – décès + solde migratoire)",
           en: 'Annual change in total population as a percentage (births – deaths + net migration)',
+          es: 'Variación anual de la población total en porcentaje (nacimientos – muertes + saldo migratorio)',
         },
         unit: 'percent',
         unitLabel: { fr: '%/an', en: '%/yr', es: '%/año' },

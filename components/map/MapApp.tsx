@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState, useEffect, useCallback, useDeferredValue, useMemo, useRef } from 'react';
 import { useNavigation } from '@/lib/context/NavigationContext';
 import { AppHeader, MENU_ID } from '@/components/layout/AppHeader';
@@ -32,6 +33,11 @@ import { cn } from '@/lib/utils/cn';
 import { countryName } from '@/lib/utils/countries';
 import { t, ui } from '@/lib/utils/i18n';
 
+// Its texts are long and few visitors need them at once
+const InfoPanel = dynamic(() => import('@/components/info/InfoPanel'), { ssr: false });
+/** It is read more than it is glanced at: a little more room than the other sheets */
+const INFO_SHARE = 0.56;
+
 // ─── Inner app (uses NavigationContext) ───────────────────────────────────────
 
 function MapAppInner() {
@@ -40,6 +46,8 @@ function MapAppInner() {
   const menuRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [isMobileStatsOpen, setMobileStatsOpen] = useState(false);
+  /** Takes the place of the other panel, which comes back once it is closed */
+  const [isInfoOpen, setInfoOpen] = useState(false);
 
   // Track which right panel is active: 'stats' or 'country'
   type RightPanel = 'stats' | 'country' | null;
@@ -185,12 +193,14 @@ function MapAppInner() {
   const handleCountryClick = useCallback((code: string, name: string) => {
     setCountry(code, name);
     setMobileStatsOpen(false);
+    setInfoOpen(false);
   }, [setCountry]);
 
   const handleCountrySelect = useCallback((code: string, name: string) => {
     setCountry(code, name);
     setMobileSidebarOpen(false);
     setMobileStatsOpen(false);
+    setInfoOpen(false);
   }, [setCountry]);
 
   const handleClose = useCallback(() => {
@@ -241,6 +251,8 @@ function MapAppInner() {
       if (e.key === 'Escape') {
         if (isMobileSidebarOpen) {
           setMobileSidebarOpen(false);
+        } else if (isInfoOpen) {
+          setInfoOpen(false);
         } else if (!isDesktop && isMobileStatsOpen) {
           setMobileStatsOpen(false);
         } else if (nav.countryCode !== null && (!isDesktop || rightPanel === 'country')) {
@@ -254,7 +266,7 @@ function MapAppInner() {
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [isDesktop, isMobileSidebarOpen, isMobileStatsOpen, rightPanel, nav.domainId, nav.countryCode, closeCountryPanel, setDomain]);
+  }, [isDesktop, isMobileSidebarOpen, isInfoOpen, isMobileStatsOpen, rightPanel, nav.domainId, nav.countryCode, closeCountryPanel, setDomain]);
 
   const mapButton = 'bg-surface border border-border-default rounded-lg w-[44px] h-[44px] flex items-center justify-center shadow-md text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors';
 
@@ -306,7 +318,19 @@ function MapAppInner() {
       locale={locale}
     />
   );
-  const sheet = isDesktop ? null : isMobileStatsOpen ? 'stats' : countryPanel ? 'country' : null;
+  const infoPanel = isInfoOpen && (
+    <InfoPanel
+      view={viewTitle ?? ui('globalScore', locale)}
+      domainId={nav.domainId}
+      indicatorId={nav.indicatorId}
+      countryCode={nav.countryCode}
+      onDomainSelect={setDomain}
+      onIndicatorSelect={setIndicator}
+      onClose={() => setInfoOpen(false)}
+      locale={locale}
+    />
+  );
+  const sheet = isDesktop ? null : infoPanel ? 'info' : isMobileStatsOpen ? 'stats' : countryPanel ? 'country' : null;
 
   return (
     <div className="app-shell h-app relative flex flex-col overflow-x-clip bg-void">
@@ -315,6 +339,8 @@ function MapAppInner() {
         view={viewTitle ?? ui('globalScore', locale)}
         isMenuOpen={isMobileSidebarOpen}
         onMenuToggle={() => setMobileSidebarOpen((v) => !v)}
+        isInfoOpen={isInfoOpen}
+        onInfoToggle={() => setInfoOpen((v) => !v)}
       />
 
       <div className="flex flex-1 min-h-0 relative">
@@ -336,7 +362,7 @@ function MapAppInner() {
             scoreMap={pastFrame?.scores ?? scoreMap}
             fadeMs={reducedMotion ? 0 : timeline?.fadeMs ?? 300}
             rankMap={rankMap}
-            coveredShare={sheet ? SHEET_SHARE : 0}
+            coveredShare={sheet === 'info' ? INFO_SHARE : sheet ? SHEET_SHARE : 0}
             yearOf={pastFrame ? (code) => pastFrame.valueYears[code] ?? pastFrame.year : undefined}
             onCountryClick={handleCountryClick}
             selectedCode={nav.countryCode}
@@ -349,7 +375,7 @@ function MapAppInner() {
           <div className={cn('map-overlay map-overlay-top', !timeline && !yearFilter && 'md:hidden')}>
             {timeline && <MapTimeline timeline={timeline} reducedMotion={reducedMotion} locale={locale} />}
             {/* The stats panel has its own */}
-            {yearFilter && <div className={cn('pointer-events-auto w-[264px]', rightPanel === 'stats' && 'lg:hidden')}>{yearFilter}</div>}
+            {yearFilter && <div className={cn('pointer-events-auto w-[264px]', rightPanel === 'stats' && !isInfoOpen && 'lg:hidden')}>{yearFilter}</div>}
           </div>
 
           {sheet === null && (
@@ -379,7 +405,7 @@ function MapAppInner() {
           )}
 
           {/* Reopens the right panel once closed (desktop) */}
-          {rightPanel === null && (
+          {rightPanel === null && !isInfoOpen && (
             <button
               className={cn(mapButton, 'hidden lg:flex absolute top-4 end-4 z-10')}
               onClick={() => setRightPanel('stats')}
@@ -391,6 +417,11 @@ function MapAppInner() {
           )}
 
           {/* Below the desktop width, the panels open over part of the map: the year dial stays in reach */}
+          {sheet === 'info' && (
+            <MobileSheet key="info" label={ui('about', locale)} share={INFO_SHARE} locale={locale}>
+              {infoPanel}
+            </MobileSheet>
+          )}
           {sheet === 'stats' && (
             <MobileSheet key="stats" label={ui('fullRanking', locale)} locale={locale}>
               {renderStats(() => setMobileStatsOpen(false))}
@@ -404,11 +435,13 @@ function MapAppInner() {
         </div>
 
         {/* Right panel — single slot, same width */}
-        {isDesktop && rightPanel !== null && (
+        {isDesktop && (infoPanel || rightPanel !== null) && (
           <div className="hidden lg:flex flex-col w-[344px] flex-shrink-0 bg-surface border-s border-border-subtle z-10">
-            {rightPanel === 'stats' && renderStats(() => setRightPanel(null))}
+            {infoPanel}
 
-            {rightPanel === 'country' && countryPanel}
+            {!infoPanel && rightPanel === 'stats' && renderStats(() => setRightPanel(null))}
+
+            {!infoPanel && rightPanel === 'country' && countryPanel}
           </div>
         )}
 

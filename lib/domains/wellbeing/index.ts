@@ -24,6 +24,7 @@ const wellbeingModule: DomainModule = {
         description: {
           fr: "Score moyen d'évaluation de la vie sur une échelle de 0 à 10 (échelle de Cantril), mesuré par le rapport mondial sur le bonheur",
           en: 'Average life evaluation score on a 0-to-10 scale (Cantril ladder), measured by the World Happiness Report',
+          es: 'Puntuación media de valoración de la vida en una escala de 0 a 10 (escala de Cantril), medida por el World Happiness Report',
         },
         unit: 'index',
         unitLabel: { fr: 'score /10', en: 'score /10', es: 'score /10' },
@@ -54,6 +55,7 @@ const wellbeingModule: DomainModule = {
         description: {
           fr: 'Nombre moyen d\'heures travaillées par personne en emploi et par an',
           en: 'Average hours worked per employed person per year',
+          es: 'Promedio de horas trabajadas al año por persona ocupada',
         },
         unit: 'ratio',
         unitLabel: { fr: 'heures/an', en: 'hours/year', es: 'horas/año' },

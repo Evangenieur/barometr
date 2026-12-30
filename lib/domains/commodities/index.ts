@@ -24,8 +24,9 @@ const commoditiesModule: DomainModule = {
         id: 'energy_import_dependence',
         label: { fr: 'Dépendance énergétique importée', en: 'Energy import dependence', es: 'Dependencia energética importada' },
         description: {
-          fr: "Part de la consommation énergétique nationale couverte par les importations",
-          en: 'Share of national energy consumption covered by imports',
+          fr: 'Part de la consommation d’énergie du pays couverte par les importations, une fois les exportations déduites',
+          en: 'Share of the country’s energy use covered by imports, after deducting exports',
+          es: 'Parte del consumo de energía del país cubierta por las importaciones, descontadas las exportaciones',
         },
         unit: 'percent',
         unitLabel: { fr: '% énergie importée', en: '% energy imported', es: '% energía importada' },
@@ -41,6 +42,7 @@ const commoditiesModule: DomainModule = {
         description: {
           fr: 'Part de la population en insécurité alimentaire modérée ou grave (FAO, Banque mondiale)',
           en: 'Share of the population in moderate or severe food insecurity (FAO, World Bank)',
+          es: 'Parte de la población en inseguridad alimentaria moderada o grave (FAO, Banco Mundial)',
         },
         unit: 'percent',
         unitLabel: { fr: '% population', en: '% population', es: '% población' },
@@ -73,6 +75,7 @@ const commoditiesModule: DomainModule = {
         description: {
           fr: 'Part des carburants, minerais, métaux et matières premières agricoles dans les exportations de marchandises (Banque mondiale)',
           en: 'Share of fuels, ores, metals and agricultural raw materials in merchandise exports (World Bank)',
+          es: 'Parte de los combustibles, minerales, metales y materias primas agrícolas en las exportaciones de mercancías (Banco Mundial)',
         },
         unit: 'percent',
         unitLabel: { fr: '%', en: '%', es: '%' },

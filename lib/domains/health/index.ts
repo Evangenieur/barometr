@@ -25,6 +25,7 @@ const healthModule: DomainModule = {
         description: {
           fr: "Nombre moyen d'années qu'un nouveau-né peut espérer vivre si les taux de mortalité actuels restent constants",
           en: 'Average number of years a newborn can expect to live if current mortality rates remain constant',
+          es: 'Número medio de años que puede esperar vivir un recién nacido si las tasas de mortalidad actuales se mantienen',
         },
         unit: 'years',
         unitLabel: { fr: 'ans', en: 'years', es: 'años' },
@@ -40,6 +41,7 @@ const healthModule: DomainModule = {
         description: {
           fr: "Part du PIB consacrée aux dépenses de santé courantes (hôpitaux, médecins, médicaments), publiques et privées confondues",
           en: 'Share of GDP spent on current health expenditure (hospitals, physicians, drugs), combining public and private spending',
+          es: 'Parte del PIB dedicada al gasto corriente en salud (hospitales, médicos, medicamentos), público y privado',
         },
         unit: 'percent',
         unitLabel: { fr: '% PIB', en: '% GDP', es: '% PIB' },
@@ -55,6 +57,7 @@ const healthModule: DomainModule = {
         description: {
           fr: "Nombre de lits d'hôpitaux disponibles (soins aigus, réhabilitation et psychiatrie) pour 1 000 habitants",
           en: 'Number of hospital beds available (acute care, rehabilitation and psychiatry) per 1,000 inhabitants',
+          es: 'Número de camas de hospital disponibles (agudos, rehabilitación y psiquiatría) por cada 1000 habitantes',
         },
         unit: 'ratio',
         unitLabel: { fr: 'pour 1 000', en: 'per 1,000', es: 'por 1.000' },
@@ -70,6 +73,7 @@ const healthModule: DomainModule = {
         description: {
           fr: "Score composite OMS mesurant l'accès effectif aux services de santé essentiels pour l'ensemble de la population (0-100)",
           en: 'WHO composite score measuring effective access to essential health services for the entire population (0-100)',
+          es: 'Puntuación compuesta de la OMS que mide el acceso efectivo de toda la población a los servicios de salud esenciales (0-100)',
         },
         unit: 'index',
         unitLabel: { fr: 'indice /100', en: 'index /100', es: 'índice /100' },

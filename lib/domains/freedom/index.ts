@@ -23,6 +23,7 @@ const freedomModule: DomainModule = {
         description: {
           fr: 'Score composite Freedom House mesurant les droits politiques (40 pts) et les libertés civiles (60 pts). 0 = pas libre, 100 = entièrement libre.',
           en: 'Composite Freedom House score measuring political rights (40 pts) and civil liberties (60 pts). 0 = not free, 100 = fully free.',
+          es: 'Puntuación compuesta de Freedom House que mide los derechos políticos (40 pts) y las libertades civiles (60 pts). 0 = no libre, 100 = totalmente libre.',
         },
         unit: 'index',
         unitLabel: { fr: 'score /100', en: 'score /100', es: 'score /100' },

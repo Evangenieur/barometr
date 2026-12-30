@@ -1,7 +1,6 @@
 'use client';
 
 import { forwardRef } from 'react';
-import Link from 'next/link';
 import { ChevronDown, Share2, Info } from 'lucide-react';
 import { Toast } from '@/components/ui/Toast';
 import { useShareLink } from '@/lib/useShareLink';
@@ -17,6 +16,8 @@ interface AppHeaderProps {
   isMenuOpen: boolean;
   onMenuToggle: () => void;
   onShareClick?: () => void;
+  isInfoOpen: boolean;
+  onInfoToggle: () => void;
 }
 
 /** Id of the mobile menu that the logo opens */
@@ -35,7 +36,7 @@ function BarometrLogo() {
 }
 
 export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHeader(
-  { view, isMenuOpen, onMenuToggle, onShareClick },
+  { view, isMenuOpen, onMenuToggle, onShareClick, isInfoOpen, onInfoToggle },
   menuButtonRef
 ) {
   const { locale, setLocale } = useNavigation();
@@ -80,9 +81,9 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
 
         {/* Actions */}
         <nav className={cn('pointer-events-auto flex items-center flex-shrink-0 ms-auto', isMenuOpen && 'max-md:invisible')} aria-label={ui('actions', locale)}>
-          <Link href={locale === 'fr' ? '/about' : `/about?lang=${locale}`} className={action} aria-label={ui('about', locale)} title={ui('about', locale)}>
+          <button onClick={onInfoToggle} aria-expanded={isInfoOpen} className={cn(action, isInfoOpen && 'text-text-primary bg-white/10')} aria-label={ui('about', locale)} title={ui('about', locale)}>
             <Info size={17} aria-hidden="true" />
-          </Link>
+          </button>
 
           <button onClick={handleShare} className={action} aria-label={ui('share', locale)} title={ui('share', locale)}>
             <Share2 size={16} aria-hidden="true" />

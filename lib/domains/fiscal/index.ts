@@ -26,6 +26,7 @@ const fiscalModule: DomainModule = {
         description: {
           fr: "Dette brute de l'ensemble des administrations publiques rapportée au PIB, indicateur de soutenabilité budgétaire",
           en: 'Gross debt of all government entities as a share of GDP, a measure of fiscal sustainability',
+          es: 'Deuda bruta del conjunto de las administraciones públicas en relación con el PIB, indicador de sostenibilidad presupuestaria',
         },
         unit: 'percent',
         unitLabel: { fr: '% PIB', en: '% GDP', es: '% PIB' },
@@ -41,6 +42,7 @@ const fiscalModule: DomainModule = {
         description: {
           fr: "Total des recettes fiscales et cotisations sociales collectées par l'État rapporté au PIB",
           en: 'Total tax revenues and social contributions collected by the state as a share of GDP',
+          es: 'Total de impuestos y cotizaciones sociales recaudados por el Estado en relación con el PIB',
         },
         unit: 'percent',
         unitLabel: { fr: '% PIB', en: '% GDP', es: '% PIB' },
@@ -56,6 +58,7 @@ const fiscalModule: DomainModule = {
         description: {
           fr: "Différence entre les recettes et les dépenses de l'État en % du PIB (positif = excédent, négatif = déficit)",
           en: 'Difference between government revenues and expenditures as % of GDP (positive = surplus, negative = deficit)',
+          es: 'Diferencia entre los ingresos y los gastos del Estado en % del PIB (positivo = superávit, negativo = déficit)',
         },
         unit: 'percent',
         unitLabel: { fr: '% PIB', en: '% GDP', es: '% PIB' },

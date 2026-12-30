@@ -24,6 +24,7 @@ const digitalModule: DomainModule = {
         description: {
           fr: "Niveau de développement des services publics en ligne : infrastructures numériques, ressources humaines et services aux citoyens (ONU)",
           en: 'Level of online public service development: digital infrastructure, human resources and citizen services (UN)',
+          es: 'Nivel de desarrollo de los servicios públicos en línea: infraestructuras digitales, recursos humanos y servicios a los ciudadanos (ONU)',
         },
         unit: 'index',
         unitLabel: { fr: 'score', en: 'score', es: 'score' },
@@ -54,6 +55,7 @@ const digitalModule: DomainModule = {
         description: {
           fr: 'Part des 16-74 ans ayant au moins des compétences numériques de base (Eurostat, pays européens)',
           en: 'Share of people aged 16-74 with at least basic digital skills (Eurostat, European countries)',
+          es: 'Parte de las personas de 16 a 74 años con al menos competencias digitales básicas (Eurostat, países europeos)',
         },
         unit: 'percent',
         unitLabel: { fr: '% 16-74 ans', en: '% aged 16-74', es: '% 16-74 años' },
@@ -69,6 +71,7 @@ const digitalModule: DomainModule = {
         description: {
           fr: "Capacité d'un pays à générer et commercialiser des innovations : brevets, publications, institutions et marché (GII OMPI)",
           en: "Country's capacity to generate and commercialise innovations: patents, publications, institutions and market (GII WIPO)",
+          es: 'Capacidad de un país para generar y comercializar innovaciones: patentes, publicaciones, instituciones y mercado (GII, OMPI)',
         },
         unit: 'index',
         unitLabel: { fr: '/100', en: '/100', es: '/100' },

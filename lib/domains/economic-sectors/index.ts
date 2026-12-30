@@ -24,6 +24,7 @@ const economicSectorsModule: DomainModule = {
         description: {
           fr: "Richesse produite par habitant en milliers de dollars, ajustée à la parité de pouvoir d'achat pour comparer les niveaux de vie",
           en: 'Wealth produced per capita in thousands of dollars, adjusted for purchasing power parity to compare living standards',
+          es: 'Riqueza producida por habitante en miles de dólares, ajustada a la paridad de poder adquisitivo para comparar los niveles de vida',
         },
         unit: 'currency',
         unitLabel: { fr: 'k$ PPA', en: 'k$ PPP', es: 'k$ PPA' },
@@ -39,6 +40,7 @@ const economicSectorsModule: DomainModule = {
         description: {
           fr: "Part de la population active qui est sans emploi et en recherche active d'un travail",
           en: 'Share of the active labour force that is jobless and actively seeking employment',
+          es: 'Parte de la población activa que está sin empleo y busca trabajo activamente',
         },
         unit: 'percent',
         unitLabel: { fr: '%', en: '%', es: '%' },
@@ -54,6 +56,7 @@ const economicSectorsModule: DomainModule = {
         description: {
           fr: "Part du secteur tertiaire (commerce, finance, éducation, santé, tourisme...) dans la valeur ajoutée nationale",
           en: 'Share of the tertiary sector (trade, finance, education, health, tourism...) in national value added',
+          es: 'Parte del sector terciario (comercio, finanzas, educación, salud, turismo...) en el valor añadido nacional',
         },
         unit: 'percent',
         unitLabel: { fr: '% PIB', en: '% GDP', es: '% PIB' },
@@ -69,6 +72,7 @@ const economicSectorsModule: DomainModule = {
         description: {
           fr: "Part de l'industrie de transformation (fabrication de biens) dans le PIB national",
           en: 'Share of the manufacturing industry (goods production) in national GDP',
+          es: 'Parte de la industria manufacturera (fabricación de bienes) en el PIB nacional',
         },
         unit: 'percent',
         unitLabel: { fr: '% PIB', en: '% GDP', es: '% PIB' },

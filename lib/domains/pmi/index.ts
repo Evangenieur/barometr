@@ -24,6 +24,7 @@ const pmiModule: DomainModule = {
         description: {
           fr: 'Enquête mensuelle auprès des directeurs d\'achat du secteur manufacturier. Reflète les commandes, la production et l\'emploi industriel.',
           en: 'Monthly survey of purchasing managers in the manufacturing sector. Reflects orders, output and industrial employment.',
+          es: 'Encuesta mensual a los directores de compras del sector manufacturero. Refleja los pedidos, la producción y el empleo industrial.',
         },
         unit: 'index',
         unitLabel: { fr: 'indice', en: 'index', es: 'índice' },
@@ -40,6 +41,7 @@ const pmiModule: DomainModule = {
         description: {
           fr: 'Enquête mensuelle auprès des directeurs d\'achat du secteur des services. Reflète l\'activité commerciale et la demande.',
           en: 'Monthly survey of purchasing managers in the services sector. Reflects business activity and demand.',
+          es: 'Encuesta mensual a los directores de compras del sector servicios. Refleja la actividad comercial y la demanda.',
         },
         unit: 'index',
         unitLabel: { fr: 'indice', en: 'index', es: 'índice' },

@@ -100,7 +100,7 @@ export default function AboutPage() {
         </section>
 
         {/* ── How it works ─────────────────────────────────────────────────── */}
-        <section className="space-y-6">
+        <section id="method" className="space-y-6 scroll-mt-16">
           <h2 className="text-xl font-bold text-text-primary border-b border-border-subtle pb-3">
             {tx('howItWorks', locale)}
           </h2>
@@ -151,7 +151,7 @@ export default function AboutPage() {
         </section>
 
         {/* ── Active domains ───────────────────────────────────────────────── */}
-        <section className="space-y-6">
+        <section id="domains" className="space-y-6 scroll-mt-16">
           <h2 className="text-xl font-bold text-text-primary border-b border-border-subtle pb-3">
             {tx('activeDomains', locale)} ({allDomains.length})
           </h2>
@@ -266,7 +266,7 @@ export default function AboutPage() {
         </section>
 
         {/* ── Credits ────────────────────────────────────────────────────────── */}
-        <section className="space-y-4">
+        <section id="sources" className="space-y-4 scroll-mt-16">
           <h2 className="text-xl font-bold text-text-primary border-b border-border-subtle pb-3">
             {tx('creditsTitle', locale)}
           </h2>

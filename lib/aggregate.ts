@@ -27,6 +27,14 @@ function classifyTrend(current: number, previous: number | undefined): Trend {
   return 'flat';
 }
 
+const IN_GLOBAL = new Set([...DOMAIN_REGISTRY.values()].filter((m) => m.definition.inGlobalScore !== false).map((m) => m.definition.id));
+
+/**
+ * Minimum domain coverage to compute a meaningful global score. With half the domains,
+ * Liechtenstein came first without any figure on infrastructure, cost of living or corruption.
+ */
+export const MIN_GLOBAL_DOMAINS = Math.ceil(IN_GLOBAL.size * 0.6);
+
 // ─── Core computation ─────────────────────────────────────────────────────────
 
 interface MutableAggregate {
@@ -148,17 +156,12 @@ function buildAggregates(): CountryAggregate[] {
     }
   }
 
-  // Minimum domain coverage to compute a meaningful global score. With half the domains,
-  // Liechtenstein came first without any figure on infrastructure, cost of living or corruption.
-  const inGlobal = new Set([...DOMAIN_REGISTRY.values()].filter((m) => m.definition.inGlobalScore !== false).map((m) => m.definition.id));
-  const MIN_DOMAINS = Math.ceil(inGlobal.size * 0.6);
-
   // Compute global scores + trends
   return [...countryMap.values()].map((entry) => {
-    const globalDomains = Object.entries(entry.domainScores).filter(([id]) => inGlobal.has(id));
+    const globalDomains = Object.entries(entry.domainScores).filter(([id]) => IN_GLOBAL.has(id));
     const domainScoreValues = globalDomains.map(([, score]) => score);
     const globalScore =
-      domainScoreValues.length >= MIN_DOMAINS
+      domainScoreValues.length >= MIN_GLOBAL_DOMAINS
         ? Math.round(
             domainScoreValues.reduce((a, b) => a + b, 0) / domainScoreValues.length
           )

@@ -26,6 +26,7 @@ const infrastructureModule: DomainModule = {
         description: {
           fr: "Part de la population ayant utilisé internet (depuis n'importe quel appareil) au cours des 3 derniers mois",
           en: 'Share of the population that used the internet (from any device) in the last 3 months',
+          es: 'Parte de la población que ha usado internet (desde cualquier dispositivo) en los últimos 3 meses',
         },
         unit: 'percent',
         unitLabel: { fr: '% population', en: '% population', es: '% población' },
@@ -41,6 +42,7 @@ const infrastructureModule: DomainModule = {
         description: {
           fr: "Score de compétence logistique nationale : douanes, infrastructures, expéditions, qualité des services et suivi des cargaisons (Banque Mondiale, /5)",
           en: 'National logistics competence score: customs, infrastructure, shipments, service quality and cargo tracking (World Bank, /5)',
+          es: 'Puntuación de competencia logística nacional: aduanas, infraestructuras, envíos, calidad de los servicios y seguimiento de la carga (Banco Mundial, /5)',
         },
         unit: 'index',
         unitLabel: { fr: 'indice /5', en: 'index /5', es: 'índice /5' },
@@ -56,6 +58,7 @@ const infrastructureModule: DomainModule = {
         description: {
           fr: "Part de la population disposant d'un accès à l'électricité au domicile, tant en zone urbaine que rurale",
           en: 'Share of the population with access to electricity at home, in both urban and rural areas',
+          es: 'Parte de la población con electricidad en casa, en zonas urbanas y rurales',
         },
         unit: 'percent',
         unitLabel: { fr: '% population', en: '% population', es: '% población' },
@@ -71,6 +74,7 @@ const infrastructureModule: DomainModule = {
         description: {
           fr: 'Morts sur les routes pour 100 000 habitants et par an (OMS)',
           en: 'Road traffic deaths per 100,000 inhabitants per year (WHO)',
+          es: 'Muertes en carretera por cada 100 000 habitantes al año (OMS)',
         },
         unit: 'ratio',
         unitLabel: { fr: '/100 000 hab.', en: '/100,000 pop.', es: '/100 000 hab.' },

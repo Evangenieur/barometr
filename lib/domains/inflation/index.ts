@@ -25,6 +25,7 @@ const inflationModule: DomainModule = {
         description: {
           fr: 'Variation annuelle de l\'indice des prix à la consommation (IPC). Mesure la hausse générale des prix sur 12 mois.',
           en: 'Annual change in the consumer price index (CPI). Measures the general rise in prices over 12 months.',
+          es: 'Variación anual del índice de precios al consumo (IPC). Mide la subida general de los precios en 12 meses.',
         },
         unit: 'percent',
         unitLabel: { fr: '%', en: '%', es: '%' },
@@ -40,6 +41,7 @@ const inflationModule: DomainModule = {
         description: {
           fr: 'Variation annuelle des prix des produits alimentaires. Impact direct sur le budget des ménages les plus modestes.',
           en: 'Annual change in food prices. Direct impact on the budgets of lower-income households.',
+          es: 'Variación anual de los precios de los alimentos. Impacto directo en el presupuesto de los hogares más modestos.',
         },
         unit: 'percent',
         unitLabel: { fr: '%', en: '%', es: '%' },

@@ -25,6 +25,7 @@ const costOfLivingModule: DomainModule = {
         description: {
           fr: 'Part médiane du revenu disponible des ménages consacrée au logement (Eurostat, pays européens)',
           en: 'Median share of household disposable income spent on housing (Eurostat, European countries)',
+          es: 'Parte mediana de la renta disponible de los hogares dedicada a la vivienda (Eurostat, países europeos)',
         },
         unit: 'percent',
         unitLabel: { fr: '% revenus', en: '% income', es: '% ingresos' },
@@ -40,6 +41,7 @@ const costOfLivingModule: DomainModule = {
         description: {
           fr: "Mesure de l'inégalité de la distribution des revenus : 0 = égalité parfaite, 100 = inégalité maximale",
           en: 'Measure of income distribution inequality: 0 = perfect equality, 100 = maximum inequality',
+          es: 'Medida de la desigualdad en la distribución de los ingresos: 0 = igualdad perfecta, 100 = desigualdad máxima',
         },
         unit: 'index',
         unitLabel: { fr: 'Gini', en: 'Gini', es: 'Gini' },
@@ -55,6 +57,7 @@ const costOfLivingModule: DomainModule = {
         description: {
           fr: 'Revenu ou consommation médian par personne et par jour, en dollars internationaux corrigés du coût de la vie (Banque mondiale)',
           en: 'Median income or consumption per person per day, in international dollars adjusted for the cost of living (World Bank)',
+          es: 'Ingreso o consumo mediano por persona y día, en dólares internacionales ajustados al coste de la vida (Banco Mundial)',
         },
         unit: 'currency',
         unitLabel: { fr: '$ PPA/jour', en: 'PPP $/day', es: '$ PPA/día' },
@@ -70,6 +73,7 @@ const costOfLivingModule: DomainModule = {
         description: {
           fr: 'Part de la population qui ne peut pas chauffer correctement son logement (Eurostat, pays européens)',
           en: 'Share of the population unable to keep their home adequately warm (Eurostat, European countries)',
+          es: 'Parte de la población que no puede calentar adecuadamente su vivienda (Eurostat, países europeos)',
         },
         unit: 'percent',
         unitLabel: { fr: '%', en: '%', es: '%' },

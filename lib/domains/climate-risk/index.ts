@@ -23,6 +23,7 @@ const climateRiskModule: DomainModule = {
         description: {
           fr: "Capacité d'un pays à mobiliser des investissements publics et privés pour s'adapter au changement climatique (indice ND-GAIN)",
           en: 'Country capacity to mobilise public and private investment to adapt to climate change (ND-GAIN index)',
+          es: 'Capacidad de un país para movilizar inversiones públicas y privadas y adaptarse al cambio climático (índice ND-GAIN)',
         },
         unit: 'index',
         unitLabel: { fr: 'score', en: 'score', es: 'score' },
@@ -36,8 +37,9 @@ const climateRiskModule: DomainModule = {
         id: 'climate_vulnerability',
         label: { fr: 'Vulnérabilité climatique', en: 'Climate vulnerability', es: 'Vulnerabilidad climática' },
         description: {
-          fr: "Exposition et sensibilité d'un pays aux impacts négatifs du changement climatique (indice ND-GAIN)",
-          en: 'Exposure and sensitivity of a country to the negative impacts of climate change (ND-GAIN index)',
+          fr: 'Exposition d’un pays au changement climatique, sensibilité à ses effets et capacité à y faire face (indice ND-GAIN)',
+          en: 'A country’s exposure to climate change, sensitivity to its effects and capacity to cope with them (ND-GAIN index)',
+          es: 'Exposición de un país al cambio climático, sensibilidad a sus efectos y capacidad de hacerles frente (índice ND-GAIN)',
         },
         unit: 'index',
         unitLabel: { fr: 'score', en: 'score', es: 'score' },
@@ -53,6 +55,7 @@ const climateRiskModule: DomainModule = {
         description: {
           fr: 'Nombre annuel moyen de décès dus aux catastrophes naturelles pour un million d\'habitants, sur les dix dernières années disponibles (IHME)',
           en: 'Annual average number of deaths from natural disasters per million inhabitants, over the last ten years available (IHME)',
+          es: 'Número medio anual de muertes por desastres naturales por millón de habitantes, en los últimos diez años disponibles (IHME)',
         },
         unit: 'ratio',
         unitLabel: { fr: 'décès/M hab.', en: 'deaths/M pop.', es: 'muertes/M hab.' },

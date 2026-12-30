@@ -1,0 +1,60 @@
+/** Texts of the information panel. Other languages: lib/info/catalogs, by the English text. */
+import type { Text } from '@/lib/info/notes';
+
+export const INFO_TEXT = {
+  tabMap:       { fr: 'Cette carte',             en: 'This map',                 es: 'Este mapa'                   },
+  tabHow:       { fr: 'Comment ça marche',       en: 'How it works',             es: 'Cómo funciona'               },
+  tabMore:      { fr: 'Plus loin',               en: 'More',                     es: 'Más'                         },
+
+  // This map
+  higher:       { fr: 'Plus c’est haut, meilleure est la note', en: 'The higher the figure, the better the score', es: 'Cuanto más alta la cifra, mejor la puntuación' },
+  lower:        { fr: 'Plus c’est bas, meilleure est la note', en: 'The lower the figure, the better the score', es: 'Cuanto más baja la cifra, mejor la puntuación' },
+  median:       { fr: 'Pays médian : {value}',   en: 'Median country: {value}',  es: 'País mediano: {value}'       },
+  source:       { fr: 'Source',                  en: 'Source',                   es: 'Fuente'                      },
+  years:        { fr: 'Années',                  en: 'Years',                    es: 'Años'                        },
+  coverage:     { fr: 'Couverture',              en: 'Coverage',                 es: 'Cobertura'                   },
+  history:      { fr: 'Historique',              en: 'History',                  es: 'Historial'                   },
+  since:        { fr: 'depuis {year}',           en: 'since {year}',             es: 'desde {year}'                },
+  role:         { fr: 'Rôle',                    en: 'Role',                     es: 'Papel'                       },
+  shareOf:      { fr: '{percent} du score « {domain} »', en: '{percent} of the “{domain}” score', es: '{percent} de la puntuación «{domain}»' },
+  forInfo:      { fr: 'pour information, hors score', en: 'for information, not scored', es: 'informativo, fuera de la puntuación' },
+  goodToKnow:   { fr: 'Bon à savoir',            en: 'Good to know',             es: 'Conviene saber'              },
+  madeOf:       { fr: 'De quoi ce score est fait', en: 'What this score is made of', es: 'De qué se compone esta puntuación' },
+  halfRule:     { fr: 'Un pays n’a de score ici que s’il a au moins la moitié des données, en tenant compte de leur poids.', en: 'A country only has a score here if it has at least half of the data, taking weights into account.', es: 'Un país solo tiene puntuación aquí si dispone de al menos la mitad de los datos, según su peso.' },
+  outsideGlobal: { fr: 'Ce score n’entre pas dans le score global.', en: 'This score is not part of the global score.', es: 'Esta puntuación no forma parte de la puntuación global.' },
+  globalLead:   { fr: 'Une vue d’ensemble de chaque pays : la moyenne de ses scores dans {n} domaines, qui comptent tous autant.', en: 'An overview of each country: the average of its scores in {n} domains, which all count the same.', es: 'Una visión de conjunto de cada país: la media de sus puntuaciones en {n} dominios, que cuentan todos lo mismo.' },
+  globalRule:   { fr: 'Il faut un score dans au moins {min} domaines pour être classé. Une bonne moyenne peut cacher un domaine en difficulté : touchez un pays pour voir le détail.', en: 'A country needs a score in at least {min} domains to be ranked. A good average can hide a domain in trouble: tap a country to see the details.', es: 'Hace falta una puntuación en al menos {min} dominios para estar clasificado. Una buena media puede ocultar un dominio con dificultades: toque un país para ver el detalle.' },
+
+  // How it works
+  howLead:      { fr: 'Du chiffre publié au rang mondial, avec l’exemple de ce pays : {country}.', en: 'From the published figure to the world rank, with this country as an example: {country}.', es: 'De la cifra publicada al puesto mundial, con este país como ejemplo: {country}.' },
+  step1:        { fr: 'Un chiffre publié',       en: 'A published figure',       es: 'Una cifra publicada'         },
+  step2:        { fr: 'Une note sur 100',        en: 'A score out of 100',       es: 'Una puntuación sobre 100'    },
+  step2Text:    { fr: 'Le chiffre est placé sur une échelle, du critique à l’excellent.', en: 'The figure is placed on a scale, from critical to excellent.', es: 'La cifra se sitúa en una escala, de crítico a excelente.' },
+  step3:        { fr: 'Un score par domaine',    en: 'A score for each domain',  es: 'Una puntuación por dominio'  },
+  step3Text:    { fr: 'Les notes d’un même domaine sont réunies. Les plus importantes pèsent plus.', en: 'The scores of the same domain are brought together. The most important ones weigh more.', es: 'Se reúnen las puntuaciones de un mismo dominio. Las más importantes pesan más.' },
+  step4:        { fr: 'Un score global et un rang', en: 'A global score and a rank', es: 'Una puntuación global y un puesto' },
+  step4Text:    { fr: 'Chaque carré est un domaine. Leur moyenne donne le score global.', en: 'Each square is a domain. Their average gives the global score.', es: 'Cada cuadrado es un dominio. Su media da la puntuación global.' },
+  noSource:     { fr: 'Pas de source, pas de chiffre', en: 'No source, no figure', es: 'Sin fuente, no hay cifra'   },
+  noSourceText: { fr: 'Une valeur dont la source publiée n’a pas été retrouvée n’est ni montrée ni notée. Le pays reste sans couleur.', en: 'A value whose published source could not be found is neither shown nor scored. The country stays without colour.', es: 'Un valor cuya fuente publicada no se ha encontrado no se muestra ni se puntúa. El país queda sin color.' },
+  choices:      { fr: 'Les échelles et les poids sont des choix de Barometr, pas des organismes cités.', en: 'The scales and the weights are choices made by Barometr, not by the organisations cited.', es: 'Las escalas y los pesos son elecciones de Barometr, no de los organismos citados.' },
+
+  // Go further
+  understand:   { fr: 'Comprendre',              en: 'Understand',               es: 'Comprender'                  },
+  method:       { fr: 'La méthode en détail',    en: 'The method in detail',     es: 'El método en detalle'        },
+  methodText:   { fr: 'Échelles, poids et règles de calcul', en: 'Scales, weights and calculation rules', es: 'Escalas, pesos y reglas de cálculo' },
+  allDomains:   { fr: 'Tous les domaines',       en: 'All domains',              es: 'Todos los dominios'          },
+  allDomainsText: { fr: '{domains} domaines, {indicators} indicateurs', en: '{domains} domains, {indicators} indicators', es: '{domains} dominios, {indicators} indicadores' },
+  sources:      { fr: 'Les sources',             en: 'The sources',              es: 'Las fuentes'                 },
+  sourcesText:  { fr: 'Qui publie les chiffres', en: 'Who publishes the figures', es: 'Quién publica las cifras'   },
+  contribute:   { fr: 'Contribuer',              en: 'Contribute',               es: 'Contribuir'                  },
+  report:       { fr: 'Signaler une erreur',     en: 'Report an error',          es: 'Señalar un error'            },
+  reportText:   { fr: 'Un chiffre faux, un texte peu clair', en: 'A wrong figure, an unclear text', es: 'Una cifra errónea, un texto poco claro' },
+  suggest:      { fr: 'Proposer une source',     en: 'Suggest a source',         es: 'Proponer una fuente'         },
+  suggestText:  { fr: 'Pour un chiffre manquant ou plus récent', en: 'For a missing or more recent figure', es: 'Para una cifra que falta o más reciente' },
+  code:         { fr: 'Améliorer le site',       en: 'Improve the site',         es: 'Mejorar el sitio'            },
+  codeText:     { fr: 'Le code est libre et ouvert à tous', en: 'The code is free and open to all', es: 'El código es libre y abierto a todos' },
+  github:       { fr: 'Ces liens mènent à GitHub, où il faut un compte gratuit pour écrire.', en: 'These links lead to GitHub, where a free account is needed to write.', es: 'Estos enlaces llevan a GitHub, donde hace falta una cuenta gratuita para escribir.' },
+  issuePage:    { fr: 'Page : {url}',            en: 'Page: {url}',              es: 'Página: {url}'               },
+  issueWrong:   { fr: 'Ce qui ne va pas :',      en: 'What is wrong:',           es: 'Qué está mal:'               },
+  issueLink:    { fr: 'Lien vers la source :',   en: 'Link to the source:',      es: 'Enlace a la fuente:'         },
+} satisfies Record<string, Text>;

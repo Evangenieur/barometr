@@ -24,8 +24,9 @@ const ecologyModule: DomainModule = {
         id: 'co2_per_capita',
         label: { fr: 'Émissions CO₂ par habitant', en: 'CO₂ per capita', es: 'Emisiones CO₂ por habitante' },
         description: {
-          fr: "Quantité de CO₂ émis par habitant chaque année, toutes sources d'énergie confondues (en tonnes)",
-          en: 'Quantity of CO₂ emitted per inhabitant each year from all energy sources (in tonnes)',
+          fr: 'CO₂ émis par habitant et par an par l’énergie, l’industrie, l’agriculture et les déchets, sans compter les forêts ni l’usage des terres (en tonnes)',
+          en: 'CO₂ emitted per inhabitant each year by energy, industry, agriculture and waste, not counting forests and land use (in tonnes)',
+          es: 'CO₂ emitido por habitante y año por la energía, la industria, la agricultura y los residuos, sin contar los bosques ni el uso del suelo (en toneladas)',
         },
         unit: 'ratio',
         unitLabel: { fr: 't/hab.', en: 't/cap.', es: 't/hab.' },
@@ -41,6 +42,7 @@ const ecologyModule: DomainModule = {
         description: {
           fr: "Part de l'électricité produite à partir de sources renouvelables (solaire, éolien, hydraulique, géothermie)",
           en: 'Share of electricity generated from renewable sources (solar, wind, hydro, geothermal)',
+          es: 'Parte de la electricidad producida con fuentes renovables (solar, eólica, hidráulica, geotérmica)',
         },
         unit: 'percent',
         unitLabel: { fr: '% élec.', en: '% elec.', es: '% elec.' },
@@ -54,8 +56,9 @@ const ecologyModule: DomainModule = {
         id: 'forest_coverage',
         label: { fr: 'Couverture forestière', en: 'Forest coverage', es: 'Cobertura forestal' },
         description: {
-          fr: "Part du territoire national couverte par des forêts (forêts primaires et secondaires confondues)",
-          en: 'Share of national territory covered by forests (primary and secondary forests combined)',
+          fr: 'Part des terres du pays couverte par des forêts, naturelles ou plantées',
+          en: 'Share of the country’s land covered by forests, natural or planted',
+          es: 'Parte de las tierras del país cubierta por bosques, naturales o plantados',
         },
         unit: 'percent',
         unitLabel: { fr: '% territoire', en: '% land area', es: '% territorio' },
@@ -71,6 +74,7 @@ const ecologyModule: DomainModule = {
         description: {
           fr: 'Concentration annuelle moyenne de particules fines PM2.5 à laquelle la population est exposée (l\'OMS recommande 5 µg/m³ au plus)',
           en: 'Mean annual PM2.5 fine particle concentration the population is exposed to (WHO guideline: 5 µg/m³ at most)',
+          es: 'Concentración media anual de partículas finas PM2.5 a la que está expuesta la población (la OMS recomienda 5 µg/m³ como máximo)',
         },
         unit: 'ratio',
         unitLabel: { fr: 'µg/m³', en: 'µg/m³', es: 'µg/m³' },

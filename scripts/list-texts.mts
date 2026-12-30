@@ -6,6 +6,8 @@ import { OUTLOOK_SOURCES, OUTLOOK_YEARS, outlookDomainId } from '../lib/outlook'
 import { WEATHER_CONFIG } from '../lib/scoring';
 import { UI_LABELS } from '../lib/utils/i18n';
 import { ABOUT_TEXT, CREDITS } from '../lib/about';
+import { INDICATOR_NOTES, OUTLOOK_TEXTS, PUBLISHER_NAMES } from '../lib/info/notes';
+import { INFO_TEXT } from '../lib/info/text';
 
 export function listTexts(): Map<string, string> {
   const texts = new Map<string, string>();
@@ -25,4 +27,11 @@ export function listTexts(): Map<string, string> {
     for (const { label, description, unitLabel } of definition.indicators) [label, description, unitLabel].forEach(add);
   }
   return texts;
+}
+
+/** Same, for the information panel: its catalogs are in lib/info/catalogs and hold only what the main ones lack */
+export function listInfoTexts(): Map<string, string> {
+  const main = listTexts();
+  const texts = [...Object.values(INFO_TEXT), ...Object.values(INDICATOR_NOTES), ...OUTLOOK_TEXTS, ...PUBLISHER_NAMES] as Array<Record<string, string>>;
+  return new Map(texts.filter(({ en }) => en && !main.has(en)).map(({ en, fr }) => [en!, fr ?? '']));
 }

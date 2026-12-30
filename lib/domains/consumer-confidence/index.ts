@@ -25,6 +25,7 @@ const consumerConfidenceModule: DomainModule = {
         description: {
           fr: 'Enquête OCDE mesurant l\'optimisme des ménages sur leur situation financière et l\'économie. Base 100 = moyenne historique.',
           en: 'OECD survey measuring household optimism about their financial situation and the economy. Base 100 = historical average.',
+          es: 'Encuesta de la OCDE que mide el optimismo de los hogares sobre su situación financiera y la economía. Base 100 = media histórica.',
         },
         unit: 'index',
         unitLabel: { fr: 'indice', en: 'index', es: 'índice' },
@@ -40,6 +41,7 @@ const consumerConfidenceModule: DomainModule = {
         description: {
           fr: 'Variation annuelle des dépenses de consommation des ménages en termes réels. Moteur principal de la croissance dans la plupart des économies.',
           en: 'Annual change in household consumer spending in real terms. The primary driver of growth in most economies.',
+          es: 'Variación anual del gasto de consumo de los hogares en términos reales. Principal motor del crecimiento en la mayoría de las economías.',
         },
         unit: 'percent',
         unitLabel: { fr: '%', en: '%', es: '%' },

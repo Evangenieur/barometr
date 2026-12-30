@@ -28,6 +28,7 @@ const waterBiodiversityModule: DomainModule = {
         description: {
           fr: "Part de la population ayant accès à des services d'eau potable gérés en toute sécurité à domicile (OMS/UNICEF)",
           en: 'Share of the population with access to safely managed drinking water services at home (WHO/UNICEF)',
+          es: 'Parte de la población con servicios de agua potable gestionados de forma segura en casa (OMS/UNICEF)',
         },
         unit: 'percent',
         unitLabel: { fr: '% pop.', en: '% pop.', es: '% pob.' },
@@ -43,6 +44,7 @@ const waterBiodiversityModule: DomainModule = {
         description: {
           fr: "Part des ressources en eau douce renouvelables prélevées annuellement pour l'agriculture, l'industrie et les usages domestiques",
           en: 'Share of renewable freshwater resources withdrawn annually for agriculture, industry and domestic uses',
+          es: 'Parte de los recursos renovables de agua dulce extraída cada año para la agricultura, la industria y los usos domésticos',
         },
         unit: 'percent',
         unitLabel: { fr: '% ress.', en: '% res.', es: '% rec.' },
@@ -58,6 +60,7 @@ const waterBiodiversityModule: DomainModule = {
         description: {
           fr: 'Indice Liste rouge : 1 quand aucune espèce n\'est menacée à court terme, 0 quand toutes sont éteintes (UICN)',
           en: 'Red List Index: 1 when no species is threatened in the near term, 0 when all are extinct (IUCN)',
+          es: 'Índice de la Lista Roja: 1 cuando ninguna especie está amenazada a corto plazo, 0 cuando todas se han extinguido (UICN)',
         },
         unit: 'index',
         unitLabel: { fr: 'indice 0-1', en: 'index 0-1', es: 'índice 0-1' },
@@ -71,8 +74,9 @@ const waterBiodiversityModule: DomainModule = {
         id: 'protected_areas',
         label: { fr: 'Aires protégées', en: 'Protected areas', es: 'Áreas protegidas' },
         description: {
-          fr: "Part du territoire terrestre national placée sous protection légale (parcs nationaux, réserves naturelles et zones marines protégées)",
-          en: 'Share of national land territory under legal protection (national parks, nature reserves and marine protected areas)',
+          fr: 'Part du territoire terrestre protégée par la loi (parcs nationaux, réserves naturelles), sans compter les zones marines',
+          en: 'Share of land territory protected by law (national parks, nature reserves), not counting marine areas',
+          es: 'Parte del territorio terrestre protegida por la ley (parques nacionales, reservas naturales), sin contar las zonas marinas',
         },
         unit: 'percent',
         unitLabel: { fr: '% territ.', en: '% land', es: '% territ.' },

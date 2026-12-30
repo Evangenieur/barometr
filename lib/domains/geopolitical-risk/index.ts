@@ -94,6 +94,7 @@ const geopoliticalRiskModule: DomainModule = {
         description: {
           fr: 'Morts dans les conflits armés sur le territoire, pour 100 000 habitants et par an (UCDP)',
           en: 'Deaths in armed conflicts on the territory, per 100,000 inhabitants per year (UCDP)',
+          es: 'Muertes en conflictos armados en el territorio, por cada 100 000 habitantes al año (UCDP)',
         },
         unit: 'ratio',
         unitLabel: { fr: '/100 000 hab.', en: '/100,000 pop.', es: '/100 000 hab.' },

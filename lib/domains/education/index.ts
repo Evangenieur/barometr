@@ -23,8 +23,9 @@ const educationModule: DomainModule = {
         id: 'pisa_score',
         label: { fr: 'Score PISA', en: 'PISA score', es: 'Puntuación PISA' },
         description: {
-          fr: "Score moyen des élèves de 15 ans en mathématiques, lecture et sciences (enquête OCDE, tous les 3 ans)",
-          en: 'Average score of 15-year-old students in mathematics, reading and science (OECD survey, every 3 years)',
+          fr: 'Score moyen des élèves de 15 ans en mathématiques, lecture et sciences (enquête OCDE)',
+          en: 'Average score of 15-year-old students in mathematics, reading and science (OECD survey)',
+          es: 'Puntuación media de los alumnos de 15 años en matemáticas, lectura y ciencias (encuesta de la OCDE)',
         },
         unit: 'index',
         unitLabel: { fr: 'points', en: 'points', es: 'puntos' },
@@ -38,8 +39,9 @@ const educationModule: DomainModule = {
         id: 'higher_education_rate',
         label: { fr: 'Taux d\'enseignement supérieur', en: 'Higher education rate', es: 'Tasa de educación superior' },
         description: {
-          fr: "Part de la population adulte (25-64 ans) titulaire d'un diplôme de l'enseignement supérieur (licence ou équivalent)",
-          en: 'Share of the adult population (25-64) holding a higher education qualification (bachelor degree or equivalent)',
+          fr: 'Part de la population adulte (25-64 ans) titulaire d’un diplôme de l’enseignement supérieur, filières courtes comprises (OCDE)',
+          en: 'Share of the adult population (25-64) holding a higher education qualification, short courses included (OECD)',
+          es: 'Parte de la población adulta (25-64 años) con un título de educación superior, incluidos los ciclos cortos (OCDE)',
         },
         unit: 'percent',
         unitLabel: { fr: '% 25-64 ans', en: '% 25-64 yrs', es: '% 25-64 años' },
@@ -55,6 +57,7 @@ const educationModule: DomainModule = {
         description: {
           fr: "Part du PIB consacrée aux dépenses de recherche fondamentale, appliquée et développement expérimental",
           en: 'Share of GDP devoted to expenditure on basic research, applied research and experimental development',
+          es: 'Parte del PIB dedicada a la investigación básica, la investigación aplicada y el desarrollo experimental',
         },
         unit: 'percent',
         unitLabel: { fr: '% PIB', en: '% GDP', es: '% PIB' },
@@ -70,6 +73,7 @@ const educationModule: DomainModule = {
         description: {
           fr: "Part de la population adulte capable de lire et d'écrire un texte simple dans sa vie quotidienne",
           en: 'Share of the adult population able to read and write a simple text in their everyday life',
+          es: 'Parte de la población adulta capaz de leer y escribir un texto sencillo de su vida cotidiana',
         },
         unit: 'percent',
         unitLabel: { fr: '%', en: '%', es: '%' },

@@ -25,6 +25,7 @@ const equalityModule: DomainModule = {
         description: {
           fr: "Score de parité entre hommes et femmes dans quatre domaines : économie, éducation, santé et politique (WEF, 0 = inégalité totale, 1 = parité parfaite)",
           en: 'Parity score between men and women across four dimensions: economy, education, health and politics (WEF, 0 = full inequality, 1 = full parity)',
+          es: 'Puntuación de paridad entre hombres y mujeres en cuatro ámbitos: economía, educación, salud y política (WEF, 0 = desigualdad total, 1 = paridad total)',
         },
         unit: 'index',
         unitLabel: { fr: 'score', en: 'score', es: 'score' },
@@ -40,6 +41,7 @@ const equalityModule: DomainModule = {
         description: {
           fr: "Part des sièges parlementaires occupés par des femmes dans la chambre basse ou chambre unique du parlement national",
           en: 'Share of parliamentary seats held by women in the lower or single chamber of the national parliament',
+          es: 'Parte de los escaños ocupados por mujeres en la cámara baja o única del parlamento nacional',
         },
         unit: 'percent',
         unitLabel: { fr: '% sièges', en: '% seats', es: '% escaños' },
@@ -55,6 +57,7 @@ const equalityModule: DomainModule = {
         description: {
           fr: 'Écart entre le salaire médian des hommes et celui des femmes à temps plein, en % du salaire médian des hommes (OCDE)',
           en: 'Gap between median full-time earnings of men and women, as % of median earnings of men (OECD)',
+          es: 'Diferencia entre el salario mediano de hombres y mujeres a tiempo completo, en % del salario mediano de los hombres (OCDE)',
         },
         unit: 'percent',
         unitLabel: { fr: '%', en: '%', es: '%' },
@@ -70,6 +73,7 @@ const equalityModule: DomainModule = {
         description: {
           fr: "Pertes de développement humain dues aux inégalités de genre en santé reproductive, autonomisation et marché du travail (PNUD, 0 = égalité parfaite)",
           en: 'Human development losses from gender inequalities in reproductive health, empowerment and labour market (UNDP, 0 = full equality)',
+          es: 'Pérdidas de desarrollo humano por las desigualdades de género en salud reproductiva, empoderamiento y mercado laboral (PNUD, 0 = igualdad total)',
         },
         unit: 'index',
         unitLabel: { fr: 'score', en: 'score', es: 'score' },
