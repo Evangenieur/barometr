@@ -14,6 +14,8 @@ interface AppHeaderProps {
   /** Current view, shown next to the logo on mobile */
   view: string;
   isMenuOpen: boolean;
+  /** No room for the name of the view, which the open panel says */
+  isTight?: boolean;
   onMenuToggle: () => void;
   onShareClick?: () => void;
   isInfoOpen: boolean;
@@ -36,7 +38,7 @@ function BarometrLogo() {
 }
 
 export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHeader(
-  { view, isMenuOpen, onMenuToggle, onShareClick, isInfoOpen, onInfoToggle },
+  { view, isMenuOpen, isTight = false, onMenuToggle, onShareClick, isInfoOpen, onInfoToggle },
   menuButtonRef
 ) {
   const { locale } = useNavigation();
@@ -52,7 +54,7 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
   return (
     <>
       {/* No bar of its own: over the map on mobile, at the top of the menu from tablets up */}
-      <header className="map-ink absolute top-0 start-0 end-0 md:end-auto md:w-[264px] h-12 flex items-center ps-2 pe-1.5 md:ps-4 md:pe-2 z-[45] pointer-events-none">
+      <header data-turns className="map-ink absolute top-0 start-0 end-0 md:end-auto md:w-[264px] h-12 flex items-center ps-2 pe-1.5 md:ps-4 md:pe-2 z-[45] pointer-events-none">
         {/* Mobile: the logo and the name of the view open the menu */}
         <button
           ref={menuButtonRef}
@@ -65,7 +67,7 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
           <span className="min-w-0 leading-tight">
             <span className="sr-only">{ui('menu', locale)} </span>
             <span className={isMenuOpen ? 'block text-md font-semibold text-text-primary tracking-tight' : 'sr-only'}>Barometr</span>
-            {!isMenuOpen && <span className="text-sm font-medium leading-[1.2] text-text-primary line-clamp-2">{view}</span>}
+            {!isMenuOpen && <span className={isTight ? 'sr-only' : undefined}><span className="text-sm font-medium leading-[1.2] text-text-primary line-clamp-2 low:max-w-[150px]">{view}</span></span>}
           </span>
           <ChevronDown
             size={16}
@@ -80,7 +82,7 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
         </div>
 
         {/* Actions */}
-        <nav className={cn('pointer-events-auto flex items-center flex-shrink-0 ms-auto', isMenuOpen && 'max-md:invisible')} aria-label={ui('actions', locale)}>
+        <nav className={cn('pointer-events-auto flex items-center flex-shrink-0 ms-auto', isMenuOpen && 'invisible md:visible')} aria-label={ui('actions', locale)}>
           <button onClick={onInfoToggle} aria-expanded={isInfoOpen} className={cn(action, isInfoOpen && 'text-text-primary bg-white/10')} aria-label={ui('about', locale)} title={ui('about', locale)}>
             <Info size={17} aria-hidden="true" />
           </button>

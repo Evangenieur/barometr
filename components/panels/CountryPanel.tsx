@@ -13,6 +13,7 @@ import { ScoreDial } from '@/components/ui/ScoreDial';
 import { TrendBadge } from '@/components/ui/TrendBadge';
 import { OutlookSection } from '@/components/panels/OutlookSection';
 import { PanelSize } from '@/components/panels/PanelSize';
+import { OrientationContext, middleGap } from '@/lib/orientation';
 import { PanelHeader } from '@/components/panels/PanelHeader';
 import { DOMAIN_GROUPS, getDomain, getDomainsByGroup, getGroupLabel } from '@/lib/domains/registry';
 import { AGGREGATE_DATA, computeGlobalStats, getCountryRank, isWholeSeries } from '@/lib/aggregate';
@@ -179,6 +180,9 @@ export const CountryPanel = memo(function CountryPanel({
 
   const marking = useMemo(() => ({ marks, isReady: isMapReady }), [marks, isMapReady]);
   const panelSize = useContext(PanelSize);
+  const { quarter } = useContext(OrientationContext);
+  const quarterRef = useRef(quarter);
+  quarterRef.current = quarter;
   const scroller = useRef<HTMLDivElement>(null);
 
   // A tap on a figure circles it, or takes its circle off
@@ -203,7 +207,7 @@ export const CountryPanel = memo(function CountryPanel({
       const box = scroller.current;
       if (!box) return;
       const [outer, inner] = [box.getBoundingClientRect(), figure.getBoundingClientRect()];
-      box.scrollBy({ top: inner.top - outer.top - (outer.height - inner.height) / 2, behavior: 'smooth' });
+      box.scrollBy({ top: middleGap(quarter, inner, outer), behavior: 'smooth' });
     }, SHEET_MOVE_MS);
   };
 
@@ -215,23 +219,23 @@ export const CountryPanel = memo(function CountryPanel({
       const row = box?.querySelector(linkMarks.map((id) => `[data-mark="${id}"]`).join());
       if (!box || !row) return;
       const [outer, inner] = [box.getBoundingClientRect(), row.getBoundingClientRect()];
-      box.scrollTop += inner.top - outer.top - (outer.height - inner.height) / 2;
+      box.scrollTop += middleGap(quarterRef.current, inner, outer);
     };
     reveal();
   }, [linkMarks]);
 
   // The top of the panel changes with the view: the row under the finger stays where it is
-  const touched = useRef<{ row: Element; top: number } | null>(null);
+  const touched = useRef<{ row: Element; box: DOMRect } | null>(null);
   const hold = (e: SyntheticEvent) => {
     const row = (e.target as Element).closest('[data-row]');
-    touched.current = row && { row, top: row.getBoundingClientRect().top };
+    touched.current = row && { row, box: row.getBoundingClientRect() };
     // The figures of the new view can take a moment
     const held = touched.current;
     setTimeout(() => { if (touched.current === held) touched.current = null; }, 300);
   };
   useLayoutEffect(() => {
     const [box, held] = [scroller.current, touched.current];
-    if (box && held?.row.isConnected) box.scrollTop += held.row.getBoundingClientRect().top - held.top;
+    if (box && held?.row.isConnected) box.scrollTop += middleGap(quarter, held.row.getBoundingClientRect(), held.box);
   });
 
   const toggleDomain = (domainId: string) => {

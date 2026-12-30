@@ -32,7 +32,7 @@ export function MapYear({ status, years, onRetry, locale }: MapYearProps) {
     : status === 'error' ? ui('historyError', locale) : null;
 
   return (
-    <section className={cn('max-w-[520px] mx-auto flex', DIAL_ABOVE ? 'flex-col-reverse' : 'flex-col')} aria-label={ui('timeline', locale)} aria-busy={status === 'loading'}>
+    <section className={cn('max-w-[520px] low:max-w-[250px] mx-auto flex', DIAL_ABOVE ? 'flex-col-reverse' : 'flex-col')} aria-label={ui('timeline', locale)} aria-busy={status === 'loading'}>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
         <span className="flex justify-end pe-2.5">
           {status === 'error' && (
@@ -41,7 +41,7 @@ export function MapYear({ status, years, onRetry, locale }: MapYearProps) {
             </button>
           )}
         </span>
-        <span className="text-[44px] md:text-[56px] leading-[1.15] font-extrabold tabular-nums text-text-primary select-none">{years.to}</span>
+        <span className="text-[44px] md:text-[56px] low:text-[34px] leading-[1.15] font-extrabold tabular-nums text-text-primary select-none">{years.to}</span>
         <span aria-hidden="true" />
       </div>
       <p className="h-[38px] flex items-center justify-center text-2xs text-text-secondary text-center tabular-nums">{note}</p>
@@ -56,7 +56,7 @@ export function MapTimeline({ timeline, reducedMotion, note, locale }: MapTimeli
   const Icon = isPlaying ? Pause : isLatest ? RotateCcw : Play;
 
   return (
-    <section className="max-w-[520px] mx-auto" aria-label={ui('timeline', locale)}>
+    <section className="max-w-[520px] low:max-w-[250px] mx-auto" aria-label={ui('timeline', locale)}>
       <YearDial frames={frames} index={index} onSeek={seek} turnMs={reducedMotion ? 0 : fadeMs} clock={clock} locale={locale}>
         <button
           onClick={toggle}
@@ -67,7 +67,7 @@ export function MapTimeline({ timeline, reducedMotion, note, locale }: MapTimeli
           <Icon size={20} className={ICON} aria-hidden="true" />
         </button>
       </YearDial>
-      {note && <p className="pt-0.5 text-2xs text-text-secondary text-center tabular-nums">{note}</p>}
+      {note && <p className="pt-0.5 low:-mx-12 text-2xs text-text-secondary text-center tabular-nums">{note}</p>}
     </section>
   );
 }

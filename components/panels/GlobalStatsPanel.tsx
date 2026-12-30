@@ -152,7 +152,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
       </div>
 
       {/* In the sheet of small screens, what the trophy button promises comes first */}
-      <section className="max-lg:order-first">
+      <section className="order-first lg:order-none">
         <h3 className="sticky top-0 z-10 bg-surface border-b border-border-subtle">
           <button
             onClick={() => setShowRanking((r) => !r)}

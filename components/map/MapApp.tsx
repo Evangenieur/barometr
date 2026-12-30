@@ -6,7 +6,7 @@ import { useNavigation } from '@/lib/context/NavigationContext';
 import { AppHeader, MENU_ID } from '@/components/layout/AppHeader';
 import { DomainSidebar } from '@/components/navigation/DomainSidebar';
 import { CountryPanel } from '@/components/panels/CountryPanel';
-import { MobileSheet, SHEET_SHARE } from '@/components/panels/MobileSheet';
+import { MobileSheet, SHEET_SHARE, SIDE_SHEET, sideSheetWidth } from '@/components/panels/MobileSheet';
 import { PanelSize } from '@/components/panels/PanelSize';
 import { PanelHeader } from '@/components/panels/PanelHeader';
 import { GlobalStatsPanel } from '@/components/panels/GlobalStatsPanel';
@@ -38,7 +38,9 @@ import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { cn } from '@/lib/utils/cn';
 import { countryName } from '@/lib/utils/countries';
 import { forgetMap, freshInfo, isSameNav, keepMap, readNav, recallMap } from '@/lib/mapMemory';
-import { openingView } from '@/lib/mapView';
+import { currentAngle, openingView } from '@/lib/mapView';
+import { OrientationContext, isUpright, restingBearing, useOrientation } from '@/lib/orientation';
+import { localeInfo } from '@/lib/i18n/locales';
 import { t, ui } from '@/lib/utils/i18n';
 import type { Camera, SheetSize } from '@/lib/mapMemory';
 
@@ -47,6 +49,8 @@ const InfoPanel = dynamic(() => import('@/components/info/InfoPanel'), { ssr: fa
 /** It is read more than it is glanced at: a little more room than the other sheets */
 const INFO_SHARE = 0.56;
 const MAP_WAIT_MS = 15000;
+/** Tailwind's lg */
+const DESKTOP = '(min-width: 1024px) and (min-height: 500px)';
 
 // ─── Inner app (uses NavigationContext) ───────────────────────────────────────
 
@@ -61,6 +65,9 @@ function MapAppInner() {
   useEffect(forgetMap, []);
   // A shared link can hold a part of the map
   const [linkView] = useState(() => (left ? null : openingView()));
+  const [startBearing] = useState(() => restingBearing(left ? left.camera?.bearing ?? 0 : linkView ? currentAngle() : 0, isUpright()));
+  const { orientation, canTurn, setQuarter } = useOrientation(startBearing);
+  const { quarter, isLow } = orientation;
   const [isMobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const menuRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -172,9 +179,9 @@ function MapAppInner() {
   const panelFrame = panelStep && panelStep.frame !== latestFrame ? panelStep.frame : null;
 
   // One set of panels at a time: beside the map, or in a sheet over it (Tailwind's lg)
-  const [isDesktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
+  const [isDesktop, setDesktop] = useState(() => window.matchMedia(DESKTOP).matches);
   useEffect(() => {
-    const query = window.matchMedia('(min-width: 1024px)');
+    const query = window.matchMedia(DESKTOP);
     const update = () => setDesktop(query.matches);
     update();
     query.addEventListener('change', update);
@@ -447,11 +454,14 @@ function MapAppInner() {
 
   return (
     <MotionContext.Provider value={motion}>
-    <div className="app-shell h-app relative flex flex-col overflow-x-clip bg-void">
+    <OrientationContext.Provider value={orientation}>
+    <div className="h-app relative overflow-x-clip bg-void">
+    <div className={cn('app-shell h-app relative flex flex-col', quarter === 0 && 'overflow-x-clip')} data-quarter={quarter} data-low={isLow ? '' : undefined}>
       <AppHeader
         ref={menuButtonRef}
         view={viewTitle ?? ui('globalScore', locale)}
         isMenuOpen={isMobileSidebarOpen}
+        isTight={isLow && sheet !== null}
         onMenuToggle={() => setMobileSidebarOpen((v) => !v)}
         isInfoOpen={isInfoOpen}
         onInfoToggle={() => setInfoOpen((v) => !v)}
@@ -471,7 +481,7 @@ function MapAppInner() {
         </div>
 
         {/* Map container */}
-        <div className="flex-1 min-w-0 relative overflow-x-clip">
+        <div className={cn('flex-1 min-w-0 relative', quarter === 0 && 'overflow-x-clip')}>
           <MapLibreMap
             scoreMap={shownScores}
             colorMap={rankMap?.colors ?? shownScores}
@@ -480,6 +490,10 @@ function MapAppInner() {
             topRef={mapTopRef}
             bottomRef={mapLegendRef}
             coveredShare={sheet === 'info' ? INFO_SHARE : sheet ? SHEET_SHARE : 0}
+            sideWidth={sideSheetWidth}
+            canTurn={canTurn}
+            onTurn={setQuarter}
+            startBearing={startBearing}
             yearOf={pastFrame ? (code) => pastFrame.valueYears[code] ?? pastFrame.year : undefined}
             onReady={showMap}
             onCountryClick={handleCountryClick}
@@ -493,7 +507,9 @@ function MapAppInner() {
           />
 
           {/* On mobile its shade also carries the header */}
-          <div ref={mapTopRef} className={cn('map-overlay map-overlay-top', rightPanel === 'stats' && yearFilter && 'lg:hidden')}>
+          <div ref={mapTopRef} data-turns className={cn('map-overlay map-overlay-top', rightPanel === 'stats' && yearFilter && 'lg:hidden')}
+            // Between the logo and the panel beside the map
+            style={isLow && sheet !== null ? { [localeInfo(locale).dir === 'rtl' ? 'left' : 'right']: SIDE_SHEET } : undefined}>
             {timeline && <MapTimeline timeline={timeline} reducedMotion={reducedMotion} note={globalNote(!timeline.isLatest)} locale={locale} />}
             {!timeline && <div className={TOP_STRIP} />}
             {/* The year never leaves its place, whether or not there are others to turn to */}
@@ -503,7 +519,7 @@ function MapAppInner() {
           </div>
 
           {sheet === null && (
-            <div className="map-overlay map-overlay-bottom">
+            <div data-turns className="map-overlay map-overlay-bottom">
               <div className="flex items-end justify-between gap-2.5">
                 <div className="map-legend-shade">
                   <div ref={mapLegendRef}>
@@ -589,6 +605,8 @@ function MapAppInner() {
         )}
       </div>
     </div>
+    </div>
+    </OrientationContext.Provider>
     </MotionContext.Provider>
   );
 }
