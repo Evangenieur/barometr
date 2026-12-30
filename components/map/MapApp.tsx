@@ -198,10 +198,11 @@ function MapAppInner() {
     replay.isOn);
   replay.live.current = { nav, timeline, status: historyStatus, isReady: isReady && isMapReady };
   useRecorder(timeline, nav, replay.isOn);
-  // At the end of a replay, the button of the dial shows it all again
+  const { play: playAgain } = replay;
+  // At the end, the button of the dial shows it all again, with what the visitor did meanwhile
   const dial = useMemo(
-    () => (timeline && replay.restart && timeline.isLatest && !timeline.isPlaying ? { ...timeline, toggle: replay.restart } : timeline),
-    [timeline, replay.restart]
+    () => (timeline?.isLatest && !timeline.isPlaying ? { ...timeline, toggle: () => { if (!playAgain()) timeline.toggle(); } } : timeline),
+    [timeline, playAgain]
   );
   const latestFrame = timeline?.frames[timeline.frames.length - 1];
   const pastFrame = timeline && timeline.mapFrame !== latestFrame ? timeline.mapFrame : null;

@@ -4,6 +4,7 @@ import { readNav } from '@/lib/mapMemory';
 import { currentAngle, openingView } from '@/lib/mapView';
 import { addressReplay, dropReplay, holdAddress } from '@/lib/replay/address';
 import { poseAt } from '@/lib/replay/path';
+import { recorder } from '@/lib/replay/recorder';
 import type { NavState } from '@/lib/domains/types';
 import type { Bounds } from '@/lib/mapView';
 import type { FrameSize, Replay, Stack } from '@/lib/replay/codec';
@@ -49,9 +50,12 @@ const LAID_BEARING = 60;
  */
 export function useReplay(isAllowed: boolean, hands: Hands) {
   const [replay, setReplay] = useState<Replay | null>(() => (isAllowed ? addressReplay() : null));
-  const [final] = useState(() => (replay ? readNav(window.location.search) : null));
+  /** The view it ends on */
+  const [final, setFinal] = useState(() => (replay ? readNav(window.location.search) : null));
   const [state, setState] = useState<'on' | 'done'>('on');
   const isOn = replay !== null && state === 'on';
+  const isOnRef = useRef(isOn);
+  isOnRef.current = isOn;
   const live = useRef<Live>({ nav: {} as NavState, timeline: null, status: 'loading', isReady: false });
   const handsRef = useRef(hands);
   handsRef.current = hands;
@@ -59,7 +63,14 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
   const at = useRef(replay?.stacks[0]!.year ?? 0);
   const [pilot, setPilot] = useState<Pilot | null>(() => (replay ? pilotOf(replay, at) : null));
 
+  // Shown again by the button of the dial, whatever the visitor does in between
+  useEffect(() => { if (replay) recorder.adopt(window.location.hash, replay, final?.year ?? null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const takeOver = useCallback(() => {
+    if (isOnRef.current) {
+      const { nav, timeline } = live.current;
+      recorder.resume(Number.isFinite(at.current) ? at.current : timeline?.frames[timeline.index]?.year ?? 0, timeline?.clock ?? null, nav);
+    }
     holdAddress(false);
     dropReplay();
     setReplay(null);
@@ -68,16 +79,21 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     handsRef.current.changeNav((nav) => ({ ...nav }));
   }, []);
 
-  const restart = useCallback(() => {
-    if (!replay) return;
+  /** From the start, with all that was recorded. false: nothing was. */
+  const play = useCallback((): boolean => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !recorder.save()) return false;
+    const replay = recorder.saved!;
     const start = replay.stacks[0]!;
+    setReplay(replay);
+    setFinal({ ...live.current.nav, year: null });
     at.current = start.year;
     holdAddress(true);
     handsRef.current.onStart();
     handsRef.current.changeNav(() => start.nav);
     setPilot(pilotOf(replay, at));
     setState('on');
-  }, [replay]);
+    return true;
+  }, []);
 
   useEffect(() => {
     if (!replay || !final || state !== 'on') return;
@@ -95,6 +111,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     let view = viewOf(start.nav);
     /** view: another map loads. dial: it goes to its year. clock: the years are about to pass. */
     let step: 'view' | 'dial' | 'clock' | 'playing' | 'over' = 'view';
+    const isPaused = (timeline: Timeline | null) => !!timeline && !timeline.isPlaying && !timeline.isLatest;
     let since = 0;
     let index = 0;
     let clockBefore: Clock | null = null;
@@ -147,7 +164,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
           at.current = final.year;
           step = 'over';
         }
-      } else if (step === 'playing' && !timeline?.isPlaying) {
+      } else if (step === 'playing' && !timeline?.isPlaying && !isPaused(timeline)) {
         step = 'over';
       }
       if (step === 'over' && final.year === null) at.current = Infinity;
@@ -172,7 +189,8 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
       setState('done');
       holdAddress(false);
       if (final.year !== null && timeline) timeline.seek(Math.max(0, timeline.frames.findLastIndex((f) => f.year <= final.year!)));
-      change(final);
+      // The latest year of another map: without one, it would play from its first
+      change(final.year === null && viewOf(final) !== view ? { ...final, year: new Date().getFullYear() } : final);
     };
     frame = requestAnimationFrame(run);
     return () => cancelAnimationFrame(frame);
@@ -185,7 +203,8 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     const onPress = (e: Event) => { if (touches(e, HELD)) takeOver(); };
     const onClick = (e: Event) => {
       if (touches(e, '[data-keeps-replay]')) return;
-      if (state === 'done' && live.current.timeline?.isLatest && touches(e, '[data-play]')) return;
+      // Pauses the replay and goes on with it; once over, shows it again
+      if (touches(e, '[data-play]') && (state === 'on' || live.current.timeline?.isLatest)) return;
       takeOver();
     };
     const onKey = (e: KeyboardEvent) => {
@@ -215,7 +234,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     };
   }, []);
 
-  return { replay, isOn, pilot, live, restart: replay && state === 'done' ? restart : null };
+  return { replay, isOn, pilot, live, play };
 }
 
 function pilotOf({ keys, stacks }: Replay, at: { current: number }): Pilot {

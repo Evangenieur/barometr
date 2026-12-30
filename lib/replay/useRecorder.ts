@@ -8,12 +8,16 @@ import type { Clock, Timeline } from '@/lib/useTimeline';
 export function useRecorder(timeline: Timeline | null, nav: NavState, isReplaying: boolean): void {
   const view = `${nav.domainId ?? ''}/${nav.indicatorId ?? ''}`;
   const seenView = useRef(view);
+  const wasReplaying = useRef(isReplaying);
   useEffect(() => {
     const isOther = seenView.current !== view;
     seenView.current = view;
-    if (isReplaying) return;
+    // The end of a replay sets the view it came for
+    const isLed = isReplaying || wasReplaying.current;
+    wasReplaying.current = isReplaying;
+    if (isLed) return;
     // The menu opens another map on its first year: a new story. A figure of the panel keeps the year.
-    if (isOther && !(nav.year !== null && recorder.isOn)) recorder.forget();
+    if (isOther && nav.year === null) recorder.forget();
     recorder.follow(performance.now(), nav);
   }, [nav, view, isReplaying]);
 
@@ -37,8 +41,7 @@ export function useRecorder(timeline: Timeline | null, nav: NavState, isReplayin
     } else if (before.clock) {
       recorder.stop(now, year, isLatest);
     } else if (year !== before.year && !isPlaying) {
-      if (recorder.isOn) recorder.stop(now, year, isLatest);
-      else recorder.forget();
+      recorder.stop(now, year, isLatest);
     }
   }, [clock, frames, year, isLatest, isPlaying, isReplaying]);
 

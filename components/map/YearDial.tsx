@@ -25,10 +25,9 @@ const PLACES = [1000, 100, 10, 1];
 /** The graduations sit above the year; false puts them back below it */
 export const DIAL_ABOVE = true;
 const DIAL_HEIGHT = 30;
-/** What the visitor did meanwhile, and the link will show again: on the free side of the graduations */
-const TRACE_COLOR = '#F0445A';
-const TRACE_PX = 4;
-const TRACE_Y = DIAL_ABOVE ? 24 : 6;
+/** Along the top of the dial, over the years the visitor recorded: the link will show them again */
+const RECORD_COLOR = '#F0445A';
+const RECORD_PX = 2;
 /** The whole strip at the top of the map, behind the year and the header's buttons: nothing there reaches the countries.
     As wide as the screen on a phone, as the dial on a computer. It ends where the shade starts to fade. */
 export const TOP_STRIP = 'pointer-events-auto touch-none absolute -z-10 top-0 bottom-10 inset-x-0 md:mx-auto md:max-w-[552px]';
@@ -87,25 +86,18 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
       ctx.globalAlpha = Math.cos(angle) * (published.has(y) ? 0.9 : 0.3);
       ctx.fillRect(radius + radius * Math.sin(angle) - 0.75, DIAL_ABOVE ? 0 : DIAL_HEIGHT - height, 1.5, height);
     }
-    // Round ends: a choice is a dot, a move of the map a line as long as it lasted
-    ctx.strokeStyle = TRACE_COLOR;
-    ctx.lineWidth = TRACE_PX;
-    ctx.lineCap = 'round';
-    ctx.globalAlpha = 1;
-    const edge = radius - TRACE_PX;
-    const placeOf = (y: number) => {
-      const angle = ((Math.min(last, y) - position.current) * spacing(width)) / radius;
-      return radius + edge * Math.sin(Math.min(Math.PI / 2, Math.max(-Math.PI / 2, angle)));
-    };
-    for (const { from, to } of recorder.traces) {
-      const [start, end] = [placeOf(from), placeOf(to)];
-      // Turned out of sight, on either side
-      if (end <= radius - edge || start >= radius + edge) continue;
-      ctx.beginPath();
-      ctx.moveTo(start, TRACE_Y);
-      ctx.lineTo(end + 0.01, TRACE_Y);
-      ctx.stroke();
+    const { span } = recorder;
+    if (span) {
+      const placeOf = (y: number) => {
+        const angle = ((Math.min(last, y) - position.current) * spacing(width)) / radius;
+        return radius + radius * Math.sin(Math.min(Math.PI / 2, Math.max(-Math.PI / 2, angle)));
+      };
+      const start = placeOf(span.from);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = RECORD_COLOR;
+      ctx.fillRect(start, 0, placeOf(span.to) - start, RECORD_PX);
     }
+    ctx.globalAlpha = 1;
     ctx.fillStyle = '#5CA4F5';
     // Longer than the graduations, on the side of the year
     ctx.fillRect(radius - 1.5, DIAL_ABOVE ? 0 : 2, 3, DIAL_HEIGHT - 2);
