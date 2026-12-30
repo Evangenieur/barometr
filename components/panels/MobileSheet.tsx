@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { Locale } from '@/lib/domains/types';
 
 /** Share of the map the sheet covers when it opens; the map keeps its selected country above it */
-export const SHEET_SHARE = 0.46;
+export const SHEET_SHARE = 0.43;
 /** Room the enlarged sheet leaves for the year dial, in px */
 const DIAL_ROOM = 136;
 const DRAG_PX = 30;
@@ -28,7 +28,7 @@ export function MobileSheet({ label, children, locale }: MobileSheetProps) {
       tabIndex={-1}
       aria-label={label}
       className="lg:hidden absolute z-20 right-2 left-2 md:left-auto md:w-[360px] bottom-[calc(8px+var(--bottom-clear))] flex flex-col overflow-hidden !outline-none rounded-xl bg-surface border border-border-default shadow-lg animate-slide-in-up transition-[height] duration-default"
-      style={{ height: isLarge ? `calc(100% - ${DIAL_ROOM}px - var(--bottom-clear))` : `${SHEET_SHARE * 100}%` }}
+      style={{ height: isLarge ? `calc(100% - ${DIAL_ROOM}px - var(--map-top) - var(--bottom-clear))` : `${SHEET_SHARE * 100}%` }}
     >
       <button
         className="h-[22px] flex-shrink-0 flex items-center justify-center touch-none"

@@ -306,8 +306,10 @@ export function MapLibreMap({
     if (!map) return;
     if (coveredShare > 0) {
       const center = selectedCode ? CENTERS[selectedCode] : undefined;
-      const bottom = map.getContainer().clientHeight * coveredShare;
-      map.easeTo({ padding: { top: DIAL_PX, bottom, left: 0, right: 0 }, ...(center ? { center } : {}), duration: 500 });
+      const container = map.getContainer();
+      const bottom = container.clientHeight * coveredShare;
+      const top = DIAL_PX + (parseFloat(getComputedStyle(container).getPropertyValue('--map-top')) || 0);
+      map.easeTo({ padding: { top, bottom, left: 0, right: 0 }, ...(center ? { center } : {}), duration: 500 });
     } else if (wasCovered.current) {
       map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 500 });
     }

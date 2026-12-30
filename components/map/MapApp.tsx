@@ -292,7 +292,7 @@ function MapAppInner() {
   const sheet = isDesktop ? null : isMobileStatsOpen ? 'stats' : countryPanel ? 'country' : null;
 
   return (
-    <div className="app-shell h-app flex flex-col overflow-hidden bg-void">
+    <div className="app-shell h-app relative flex flex-col overflow-hidden bg-void">
       <AppHeader
         ref={menuButtonRef}
         view={viewTitle ?? ui('globalScore', locale)}
@@ -302,7 +302,7 @@ function MapAppInner() {
 
       <div className="flex flex-1 overflow-hidden relative">
         {/* Left sidebar — hidden on mobile */}
-        <div className="hidden md:flex w-[264px] flex-shrink-0 z-10">
+        <div className="hidden md:flex w-[264px] flex-shrink-0 z-10 pt-12 bg-surface border-r border-border-subtle">
           <DomainSidebar
             activeDomainId={nav.domainId}
             activeIndicatorId={nav.indicatorId}
@@ -328,13 +328,12 @@ function MapAppInner() {
             {...(activeIndicator ? { indicator: activeIndicator } : {})}
           />
 
-          {(timeline || yearFilter) && (
-            <div className="map-overlay map-overlay-top">
-              {timeline && <MapTimeline timeline={timeline} indicatorId={nav.indicatorId} reducedMotion={reducedMotion} locale={locale} />}
-              {/* The stats panel has its own */}
-              {yearFilter && <div className={cn('pointer-events-auto w-[264px]', rightPanel === 'stats' && 'lg:hidden')}>{yearFilter}</div>}
-            </div>
-          )}
+          {/* On mobile its shade also carries the header */}
+          <div className={cn('map-overlay map-overlay-top', !timeline && !yearFilter && 'md:hidden')}>
+            {timeline && <MapTimeline timeline={timeline} indicatorId={nav.indicatorId} reducedMotion={reducedMotion} locale={locale} />}
+            {/* The stats panel has its own */}
+            {yearFilter && <div className={cn('pointer-events-auto w-[264px]', rightPanel === 'stats' && 'lg:hidden')}>{yearFilter}</div>}
+          </div>
 
           {sheet === null && (
             <div className="map-overlay map-overlay-bottom">
@@ -393,11 +392,11 @@ function MapAppInner() {
           </div>
         )}
 
-        {/* Mobile menu — under the header, so that the logo that opened it can close it */}
+        {/* Mobile menu — the header stays above it, so that the logo that opened it can close it */}
         {isMobileSidebarOpen && (
           <>
           <div className="md:hidden absolute inset-0 z-30 bg-black/50" onClick={() => setMobileSidebarOpen(false)} aria-hidden="true" />
-          <nav id={MENU_ID} ref={menuRef} tabIndex={-1} aria-label={ui('domains', locale)} className="md:hidden outline-none absolute inset-y-0 left-0 z-40 w-[300px] max-w-[85vw] pb-[var(--bottom-clear)] bg-surface border-r border-border-default animate-slide-in-left flex flex-col">
+          <nav id={MENU_ID} ref={menuRef} tabIndex={-1} aria-label={ui('domains', locale)} className="md:hidden outline-none absolute inset-y-0 left-0 z-40 w-[300px] max-w-[85vw] pt-12 pb-[var(--bottom-clear)] bg-surface border-r border-border-default animate-slide-in-left flex flex-col">
             <DomainSidebar
               activeDomainId={nav.domainId}
               activeIndicatorId={nav.indicatorId}

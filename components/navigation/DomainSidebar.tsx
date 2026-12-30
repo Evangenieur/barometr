@@ -64,7 +64,7 @@ export function DomainSidebar({
 
   return (
     <aside
-      className="w-full flex-1 min-h-0 flex flex-col bg-surface md:border-r border-border-subtle overflow-hidden"
+      className="w-full flex-1 min-h-0 flex flex-col bg-surface overflow-hidden"
       aria-label={ui('domains', locale)}
     >
       <div className="p-3 border-b border-border-subtle">

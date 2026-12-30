@@ -28,6 +28,13 @@
    Scrolling still works, and the map handles its own zoom. */
 .app-shell {
   touch-action: pan-x pan-y;
+  /* Height of the header where it lies over the map */
+  --map-top: 48px;
+}
+@media (min-width: 768px) {
+  .app-shell {
+    --map-top: 0px;
+  }
 }
 
 /* Safari on iPhone zooms the page when a field under 16px gets the focus */
@@ -92,7 +99,14 @@ html, body {
   z-index: 10;
   left: 0;
   pointer-events: none;
+}
+/* Readable over any country, without a frame */
+.map-overlay,
+.map-ink {
   text-shadow: 0 0 3px #0B1219, 0 0 8px #0B1219;
+}
+.map-ink svg {
+  filter: drop-shadow(0 0 3px #0B1219);
 }
 .map-overlay [role='group'] {
   background: transparent;
@@ -104,7 +118,7 @@ html, body {
 .map-overlay-top {
   top: 0;
   right: 0;
-  padding: 10px 16px 40px;
+  padding: calc(8px + var(--map-top)) 16px 40px;
   background: linear-gradient(to bottom, rgba(11, 18, 25, 0.88), rgba(11, 18, 25, 0.7) 55%, rgba(11, 18, 25, 0));
 }
 .map-overlay-bottom {

@@ -11,7 +11,7 @@ import { BAND_COLORS } from '@/lib/scoring';
 import type { Locale } from '@/lib/domains/types';
 
 interface AppHeaderProps {
-  /** Current view, shown under the name on mobile */
+  /** Current view, shown next to the logo on mobile */
   view: string;
   isMenuOpen: boolean;
   onMenuToggle: () => void;
@@ -56,25 +56,25 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
     onShareClick?.();
   };
 
+  const action = 'w-[38px] h-[44px] md:w-[34px] md:h-[34px] flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/10 transition-colors duration-100';
+
   return (
     <>
-      <header className="h-12 flex items-center px-2 md:px-4 gap-2 md:gap-3 bg-surface border-b border-border-subtle flex-shrink-0 z-20">
-        {/* Mobile: the logo opens the menu */}
+      {/* No bar of its own: over the map on mobile, at the top of the menu from tablets up */}
+      <header className="map-ink absolute top-0 left-0 right-0 md:right-auto md:w-[264px] h-12 flex items-center pl-2 pr-1.5 md:pl-4 md:pr-2 z-[45] pointer-events-none">
+        {/* Mobile: the logo and the name of the view open the menu */}
         <button
           ref={menuButtonRef}
           onClick={onMenuToggle}
           aria-expanded={isMenuOpen}
           aria-controls={MENU_ID}
-          className={cn(
-            'md:hidden flex items-center gap-2 min-w-0 h-[40px] pl-1.5 pr-2 rounded-md border border-border-default text-left transition-colors hover:bg-elevated',
-            isMenuOpen ? 'bg-elevated' : 'bg-base'
-          )}
+          className="pointer-events-auto md:hidden flex items-center gap-2 min-w-0 h-[44px] px-1.5 rounded-lg text-left transition-colors active:bg-white/10"
         >
           <span className="flex-shrink-0"><BarometrLogo /></span>
           <span className="min-w-0 leading-tight">
             <span className="sr-only">{ui('menu', locale)} </span>
-            <span className="block text-sm font-semibold text-text-primary tracking-tight truncate">Barometr</span>
-            <span className="block text-2xs text-text-secondary truncate">{view}</span>
+            <span className={isMenuOpen ? 'block text-md font-semibold text-text-primary tracking-tight' : 'sr-only'}>Barometr</span>
+            {!isMenuOpen && <span className="text-sm font-medium leading-[1.2] text-text-primary line-clamp-2">{view}</span>}
           </span>
           <ChevronDown
             size={16}
@@ -83,39 +83,24 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
           />
         </button>
 
-        {/* Logo + title: from tablets up, the menu is always there */}
         <div className="hidden md:flex items-center gap-2 min-w-0">
           <BarometrLogo />
           <span className="text-md font-semibold text-text-primary tracking-tight">Barometr</span>
-          <span className="hidden sm:block text-text-muted text-sm truncate ml-1">{ui('observatory', locale)}</span>
         </div>
 
-        <div className="hidden md:block flex-1" />
-
         {/* Actions */}
-        <nav className="flex items-center md:gap-1 flex-shrink-0 ml-auto" aria-label="Actions">
-          <Link
-            href="/about"
-            className="flex items-center gap-1.5 px-2 min-[360px]:px-2.5 sm:px-3 py-1.5 rounded-md text-sm text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors duration-100"
-            aria-label={ui('about', locale)}
-          >
-            <Info size={15} aria-hidden="true" />
-            <span className="hidden sm:inline">{ui('about', locale)}</span>
+        <nav className={cn('pointer-events-auto flex items-center flex-shrink-0 ml-auto', isMenuOpen && 'max-md:invisible')} aria-label="Actions">
+          <Link href="/about" className={action} aria-label={ui('about', locale)} title={ui('about', locale)}>
+            <Info size={17} aria-hidden="true" />
           </Link>
 
-          <button
-            onClick={handleShare}
-            className="flex items-center gap-1.5 px-2 min-[360px]:px-2.5 sm:px-3 py-1.5 rounded-md text-sm text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors duration-100"
-            aria-label={ui('share', locale)}
-          >
-            <Share2 size={15} aria-hidden="true" />
-            <span className="hidden sm:inline">{ui('share', locale)}</span>
+          <button onClick={handleShare} className={action} aria-label={ui('share', locale)} title={ui('share', locale)}>
+            <Share2 size={16} aria-hidden="true" />
           </button>
 
           {/* The native list opens over the code: full names, and the phone's own picker */}
-          <div className="relative flex items-center gap-1 ml-1 md:ml-2 h-[32px] pl-2.5 pr-1.5 rounded-md bg-base border border-border-default text-xs font-medium text-text-primary transition-colors hover:bg-elevated focus-within:ring-2 focus-within:ring-accent-blue">
+          <div className={cn(action, 'relative text-xs font-medium focus-within:ring-2 focus-within:ring-accent-blue')}>
             <span className="uppercase" aria-hidden="true">{locale}</span>
-            <ChevronDown size={14} className="text-text-secondary" aria-hidden="true" />
             <select
               value={locale}
               onChange={(e) => {
