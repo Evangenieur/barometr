@@ -3,6 +3,7 @@ import { useGlide } from '@/lib/motion';
 import { Rolling, RollingTspan, wholeNumber } from '@/components/ui/Rolling';
 import { WeatherIcon } from '@/components/ui/WeatherIcon';
 import { t } from '@/lib/utils/i18n';
+import type { ReactNode } from 'react';
 import type { Locale } from '@/lib/domains/types';
 
 interface ScoreDialProps {
@@ -12,6 +13,8 @@ interface ScoreDialProps {
   reference?: { score: number; label: string };
   /** Small enough to sit beside a figure */
   compact?: boolean;
+  /** Laid over the number */
+  mark?: ReactNode;
 }
 
 const CX = 100;
@@ -35,7 +38,7 @@ function arc(from: number, to: number): string {
 }
 
 /** Barometer dial: where a score sits on the five weather bands */
-export function ScoreDial({ score, locale, reference, compact = false }: ScoreDialProps) {
+export function ScoreDial({ score, locale, reference, compact = false, mark }: ScoreDialProps) {
   const band = getWeatherBand(score);
   const label = t(WEATHER_CONFIG[band].label, locale);
   const hasScore = score >= 0;
@@ -45,9 +48,10 @@ export function ScoreDial({ score, locale, reference, compact = false }: ScoreDi
 
   return (
     <div className="flex flex-col items-center">
+      <div className="relative">
       <svg
         viewBox="0 0 200 104"
-        className={compact ? 'w-[124px] h-auto' : 'w-[216px] h-auto'}
+        className={compact ? 'block w-[124px] h-auto' : 'block w-[216px] h-auto'}
         role="img"
         direction="ltr"
         aria-label={`${hasScore ? score : '—'} / 100 — ${label}${reference ? ` · ${reference.label} ${reference.score}` : ''}`}
@@ -82,6 +86,8 @@ export function ScoreDial({ score, locale, reference, compact = false }: ScoreDi
           )}
         </text>
       </svg>
+      {mark && <div className="absolute left-[25%] right-[25%] top-[50%] bottom-[9%]">{mark}</div>}
+      </div>
 
       <div key={band} className="flex items-center gap-1.5 mt-1 animate-fade-in">
         <WeatherIcon band={band} size={compact ? 16 : 20} />
