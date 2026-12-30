@@ -25,9 +25,9 @@ export function MapTimeline({ timeline, indicatorId, reducedMotion, locale }: Ma
           onClick={toggle}
           aria-label={action}
           title={action}
-          className="pointer-events-auto relative z-10 w-[44px] h-[44px] flex-shrink-0 rounded-full flex items-center justify-center text-text-primary bg-white/15 backdrop-blur-sm hover:bg-white/25 transition-colors"
+          className="pointer-events-auto relative z-10 w-[44px] h-[44px] flex-shrink-0 rounded-full flex items-center justify-center text-text-primary bg-white/[0.06] hover:bg-white/15 transition-colors"
         >
-          <Icon size={20} aria-hidden="true" />
+          <Icon size={20} className="drop-shadow-[0_0_3px_#0B1219]" aria-hidden="true" />
         </button>
       </YearDial>
 
