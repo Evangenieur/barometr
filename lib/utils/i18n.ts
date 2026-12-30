@@ -55,6 +55,8 @@ export const UI_LABELS: Record<string, Record<Locale, string>> = {
   debt:             { fr: 'Dette publique (% PIB)',   en: 'Public debt (% GDP)',    es: 'Deuda pública (% PIB)'   },
   balance:          { fr: 'Solde public (% PIB)',     en: 'Budget balance (% GDP)', es: 'Saldo público (% PIB)'   },
   quarterlyGdp:     { fr: 'PIB, évolution trimestrielle (%)', en: 'GDP, quarterly change (%)', es: 'PIB, variación trimestral (%)' },
+  value:            { fr: 'Valeur',                  en: 'Value',                  es: 'Valor'                   },
+  showAs:           { fr: 'Afficher les indicateurs en', en: 'Show indicators as',  es: 'Mostrar los indicadores en' },
   outlook:          { fr: 'Estimations et prévisions', en: 'Estimates and forecasts', es: 'Estimaciones y previsiones' },
   outlookNote:      { fr: 'Hors score, sauf l’inflation 2026. e : estimation, p : prévision.', en: 'Not part of the score, except 2026 inflation. e: estimate, f: forecast.', es: 'Fuera de la puntuación, salvo la inflación de 2026. e: estimación, p: previsión.' },
   language:         { fr: 'Langue',                  en: 'Language',               es: 'Idioma'                  },

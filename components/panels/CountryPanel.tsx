@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DomainIcon } from '@/components/ui/DomainIcon';
 import { Flag } from '@/components/ui/Flag';
 import { ScoreBar } from '@/components/ui/ScoreBar';
@@ -9,12 +9,31 @@ import { TrendBadge } from '@/components/ui/TrendBadge';
 import { OutlookSection } from '@/components/panels/OutlookSection';
 import { PanelHeader } from '@/components/panels/PanelHeader';
 import { DOMAIN_GROUPS, getDomainsByGroup, getGroupLabel } from '@/lib/domains/registry';
-import { AGGREGATE_DATA, computeGlobalStats } from '@/lib/aggregate';
+import { AGGREGATE_DATA, computeGlobalStats, getCountryRank } from '@/lib/aggregate';
 import { getScoreColor } from '@/lib/scoring';
 import { t, ui } from '@/lib/utils/i18n';
 import { formatPeriod, formatValue, ordinalSuffix } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
 import type { Locale } from '@/lib/domains/types';
+
+type DisplayMode = 'rank' | 'value';
+const DISPLAY_MODES: DisplayMode[] = ['rank', 'value'];
+const DISPLAY_KEY = 'barometr.display';
+
+interface RankProps {
+  position: { rank: number; total: number };
+  showTotal?: boolean;
+  locale: Locale;
+}
+
+function Rank({ position: { rank, total }, showTotal, locale }: RankProps) {
+  return (
+    <>
+      <span className="font-semibold text-text-primary">{rank}<sup>{ordinalSuffix(rank, locale)}</sup></span>
+      {showTotal && <span className="text-text-secondary"> {ui('of', locale)} {total}</span>}
+    </>
+  );
+}
 
 interface CountryPanelProps {
   countryCode: string;
@@ -36,8 +55,21 @@ export function CountryPanel({
   locale,
 }: CountryPanelProps) {
   const aggregate = AGGREGATE_DATA.find((a) => a.geoCode === countryCode);
-  const ranked = AGGREGATE_DATA.filter((a) => a.globalScore > 0).sort((a, b) => b.globalScore - a.globalScore);
-  const rank = ranked.findIndex((a) => a.geoCode === countryCode) + 1;
+  const position = getCountryRank(countryCode);
+
+  // A rank speaks to more people than a raw figure; the choice is kept for the next visits
+  const [display, setDisplay] = useState<DisplayMode>('rank');
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(DISPLAY_KEY) === 'value') setDisplay('value');
+    } catch { /* storage blocked: keep the default */ }
+  }, []);
+  const chooseDisplay = (mode: DisplayMode) => {
+    setDisplay(mode);
+    try {
+      localStorage.setItem(DISPLAY_KEY, mode);
+    } catch { /* storage blocked: the choice lasts for this visit */ }
+  };
 
   const [expandedDomains, setExpandedDomains] = useState<Set<string>>(
     activeDomainId ? new Set([activeDomainId]) : new Set<string>()
@@ -86,14 +118,33 @@ export function CountryPanel({
             locale={locale}
             reference={{ score: computeGlobalStats().worldAvgScore, label: ui('worldAvg', locale) }}
           />
-          {rank > 0 && (
+          {position && (
             <p className="text-center text-xs text-text-muted mt-1 tabular-nums">
-              {rank}<sup>{ordinalSuffix(rank, locale)}</sup> {ui('of', locale)} {ranked.length} {ui('countriesRanked', locale)}
+              {position.rank}<sup>{ordinalSuffix(position.rank, locale)}</sup> {ui('of', locale)} {position.total} {ui('countriesRanked', locale)}
             </p>
           )}
         </div>
 
         <OutlookSection countryCode={countryCode} locale={locale} />
+
+        <div className="flex items-center justify-between gap-2 px-4 pt-3 text-xs text-text-muted">
+          <span id="display-mode">{ui('showAs', locale)}</span>
+          <div role="group" aria-labelledby="display-mode" className="flex border border-border-subtle rounded-md p-0.5">
+            {DISPLAY_MODES.map((mode) => (
+              <button
+                key={mode}
+                onClick={() => chooseDisplay(mode)}
+                aria-pressed={display === mode}
+                className={cn(
+                  'h-[24px] px-2.5 rounded transition-colors duration-100',
+                  display === mode ? 'bg-elevated text-text-primary font-medium' : 'text-text-secondary hover:text-text-primary'
+                )}
+              >
+                {ui(mode, locale)}
+              </button>
+            ))}
+          </div>
+        </div>
 
         {DOMAIN_GROUPS.map((group) => {
           const domains = (domainsByGroup.get(group.id) ?? []).filter(
@@ -108,6 +159,7 @@ export function CountryPanel({
                 const domainScore = aggregate.domainScores[definition.id]!;
                 const isActive = activeDomainId === definition.id;
                 const isExpanded = expandedDomains.has(definition.id);
+                const domainPosition = display === 'rank' ? getCountryRank(countryCode, definition.id) : null;
 
                 return (
                   <div key={definition.id} className={cn(isExpanded && 'bg-base')}>
@@ -122,7 +174,9 @@ export function CountryPanel({
                       <DomainIcon definition={definition} size={15} className="text-text-muted flex-shrink-0" />
                       <span className={cn('flex-1 min-w-0 truncate', isActive && 'font-medium')}>{t(definition.label, locale)}</span>
                       <ScoreBar score={domainScore} className="w-[48px] flex-shrink-0" />
-                      <span className="w-[24px] text-right font-semibold text-text-primary tabular-nums flex-shrink-0">{domainScore}</span>
+                      <span className="w-[34px] text-right font-semibold text-text-primary tabular-nums flex-shrink-0">
+                        {domainPosition ? <Rank position={domainPosition} locale={locale} /> : domainScore}
+                      </span>
                       <TrendBadge trend={aggregate.domainTrends[definition.id] ?? 'nodata'} locale={locale} />
                     </button>
 
@@ -136,6 +190,7 @@ export function CountryPanel({
                           const period = aggregate.rawMonths[ind.id] ?? (rawYear !== undefined ? String(rawYear) : null);
                           const previous = aggregate.previous[ind.id];
                           const isIndActive = activeIndicatorId === ind.id;
+                          const indPosition = display === 'rank' ? getCountryRank(countryCode, definition.id, ind.id) : null;
 
                           return (
                             <button
@@ -151,10 +206,17 @@ export function CountryPanel({
                               </span>
                               <span className="flex-1 min-w-0 text-text-secondary">{t(ind.label, locale)}</span>
                               <span className="text-right flex-shrink-0 max-w-[45%] tabular-nums">
-                                <span className="font-semibold text-text-primary">{formatValue(rawValue, locale)}</span>
-                                {' '}<span className="text-text-secondary">{t(ind.unitLabel, locale)}</span>
+                                {indPosition ? (
+                                  <Rank position={indPosition} showTotal locale={locale} />
+                                ) : (
+                                  <>
+                                    <span className="font-semibold text-text-primary">{formatValue(rawValue, locale)}</span>
+                                    {' '}<span className="text-text-secondary">{t(ind.unitLabel, locale)}</span>
+                                  </>
+                                )}
                                 {period !== null && (
                                   <span className="block text-2xs text-text-muted">
+                                    {indPosition && `${formatValue(rawValue, locale)} ${t(ind.unitLabel, locale)} · `}
                                     {formatPeriod(period, locale)}
                                     {aggregate.provisional.includes(ind.id) && ` · ${ui('provisional', locale)}`}
                                   </span>

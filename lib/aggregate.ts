@@ -235,8 +235,11 @@ export function computeRankMap(scoreMap: Record<string, number>): Record<string,
     .sort(([, a], [, b]) => b - a);
 
   const rankMap: Record<string, number> = {};
-  entries.forEach(([code], i) => {
-    rankMap[code] = i + 1;
+  // Equal scores share the same rank
+  let rank = 0;
+  entries.forEach(([code, score], i) => {
+    if (score !== entries[i - 1]?.[1]) rank = i + 1;
+    rankMap[code] = rank;
   });
   return rankMap;
 }
@@ -393,14 +396,29 @@ export function getRankedCountries(
     }
     return 0;
   });
+  let rank = 0;
   return withData.map((e, i) => {
+    // Equal figures share the same rank
+    const before = withData[i - 1];
+    if (!before || (indicatorId !== null ? before.rawValue !== e.rawValue : before.score !== e.score)) rank = i + 1;
     const entry: { geoCode: string; geoName: string; score: number; rank: number; rawValue?: number } = {
       geoCode: e.geoCode,
       geoName: e.geoName,
       score: e.score,
-      rank: i + 1,
+      rank,
     };
     if (e.rawValue !== undefined) entry.rawValue = e.rawValue;
     return entry;
   });
+}
+
+/** Position of a country among those that have a figure; no ids: global score */
+export function getCountryRank(
+  countryCode: string,
+  domainId: string | null = null,
+  indicatorId: string | null = null
+): { rank: number; total: number } | null {
+  const ranked = getRankedCountries(domainId, indicatorId);
+  const entry = ranked.find((e) => e.geoCode === countryCode);
+  return entry ? { rank: entry.rank, total: ranked.length } : null;
 }
