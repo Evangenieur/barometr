@@ -6,7 +6,9 @@ import { DistributionBar } from '@/components/ui/DistributionBar';
 import { ScoreDial } from '@/components/ui/ScoreDial';
 import { Flag } from '@/components/ui/Flag';
 import { CountryRankingList } from '@/components/panels/CountryRankingList';
+import { AGGREGATE_DATA } from '@/lib/aggregate';
 import { getDomain, getDomainForIndicator } from '@/lib/domains/registry';
+import { useFavorites } from '@/lib/favorites';
 import { cn } from '@/lib/utils/cn';
 import { formatValue } from '@/lib/utils/format';
 import { t, ui } from '@/lib/utils/i18n';
@@ -69,6 +71,15 @@ export function GlobalStatsPanel({
   rawUnit,
 }: GlobalStatsPanelProps) {
   const [showRanking, setShowRanking] = useState(true);
+
+  // Starred countries, best rank first; those without a figure here stay listed, at the end
+  const favoriteCodes = useFavorites();
+  const favorites = [
+    ...rankedCountries.filter((c) => favoriteCodes.includes(c.geoCode)),
+    ...AGGREGATE_DATA
+      .filter((a) => favoriteCodes.includes(a.geoCode) && !rankedCountries.some((c) => c.geoCode === a.geoCode))
+      .map((a) => ({ geoCode: a.geoCode, geoName: a.geoName, score: -1, rank: null })),
+  ];
 
   const avgScore = 'worldAvgScore' in stats ? stats.worldAvgScore : stats.avgScore;
   const avgLabel = ui(mode === 'global' ? 'worldAvg' : mode === 'domain' ? 'domainAvg' : 'indicatorAvg', locale);
@@ -147,6 +158,17 @@ export function GlobalStatsPanel({
         </h3>
         {showRanking && (
           <div className="py-1">
+            {favorites.length > 0 && (
+              <div className="mb-1 pb-1 border-b border-border-subtle bg-base" role="group" aria-label={ui('favorites', locale)}>
+                <p className="px-4 pt-1.5 pb-0.5 text-xs text-text-muted">{ui('favorites', locale)}</p>
+                <CountryRankingList
+                  entries={favorites}
+                  activeCountryCode={activeCountryCode}
+                  onCountrySelect={onCountrySelect}
+                  locale={locale}
+                />
+              </div>
+            )}
             <CountryRankingList
               entries={rankedCountries}
               activeCountryCode={activeCountryCode}
