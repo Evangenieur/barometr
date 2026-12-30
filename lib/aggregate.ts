@@ -144,8 +144,9 @@ function buildAggregates(): CountryAggregate[] {
     }
   }
 
-  // Minimum domain coverage to compute a meaningful global score
-  const MIN_DOMAINS = Math.ceil(DOMAIN_REGISTRY.size / 2);
+  // Minimum domain coverage to compute a meaningful global score. With half the domains,
+  // Liechtenstein came first without any figure on infrastructure, cost of living or corruption.
+  const MIN_DOMAINS = Math.ceil(DOMAIN_REGISTRY.size * 0.6);
 
   // Compute global scores + trends
   return [...countryMap.values()].map((entry) => {
