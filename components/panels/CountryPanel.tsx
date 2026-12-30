@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { DomainIcon } from '@/components/ui/DomainIcon';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { Flag } from '@/components/ui/Flag';
@@ -9,13 +9,15 @@ import { ScoreDial } from '@/components/ui/ScoreDial';
 import { TrendBadge } from '@/components/ui/TrendBadge';
 import { OutlookSection } from '@/components/panels/OutlookSection';
 import { PanelHeader } from '@/components/panels/PanelHeader';
-import { DOMAIN_GROUPS, getDomainsByGroup, getGroupLabel } from '@/lib/domains/registry';
+import { DOMAIN_GROUPS, getDomain, getDomainsByGroup, getGroupLabel } from '@/lib/domains/registry';
 import { AGGREGATE_DATA, computeGlobalStats, getCountryRank } from '@/lib/aggregate';
 import { getOutlookYear } from '@/lib/outlook';
+import { loadArchive } from '@/lib/history';
 import { getScoreColor } from '@/lib/scoring';
 import { t, ui } from '@/lib/utils/i18n';
 import { formatPeriod, formatValue, ordinalSuffix } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
+import type { Archive } from '@/lib/history';
 import type { Locale } from '@/lib/domains/types';
 
 type DisplayMode = 'rank' | 'value';
@@ -45,17 +47,23 @@ interface CountryPanelProps {
   countryName: string;
   activeDomainId: string | null;
   activeIndicatorId: string | null;
+  /** Year on the map's dial; null: this view has none */
+  year: number | null;
+  /** The dial stands on the latest year: every figure is then the latest published */
+  isLatest: boolean;
   onClose: () => void;
   onIndicatorSelect?: (domainId: string, indicatorId: string) => void;
   onDomainSelect: (domainId: string) => void;
   locale: Locale;
 }
 
-export function CountryPanel({
+export const CountryPanel = memo(function CountryPanel({
   countryCode,
   countryName,
   activeDomainId,
   activeIndicatorId,
+  year,
+  isLatest,
   onClose,
   onIndicatorSelect,
   onDomainSelect,
@@ -63,6 +71,19 @@ export function CountryPanel({
 }: CountryPanelProps) {
   const aggregate = AGGREGATE_DATA.find((a) => a.geoCode === countryCode);
   const position = getCountryRank(countryCode);
+
+  // Past years need every series: fetched once, when a country is open next to a dial
+  const [archive, setArchive] = useState<Archive | null>(null);
+  const [failed, setFailed] = useState(false);
+  const hasDial = year !== null;
+  useEffect(() => {
+    if (!hasDial) return;
+    let stale = false;
+    setFailed(false);
+    loadArchive().then((a) => { if (!stale) setArchive(a); }, () => { if (!stale) setFailed(true); });
+    return () => { stale = true; };
+  }, [hasDial]);
+  const pastYear = isLatest ? null : year;
 
   // A rank speaks to more people than a raw figure; the choice is kept for the next visits
   const [display, setDisplay] = useState<DisplayMode>('rank');
@@ -94,6 +115,7 @@ export function CountryPanel({
   const header = (
     <PanelHeader
       title={countryName}
+      context={pastYear !== null ? String(pastYear) : hasDial ? ui('latestFigures', locale) : undefined}
       icon={<Flag code={countryCode} className="w-[30px] h-[21px] rounded-[3px]" />}
       action={<FavoriteButton geoCode={countryCode} geoName={countryName} locale={locale} size={18} className="w-[28px] h-[28px] rounded-md hover:bg-elevated" />}
       onClose={onClose}
@@ -115,21 +137,61 @@ export function CountryPanel({
   const years = Object.values(aggregate.rawYears);
   const domainsByGroup = getDomainsByGroup();
 
+  /** Figures of the year on the dial: undefined for the latest ones, null when there are none */
+  const pastDomain = (id: string) => (pastYear === null ? undefined : archive?.domain(id, pastYear) ?? null);
+  const pastIndicator = (id: string) => (pastYear === null ? undefined : archive?.indicator(id, pastYear) ?? null);
+  const missing = archive ? `${ui('noFigureIn', locale)} ${pastYear}` : ui(failed ? 'historyError' : 'loading', locale);
+
+  // Next to a dial, the panel opens on what the map shows; without one, on the global score
+  const activeView = (() => {
+    const definition = hasDial && activeDomainId ? getDomain(activeDomainId)?.definition : undefined;
+    if (!definition) return null;
+    const indicator = definition.indicators.find((i) => i.id === activeIndicatorId);
+    const past = indicator ? pastIndicator(indicator.id) : pastDomain(definition.id);
+    const score = past === undefined
+      ? (indicator ? aggregate.indicatorScores[indicator.id] : aggregate.domainScores[definition.id])
+      : past?.scores[countryCode];
+    const value = !indicator ? undefined : past === undefined ? aggregate.rawValues[indicator.id] : past?.rawValues[countryCode];
+    return {
+      title: t((indicator ?? definition).label, locale),
+      score: score ?? -1,
+      value: indicator && value !== undefined ? `${formatValue(value, locale)} ${t(indicator.unitLabel, locale)}` : null,
+      position: past === null ? null : getCountryRank(countryCode, definition.id, indicator?.id ?? null, past),
+    };
+  })();
+
   return (
     <aside className="flex flex-col flex-1 overflow-hidden" aria-label={countryName}>
       {header}
 
       <div className="flex-1 overflow-y-auto">
         <div className="px-4 pt-4 pb-4 border-b border-border-subtle">
-          <ScoreDial
-            score={aggregate.globalScore}
-            locale={locale}
-            reference={{ score: computeGlobalStats().worldAvgScore, label: ui('worldAvg', locale) }}
-          />
-          {position && (
-            <p className="text-center text-xs text-text-muted mt-1 tabular-nums">
-              {position.rank}<sup>{ordinalSuffix(position.rank, locale)}</sup> {ui('of', locale)} {position.total} {ui('countriesRanked', locale)}
-            </p>
+          {activeView ? (
+            <>
+              <p className="text-center text-xs text-text-secondary mb-1">{activeView.title}</p>
+              <ScoreDial score={activeView.score} locale={locale} />
+              <p className="text-center text-xs text-text-muted mt-1 tabular-nums">
+                {activeView.value && <span className="font-semibold text-text-primary">{activeView.value}</span>}
+                {activeView.value && activeView.position && ' · '}
+                {activeView.position && (
+                  <>{activeView.position.rank}<sup>{ordinalSuffix(activeView.position.rank, locale)}</sup> {ui('of', locale)} {activeView.position.total} {ui('countries', locale)}</>
+                )}
+                {activeView.score === -1 && (archive || isLatest ? `${ui('noFigureIn', locale)} ${year}` : ui(failed ? 'historyError' : 'loading', locale))}
+              </p>
+            </>
+          ) : (
+            <>
+              <ScoreDial
+                score={aggregate.globalScore}
+                locale={locale}
+                reference={{ score: computeGlobalStats().worldAvgScore, label: ui('worldAvg', locale) }}
+              />
+              {position && (
+                <p className="text-center text-xs text-text-muted mt-1 tabular-nums">
+                  {position.rank}<sup>{ordinalSuffix(position.rank, locale)}</sup> {ui('of', locale)} {position.total} {ui('countriesRanked', locale)}
+                </p>
+              )}
+            </>
           )}
         </div>
 
@@ -164,10 +226,12 @@ export function CountryPanel({
             <section key={group.id} className="py-2 border-b border-border-subtle last:border-b-0">
               <h3 className="px-4 py-1 text-xs text-text-muted">{getGroupLabel(group.id, locale)}</h3>
               {domains.map(({ definition }) => {
-                const domainScore = aggregate.domainScores[definition.id];
+                const past = pastDomain(definition.id);
+                const pastScore = past?.scores[countryCode] ?? -1;
+                const domainScore = past === undefined ? aggregate.domainScores[definition.id] : pastScore === -1 ? undefined : pastScore;
                 const isActive = activeDomainId === definition.id;
                 const isExpanded = expandedDomains.has(definition.id);
-                const domainPosition = display === 'rank' ? getCountryRank(countryCode, definition.id) : null;
+                const domainPosition = display === 'rank' && past !== null ? getCountryRank(countryCode, definition.id, null, past) : null;
 
                 return (
                   <div key={definition.id} className={cn(isExpanded && 'bg-base')}>
@@ -183,7 +247,7 @@ export function CountryPanel({
                       <span className={cn('flex-1 min-w-0 truncate', isActive && 'font-medium')}>{t(definition.label, locale)}</span>
                       {domainScore === undefined ? (
                         // Too few figures for a score: the ones we have stay readable below
-                        <span className="text-2xs text-text-muted flex-shrink-0">{ui('partialData', locale)}</span>
+                        <span className="text-2xs text-text-muted flex-shrink-0">{pastYear !== null ? '–' : ui('partialData', locale)}</span>
                       ) : (
                         <>
                           <ScoreBar score={domainScore} className={cn('flex-shrink-0', domainPosition ? 'w-[28px]' : 'w-[48px]')} />
@@ -192,20 +256,21 @@ export function CountryPanel({
                           </span>
                         </>
                       )}
-                      <TrendBadge trend={aggregate.domainTrends[definition.id] ?? 'nodata'} locale={locale} />
+                      <TrendBadge trend={(pastYear === null && aggregate.domainTrends[definition.id]) || 'nodata'} locale={locale} />
                     </button>
 
                     {isExpanded && (
                       <div className="pb-2">
                         {definition.indicators.map((ind) => {
-                          const indScore = aggregate.indicatorScores[ind.id];
-                          const rawValue = aggregate.rawValues[ind.id];
-                          const rawYear = aggregate.rawYears[ind.id];
-                          if (indScore === undefined || rawValue === undefined) return null;
-                          const period = aggregate.rawMonths[ind.id] ?? (rawYear !== undefined ? String(rawYear) : null);
+                          if (aggregate.indicatorScores[ind.id] === undefined) return null;
+                          const pastInd = pastIndicator(ind.id);
+                          const indScore = pastInd === undefined ? aggregate.indicatorScores[ind.id]! : pastInd?.scores[countryCode] ?? -1;
+                          const rawValue = pastInd === undefined ? aggregate.rawValues[ind.id] : pastInd?.rawValues[countryCode];
+                          const rawYear = pastInd === undefined ? aggregate.rawYears[ind.id] : pastInd?.valueYears[countryCode];
+                          const period = (pastInd === undefined ? aggregate.rawMonths[ind.id] : undefined) ?? (rawYear !== undefined ? String(rawYear) : null);
                           const previous = aggregate.previous[ind.id];
                           const isIndActive = activeIndicatorId === ind.id;
-                          const indPosition = display === 'rank' ? getCountryRank(countryCode, definition.id, ind.id) : null;
+                          const indPosition = display === 'rank' && rawValue !== undefined ? getCountryRank(countryCode, definition.id, ind.id, pastInd ?? undefined) : null;
 
                           return (
                             <button
@@ -224,7 +289,9 @@ export function CountryPanel({
                                 {(ind.weight === 0 || definition.inGlobalScore === false) && <span className="text-2xs text-text-muted"> · {ui('notScored', locale)}</span>}
                               </span>
                               <span className="text-right flex-shrink-0 max-w-[45%] tabular-nums">
-                                {indPosition ? (
+                                {rawValue === undefined ? (
+                                  <span className="text-2xs text-text-muted">{missing}</span>
+                                ) : indPosition ? (
                                   <Rank position={indPosition} locale={locale} />
                                 ) : (
                                   <>
@@ -232,16 +299,16 @@ export function CountryPanel({
                                     {' '}<span className="text-text-secondary">{t(ind.unitLabel, locale)}</span>
                                   </>
                                 )}
-                                {period !== null && (
+                                {period !== null && rawValue !== undefined && (
                                   <span className="block text-2xs text-text-muted">
                                     {indPosition && `${formatValue(rawValue, locale)} ${t(ind.unitLabel, locale)} · `}
                                     {formatPeriod(period, locale)}
-                                    {aggregate.provisional.includes(ind.id) && ` · ${ui('provisional', locale)}`}
+                                    {pastYear === null && aggregate.provisional.includes(ind.id) && ` · ${ui('provisional', locale)}`}
                                   </span>
                                 )}
                               </span>
                               <TrendBadge
-                                trend={aggregate.indicatorTrends[ind.id] ?? 'nodata'}
+                                trend={(pastYear === null && aggregate.indicatorTrends[ind.id]) || 'nodata'}
                                 locale={locale}
                                 since={previous && `${formatValue(previous.value, locale)} (${formatPeriod(previous.period, locale)})`}
                               />
@@ -257,10 +324,12 @@ export function CountryPanel({
           );
         })}
 
-        <p className="px-4 py-3 text-xs text-text-muted">
-          {ui('data', locale)} {Math.min(...years)}–{Math.max(...years)}
-        </p>
+        {pastYear === null && (
+          <p className="px-4 py-3 text-xs text-text-muted">
+            {ui('data', locale)} {Math.min(...years)}–{Math.max(...years)}
+          </p>
+        )}
       </div>
     </aside>
   );
-}
+});

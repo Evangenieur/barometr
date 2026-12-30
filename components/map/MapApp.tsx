@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useDeferredValue, useMemo, useRef } from 'react';
 import { useNavigation } from '@/lib/context/NavigationContext';
 import { AppHeader, MENU_ID } from '@/components/layout/AppHeader';
 import { DomainSidebar } from '@/components/navigation/DomainSidebar';
 import { CountryPanel } from '@/components/panels/CountryPanel';
+import { MobileSheet, SHEET_SHARE } from '@/components/panels/MobileSheet';
 import { PanelHeader } from '@/components/panels/PanelHeader';
 import { GlobalStatsPanel } from '@/components/panels/GlobalStatsPanel';
 import { MapLibreMap } from '@/components/map/MapLibreMap';
@@ -91,16 +92,21 @@ function MapAppInner() {
     ? t(activeDomain.label, locale)
     : null;
 
+  // Past years: played when a map opens, once the menu no longer covers it
+  const { status: historyStatus, timeline } = useTimeline(nav.domainId, nav.indicatorId, isMobileSidebarOpen);
+  const pastFrame = timeline && !timeline.isLatest ? timeline.frame : null;
+  // The panels follow the dial without holding back the map: a slow phone skips some of their years.
+  // Until they catch up with a new view, a frame of the one before must not be read as its own.
+  const deferredFrame = useDeferredValue(pastFrame);
+  const panelFrame = deferredFrame && timeline?.frames.includes(deferredFrame) ? deferredFrame : null;
+
   // Stats for the sidebar panel
-  const stats = (() => {
-    if (nav.indicatorId !== null) {
-      return computeIndicatorStats(nav.indicatorId);
-    }
-    if (nav.domainId !== null) {
-      return computeDomainStats(nav.domainId);
-    }
+  const stats = useMemo(() => {
+    const past = panelFrame ?? undefined;
+    if (nav.indicatorId !== null) return computeIndicatorStats(nav.indicatorId, past);
+    if (nav.domainId !== null) return computeDomainStats(nav.domainId, past);
     return computeGlobalStats();
-  })();
+  }, [nav.domainId, nav.indicatorId, panelFrame]);
 
   const statsMode = nav.indicatorId !== null
     ? 'indicator' as const
@@ -108,8 +114,19 @@ function MapAppInner() {
     ? 'domain' as const
     : 'global' as const;
 
-  const rankedCountries = getRankedCountries(nav.domainId, nav.indicatorId);
-  const rankMap = Object.fromEntries(rankedCountries.map((c) => [c.geoCode, c.rank]));
+  const rankedCountries = useMemo(
+    () => getRankedCountries(nav.domainId, nav.indicatorId, panelFrame ?? undefined),
+    [nav.domainId, nav.indicatorId, panelFrame]
+  );
+  const rankMap = useMemo(() => Object.fromEntries(rankedCountries.map((c) => [c.geoCode, c.rank])), [rankedCountries]);
+
+  const pastYears = useMemo(() => {
+    if (!panelFrame) return undefined;
+    const years = Object.values(panelFrame.valueYears);
+    if (years.length === 0) return String(panelFrame.year);
+    const [from, to] = [Math.min(...years), Math.max(...years)];
+    return from === to ? String(to) : `${from}–${to}`;
+  }, [panelFrame]);
 
   // Estimates and forecasts: same view, another year
   const outlookYear = getOutlookYear(nav.domainId);
@@ -122,9 +139,15 @@ function MapAppInner() {
     <OutlookYearFilter year={outlookYear} onChange={changeOutlookYear} locale={locale} />
   );
 
-  // Past years: played when a map opens, once nothing covers it
-  const isMapCovered = isMobileSidebarOpen || isMobileStatsOpen;
-  const { status: historyStatus, timeline } = useTimeline(nav.domainId, nav.indicatorId, isMapCovered);
+  // One set of panels at a time: beside the map, or in a sheet over it (Tailwind's lg)
+  const [isDesktop, setDesktop] = useState(true);
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 1024px)');
+    const update = () => setDesktop(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
   const [reducedMotion, setReducedMotion] = useState(false);
   useEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -133,7 +156,6 @@ function MapAppInner() {
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
-  const pastFrame = timeline && !timeline.isLatest ? timeline.frame : null;
   const historyNote = outlookYear !== null ? undefined
     : historyStatus === 'none' ? ui('noHistory', locale)
     : historyStatus === 'error' ? ui('historyError', locale)
@@ -141,16 +163,33 @@ function MapAppInner() {
 
   const handleCountryClick = useCallback((code: string, name: string) => {
     setCountry(code, name);
+    setMobileStatsOpen(false);
   }, [setCountry]);
 
   const handleCountrySelect = useCallback((code: string, name: string) => {
     setCountry(code, name);
     setMobileSidebarOpen(false);
+    setMobileStatsOpen(false);
   }, [setCountry]);
 
   const handleClose = useCallback(() => {
     setCountry(null, null);
   }, [setCountry]);
+
+  const closeCountryPanel = useCallback(() => {
+    handleClose();
+    setRightPanel(nav.domainId ? 'stats' : null);
+  }, [handleClose, nav.domainId]);
+
+  const openIndicator = useCallback((domainId: string, indicatorId: string) => {
+    setDomain(domainId);
+    setIndicator(indicatorId);
+  }, [setDomain, setIndicator]);
+
+  const openDomain = useCallback((domainId: string) => {
+    setDomain(domainId);
+    setRightPanel('stats');
+  }, [setDomain]);
 
   // Safari ignores touch-action for some pinches: refuse the page zoom there too
   useEffect(() => {
@@ -174,10 +213,11 @@ function MapAppInner() {
       if (e.key === 'Escape') {
         if (isMobileSidebarOpen) {
           setMobileSidebarOpen(false);
-        } else if (rightPanel === 'country') {
-          handleClose();
-          setRightPanel(nav.domainId ? 'stats' : null);
-        } else if (rightPanel === 'stats') {
+        } else if (!isDesktop && isMobileStatsOpen) {
+          setMobileStatsOpen(false);
+        } else if (nav.countryCode !== null && (!isDesktop || rightPanel === 'country')) {
+          closeCountryPanel();
+        } else if (isDesktop && rightPanel === 'stats') {
           setRightPanel(null);
         } else if (nav.domainId !== null) {
           setDomain(null);
@@ -186,29 +226,32 @@ function MapAppInner() {
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [isMobileSidebarOpen, rightPanel, nav.domainId, handleClose, setDomain]);
+  }, [isDesktop, isMobileSidebarOpen, isMobileStatsOpen, rightPanel, nav.domainId, nav.countryCode, closeCountryPanel, setDomain]);
 
   const mapButton = 'bg-surface border border-border-default rounded-lg w-[44px] h-[44px] flex items-center justify-center shadow-md text-text-secondary hover:text-text-primary hover:bg-elevated transition-colors';
 
-  // Same content for the desktop panel and the mobile overlay
-  const renderStats = (onClose: () => void, afterSelect?: () => void) => stats && (
+  // Same content for the desktop panel and the mobile sheet
+  const renderStats = (onClose: () => void) => stats && (
     <>
       <PanelHeader
         title={viewTitle ?? ui('worldStats', locale)}
-        context={activeIndicator && activeDomain ? t(activeDomain.label, locale) : undefined}
+        context={[
+          activeIndicator && activeDomain ? t(activeDomain.label, locale) : null,
+          panelFrame ? panelFrame.year : timeline ? ui('latestFigures', locale) : null,
+        ].filter((part) => part !== null).join(' · ') || undefined}
         onClose={onClose}
         locale={locale}
       />
       <div className="flex-1 overflow-y-auto">
         {yearFilter && <div className="px-4 pt-3">{yearFilter}</div>}
-        {timeline && <p className="px-4 pt-3 text-xs text-text-muted">{ui('latestFigures', locale)}</p>}
         <GlobalStatsPanel
           stats={stats}
           mode={statsMode}
           locale={locale}
           rankedCountries={rankedCountries}
           activeCountryCode={nav.countryCode}
-          onCountrySelect={(code, name) => { handleCountrySelect(code, name); afterSelect?.(); }}
+          onCountrySelect={handleCountrySelect}
+          pastYears={pastYears}
           activeDomainId={nav.domainId}
           activeIndicatorId={nav.indicatorId}
           {...(activeIndicator ? { rawUnit: t(activeIndicator.unitLabel, locale) } : {})}
@@ -216,6 +259,23 @@ function MapAppInner() {
       </div>
     </>
   );
+
+  const countryPanel = nav.countryCode !== null && nav.countryName !== null && (
+    <CountryPanel
+      key={nav.countryCode}
+      countryCode={nav.countryCode}
+      countryName={nav.countryName}
+      activeDomainId={nav.domainId}
+      activeIndicatorId={nav.indicatorId}
+      year={timeline ? panelFrame?.year ?? timeline.frames[timeline.frames.length - 1]!.year : null}
+      isLatest={panelFrame === null}
+      onClose={closeCountryPanel}
+      onIndicatorSelect={openIndicator}
+      onDomainSelect={openDomain}
+      locale={locale}
+    />
+  );
+  const sheet = isDesktop ? null : isMobileStatsOpen ? 'stats' : countryPanel ? 'country' : null;
 
   return (
     <div className="app-shell h-app flex flex-col overflow-hidden bg-void">
@@ -244,7 +304,8 @@ function MapAppInner() {
           <MapLibreMap
             scoreMap={pastFrame?.scores ?? scoreMap}
             fadeMs={reducedMotion ? 0 : timeline?.fadeMs ?? 300}
-            rankMap={pastFrame ? {} : rankMap}
+            rankMap={rankMap}
+            coveredShare={sheet ? SHEET_SHARE : 0}
             yearOf={pastFrame ? (code) => pastFrame.valueYears[code] ?? pastFrame.year : undefined}
             onCountryClick={handleCountryClick}
             selectedCode={nav.countryCode}
@@ -261,7 +322,7 @@ function MapAppInner() {
             </div>
           )}
 
-          <div className="map-overlay map-overlay-bottom">
+          <div className={cn('map-overlay map-overlay-bottom', sheet && 'hidden')}>
             <MapLegend
               note={historyNote}
               title={viewTitle ?? ui('globalScore', locale)}
@@ -282,74 +343,33 @@ function MapAppInner() {
             </button>
           )}
 
-          <button
+          {sheet === null && <button
             className={cn(mapButton, 'lg:hidden absolute bottom-[calc(1rem+var(--bottom-clear))] right-4 z-10')}
             onClick={() => setMobileStatsOpen(true)}
             aria-label={ui('fullRanking', locale)}
           >
             <Trophy size={20} aria-hidden="true" />
-          </button>
+          </button>}
+
+          {/* Below the desktop width, the panels open over part of the map: the year dial stays in reach */}
+          {sheet === 'stats' && (
+            <MobileSheet key="stats" label={ui('fullRanking', locale)} locale={locale}>
+              {renderStats(() => setMobileStatsOpen(false))}
+            </MobileSheet>
+          )}
+          {sheet === 'country' && (
+            <MobileSheet key="country" label={nav.countryName ?? ''} locale={locale}>
+              {countryPanel}
+            </MobileSheet>
+          )}
         </div>
 
         {/* Right panel — single slot, same width */}
-        {rightPanel !== null && (
+        {isDesktop && rightPanel !== null && (
           <div className="hidden lg:flex flex-col w-[344px] flex-shrink-0 bg-surface border-l border-border-subtle z-10">
             {rightPanel === 'stats' && renderStats(() => setRightPanel(null))}
 
-            {rightPanel === 'country' && nav.countryCode !== null && nav.countryName !== null && (
-              <CountryPanel
-                key={nav.countryCode}
-                countryCode={nav.countryCode}
-                countryName={nav.countryName}
-                activeDomainId={nav.domainId}
-                activeIndicatorId={nav.indicatorId}
-                onClose={() => {
-                  handleClose();
-                  setRightPanel(nav.domainId ? 'stats' : null);
-                }}
-                onIndicatorSelect={(domainId, indicatorId) => {
-                  setDomain(domainId);
-                  setIndicator(indicatorId);
-                }}
-                onDomainSelect={(domainId) => {
-                  setDomain(domainId);
-                  setRightPanel('stats');
-                }}
-                locale={locale}
-              />
-            )}
-          </div>
-        )}
-
-        {/* Mobile country panel — full-screen overlay */}
-        {nav.countryCode !== null && nav.countryName !== null && (
-          <div className="lg:hidden fixed inset-0 z-40 bg-surface flex flex-col [&_.overflow-y-auto]:pb-[var(--bottom-clear)] animate-slide-in-right">
-            <CountryPanel
-              countryCode={nav.countryCode}
-              countryName={nav.countryName}
-              activeDomainId={nav.domainId}
-              activeIndicatorId={nav.indicatorId}
-              onClose={() => {
-                handleClose();
-              }}
-              onIndicatorSelect={(domainId, indicatorId) => {
-                setDomain(domainId);
-                setIndicator(indicatorId);
-                handleClose();
-              }}
-              onDomainSelect={(domainId) => {
-                setDomain(domainId);
-                handleClose();
-              }}
-              locale={locale}
-            />
-          </div>
-        )}
-
-        {/* Mobile stats panel — full-screen overlay */}
-        {isMobileStatsOpen && (
-          <div className="lg:hidden fixed inset-0 z-40 bg-surface flex flex-col [&_.overflow-y-auto]:pb-[var(--bottom-clear)] animate-slide-in-right">
-            {renderStats(() => setMobileStatsOpen(false), () => setMobileStatsOpen(false))}
+            {rightPanel === 'country' && countryPanel}
           </div>
         )}
 

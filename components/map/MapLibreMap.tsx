@@ -4,6 +4,7 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapTooltip } from '@/components/map/MapTooltip';
+import countryCenters from '@/lib/data/country-centers.json';
 import { BAND_COLORS, MAP_COLOR_STOPS } from '@/lib/scoring';
 import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
 
@@ -48,6 +49,10 @@ function initialZoom(containerWidth: number): number {
   return Math.max(0.95, Math.log2(containerWidth / (TILE_SIZE * VISIBLE_WORLD)));
 }
 
+const CENTERS = countryCenters as unknown as Record<string, [number, number]>;
+/** Height of the year dial, over the top of the map */
+const DIAL_PX = 120;
+
 interface TooltipState {
   x: number;
   y: number;
@@ -62,6 +67,8 @@ export interface MapLibreMapProps {
   rankMap: Record<string, number>;
   onCountryClick?: (geoCode: string, geoName: string) => void;
   selectedCode: string | null;
+  /** Share of the map's height under a sheet: a country chosen meanwhile is brought above it */
+  coveredShare?: number;
   rawValueMap?: Record<string, number>;
   /** Set when the map shows a past year: that year, or the one of each country's figure */
   yearOf?: ((geoCode: string) => number) | undefined;
@@ -75,6 +82,7 @@ export function MapLibreMap({
   rankMap,
   onCountryClick,
   selectedCode,
+  coveredShare = 0,
   rawValueMap,
   yearOf,
   indicator,
@@ -290,6 +298,21 @@ export function MapLibreMap({
 
   useEffect(() => { applyScores(); }, [applyScores]);
   useEffect(() => { applySelection(); }, [applySelection]);
+
+  // Keep the selected country in the part of the map that the sheet leaves free
+  const wasCovered = useRef(false);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (coveredShare > 0) {
+      const center = selectedCode ? CENTERS[selectedCode] : undefined;
+      const bottom = map.getContainer().clientHeight * coveredShare;
+      map.easeTo({ padding: { top: DIAL_PX, bottom, left: 0, right: 0 }, ...(center ? { center } : {}), duration: 500 });
+    } else if (wasCovered.current) {
+      map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 500 });
+    }
+    wasCovered.current = coveredShare > 0;
+  }, [coveredShare, selectedCode]);
 
   return (
     <>

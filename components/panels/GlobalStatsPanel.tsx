@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { DistributionBar } from '@/components/ui/DistributionBar';
 import { ScoreDial } from '@/components/ui/ScoreDial';
@@ -55,11 +55,13 @@ interface GlobalStatsPanelProps {
   onCountrySelect: (geoCode: string, geoName: string) => void;
   activeDomainId: string | null;
   activeIndicatorId: string | null;
+  /** Years behind the figures, when the map shows a past one */
+  pastYears?: string | undefined;
   /** Unit of the raw values in the ranking (e.g. "ans", "% GDP") */
   rawUnit?: string;
 }
 
-export function GlobalStatsPanel({
+export const GlobalStatsPanel = memo(function GlobalStatsPanel({
   stats,
   mode,
   locale,
@@ -68,6 +70,7 @@ export function GlobalStatsPanel({
   onCountrySelect,
   activeDomainId,
   activeIndicatorId,
+  pastYears,
   rawUnit,
 }: GlobalStatsPanelProps) {
   const [showRanking, setShowRanking] = useState(true);
@@ -100,7 +103,7 @@ export function GlobalStatsPanel({
     const maxYear = Math.max(...years);
     return {
       description: t(ind.description ?? mod.definition.description, locale),
-      dataYear: years.length === 0 ? null : minYear === maxYear ? `${maxYear}` : `${minYear}–${maxYear}`,
+      dataYear: pastYears ? pastYears : years.length === 0 ? null : minYear === maxYear ? `${maxYear}` : `${minYear}–${maxYear}`,
       // One link per organisation: several datasets often come from the same one
       sources: [...new Map(mod.definition.seedSources.map((url) => [getSourceLabel(url), url]))],
     };
@@ -143,7 +146,8 @@ export function GlobalStatsPanel({
         <Extreme label={ui('worst', locale)} country={rankedCountries[rankedCountries.length - 1]} onSelect={onCountrySelect} locale={locale} />
       </div>
 
-      <section>
+      {/* In the sheet of small screens, what the trophy button promises comes first */}
+      <section className="max-lg:order-first">
         <h3 className="sticky top-0 z-10 bg-surface border-b border-border-subtle">
           <button
             onClick={() => setShowRanking((r) => !r)}
@@ -180,7 +184,7 @@ export function GlobalStatsPanel({
       </section>
     </div>
   );
-}
+});
 
 interface ExtremeProps {
   label: string;

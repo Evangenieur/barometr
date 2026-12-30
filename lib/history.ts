@@ -11,7 +11,7 @@
 import historyIndex from '@/lib/data/history-index.json';
 import { AGGREGATE_DATA } from '@/lib/aggregate';
 import { computeScore } from '@/lib/scoring';
-import { getDomain, getDomainForIndicator } from '@/lib/domains/registry';
+import { getAllDomains, getDomain, getDomainForIndicator } from '@/lib/domains/registry';
 import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
@@ -114,76 +114,141 @@ function emptyFrame(year: number): HistoryFrame {
   return { year, scores, rawValues: {}, valueYears: {}, countries: 0, older: 0 };
 }
 
+/** One indicator, one year before its latest */
+function pastIndicatorFrame(file: SeriesFile, indicator: IndicatorDefinition, year: number): HistoryFrame {
+  const frame = emptyFrame(year);
+  const { hold } = INDEX[indicator.id]!;
+  for (const { geoCode } of AGGREGATE_DATA) {
+    const found = valueAt(file, geoCode, year, hold);
+    if (!found) continue;
+    frame.scores[geoCode] = computeScore(found.value, indicator);
+    frame.rawValues[geoCode] = found.value;
+    frame.valueYears[geoCode] = found.year;
+    frame.countries++;
+    if (found.year < year) frame.older++;
+  }
+  return frame;
+}
+
+function currentIndicatorFrame(id: string, year: number): HistoryFrame {
+  const frame = emptyFrame(year);
+  for (const { geoCode, indicatorScores, rawValues, rawYears } of AGGREGATE_DATA) {
+    const value = rawValues[id];
+    if (value === undefined) continue;
+    frame.scores[geoCode] = indicatorScores[id]!;
+    frame.rawValues[geoCode] = value;
+    frame.valueYears[geoCode] = rawYears[id]!;
+    frame.countries++;
+    if (rawYears[id]! < year) frame.older++;
+  }
+  return frame;
+}
+
 async function indicatorFrames(id: string): Promise<HistoryFrame[]> {
   const info = INDEX[id];
   const indicator = getDomainForIndicator(id)?.definition.indicators.find((i) => i.id === id);
   if (!info || !indicator) return [];
   const file = await loadSeries(id);
+  return [
+    ...file.years.filter((y) => y >= info.from && y < info.to).map((year) => pastIndicatorFrame(file, indicator, year)),
+    // The animation ends on the map as it is without it
+    currentIndicatorFrame(id, info.to),
+  ];
+}
 
-  const frames = file.years.filter((y) => y >= info.from && y < info.to).map((year) => {
-    const frame = emptyFrame(year);
-    for (const { geoCode } of AGGREGATE_DATA) {
-      const found = valueAt(file, geoCode, year, info.hold);
-      if (!found) continue;
-      frame.scores[geoCode] = computeScore(found.value, indicator);
-      frame.rawValues[geoCode] = found.value;
-      frame.valueYears[geoCode] = found.year;
-      frame.countries++;
-      if (found.year < year) frame.older++;
-    }
-    return frame;
-  });
+function domainLastYear(domainId: string): number {
+  return Math.max(...scoredIndicators(domainId).map((i) => INDEX[i.id]!.to));
+}
 
-  // The animation ends on the map as it is without it
-  const last = emptyFrame(info.to);
-  for (const { geoCode, indicatorScores, rawValues, rawYears } of AGGREGATE_DATA) {
-    const value = rawValues[id];
-    if (value === undefined) continue;
-    last.scores[geoCode] = indicatorScores[id]!;
-    last.rawValues[geoCode] = value;
-    last.valueYears[geoCode] = rawYears[id]!;
-    last.countries++;
-    if (rawYears[id]! < info.to) last.older++;
+function pastDomainFrame(domainId: string, seriesOf: (id: string) => SeriesFile, year: number): HistoryFrame {
+  const indicators = scoredIndicators(domainId);
+  const frame = emptyFrame(year);
+  for (const { geoCode, rawValues, domainScores } of AGGREGATE_DATA) {
+    if (domainScores[domainId] === undefined) continue;
+    let total = 0;
+    let weight = 0;
+    const complete = indicators.every((indicator) => {
+      if (rawValues[indicator.id] === undefined) return true; // not part of the current score either
+      const { to, hold } = INDEX[indicator.id]!;
+      // Past the last edition of a series, its latest figures stand, as on the current map
+      const found = valueAt(seriesOf(indicator.id), geoCode, Math.min(year, to), hold);
+      if (!found) return false;
+      total += computeScore(found.value, indicator) * indicator.weight;
+      weight += indicator.weight;
+      return true;
+    });
+    if (!complete || weight === 0) continue;
+    frame.scores[geoCode] = Math.round(total / weight);
+    frame.countries++;
   }
-  return [...frames, last];
+  return frame;
+}
+
+function currentDomainFrame(domainId: string, year: number): HistoryFrame {
+  const frame = emptyFrame(year);
+  for (const { geoCode, domainScores } of AGGREGATE_DATA) {
+    const score = domainScores[domainId];
+    if (score === undefined) continue;
+    frame.scores[geoCode] = score;
+    frame.countries++;
+  }
+  return frame;
+}
+
+/** A third of today's countries can be compared: a handful of colours is not a map, nor a ranking */
+function isWideEnough(frame: HistoryFrame, domainId: string): boolean {
+  return frame.countries >= currentDomainFrame(domainId, frame.year).countries / 3;
 }
 
 async function domainFrames(domainId: string): Promise<HistoryFrame[]> {
-  const indicators = scoredIndicators(domainId);
-  const files = await Promise.all(indicators.map((i) => loadSeries(i.id)));
-  const current = AGGREGATE_DATA.filter((a) => a.domainScores[domainId] !== undefined);
-  const lastYear = Math.max(...indicators.map((i) => INDEX[i.id]!.to));
-  const years = [...new Set(files.flatMap((f) => f.years))].filter((y) => y < lastYear).sort((a, b) => a - b);
+  const ids = scoredIndicators(domainId).map((i) => i.id);
+  const series = new Map(await Promise.all(ids.map(async (id) => [id, await loadSeries(id)] as const)));
+  const lastYear = domainLastYear(domainId);
+  const years = [...new Set([...series.values()].flatMap((f) => f.years))].filter((y) => y < lastYear).sort((a, b) => a - b);
+  const frames = years.map((year) => pastDomainFrame(domainId, (id) => series.get(id)!, year));
+  const start = frames.findIndex((f) => isWideEnough(f, domainId));
+  return [...(start === -1 ? [] : frames.slice(start)), currentDomainFrame(domainId, lastYear)];
+}
 
-  const frames = years.map((year) => {
-    const frame = emptyFrame(year);
-    for (const { geoCode, rawValues } of current) {
-      let total = 0;
-      let weight = 0;
-      const complete = indicators.every((indicator, i) => {
-        if (rawValues[indicator.id] === undefined) return true; // not part of the current score either
-        const { to, hold } = INDEX[indicator.id]!;
-        // Past the last edition of a series, its latest figures stand, as on the current map
-        const found = valueAt(files[i]!, geoCode, Math.min(year, to), hold);
-        if (!found) return false;
-        total += computeScore(found.value, indicator) * indicator.weight;
-        weight += indicator.weight;
-        return true;
-      });
-      if (!complete || weight === 0) continue;
-      frame.scores[geoCode] = Math.round(total / weight);
-      frame.countries++;
-    }
-    return frame;
+/** Every series, to look at one country across the domains */
+export interface Archive {
+  /** null: no figures for that year. The year of each value is in valueYears. */
+  indicator: (id: string, year: number) => HistoryFrame | null;
+  domain: (id: string, year: number) => HistoryFrame | null;
+}
+
+let archive: Promise<Archive> | null = null;
+
+export function loadArchive(): Promise<Archive> {
+  archive ??= Promise.all(Object.keys(INDEX).map(async (id) => [id, await loadSeries(id)] as const)).then((entries) => {
+    const series = new Map(entries);
+    // The year changes several times a second while the animation plays: keep what was computed
+    const cache = new Map<string, HistoryFrame | null>();
+    const cached = (key: string, compute: () => HistoryFrame | null) => {
+      if (!cache.has(key)) cache.set(key, compute());
+      return cache.get(key)!;
+    };
+    const definitions = new Map(getAllDomains().flatMap((m) => m.definition.indicators.map((i) => [i.id, i] as const)));
+
+    return {
+      indicator: (id, year) => cached(`i/${id}/${year}`, () => {
+        const info = INDEX[id];
+        const definition = definitions.get(id);
+        const latest = info?.to ?? Math.max(...AGGREGATE_DATA.map((a) => a.rawYears[id] ?? 0));
+        if (year >= latest) return currentIndicatorFrame(id, year);
+        if (!info || !definition || year < info.from) return null;
+        return pastIndicatorFrame(series.get(id)!, definition, year);
+      }),
+      domain: (id, year) => cached(`d/${id}/${year}`, () => {
+        if (!hasHistory(id, null)) return null;
+        if (year >= domainLastYear(id)) return currentDomainFrame(id, year);
+        const frame = pastDomainFrame(id, (i) => series.get(i)!, year);
+        return isWideEnough(frame, id) ? frame : null;
+      }),
+    };
   });
-
-  const last = emptyFrame(lastYear);
-  for (const { geoCode, domainScores } of current) last.scores[geoCode] = domainScores[domainId]!;
-  last.countries = current.length;
-
-  // Start once a third of the countries can be compared: a handful of colours is not a map
-  const start = frames.findIndex((f) => f.countries >= current.length / 3);
-  return start === -1 ? [last] : [...frames.slice(start), last];
+  archive.catch(() => { archive = null; });
+  return archive;
 }
 
 export function loadFrames(domainId: string | null, indicatorId: string | null): Promise<HistoryFrame[]> {

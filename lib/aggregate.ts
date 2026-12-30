@@ -268,6 +268,12 @@ export function computeRawValueMap(indicatorId: string): Record<string, number> 
   return map;
 }
 
+/** Figures of one year for a view; -1 or absent: no data. Without it, the helpers below use the latest figures. */
+export interface YearFigures {
+  scores: Record<string, number>;
+  rawValues: Record<string, number>;
+}
+
 // ─── Stats helpers ────────────────────────────────────────────────────────────
 
 function buildDistribution(scores: number[]): ScoreDistribution {
@@ -313,12 +319,12 @@ export function computeGlobalStats(): GlobalStats {
   };
 }
 
-export function computeDomainStats(domainId: string): DomainStats | null {
+export function computeDomainStats(domainId: string, past?: YearFigures): DomainStats | null {
   const entries: Array<{ geoCode: string; geoName: string; score: number }> = [];
 
   for (const agg of AGGREGATE_DATA) {
-    const score = agg.domainScores[domainId];
-    if (score !== undefined) {
+    const score = past ? past.scores[agg.geoCode] : agg.domainScores[domainId];
+    if (score !== undefined && score !== -1) {
       entries.push({ geoCode: agg.geoCode, geoName: agg.geoName, score });
     }
   }
@@ -338,12 +344,12 @@ export function computeDomainStats(domainId: string): DomainStats | null {
   };
 }
 
-export function computeIndicatorStats(indicatorId: string): IndicatorStats | null {
+export function computeIndicatorStats(indicatorId: string, past?: YearFigures): IndicatorStats | null {
   const entries: Array<{ geoCode: string; geoName: string; score: number; rawValue: number }> = [];
 
   for (const agg of AGGREGATE_DATA) {
-    const score = agg.indicatorScores[indicatorId];
-    const rawValue = agg.rawValues[indicatorId];
+    const score = past ? past.scores[agg.geoCode] : agg.indicatorScores[indicatorId];
+    const rawValue = past ? past.rawValues[agg.geoCode] : agg.rawValues[indicatorId];
     if (score !== undefined && rawValue !== undefined) {
       entries.push({ geoCode: agg.geoCode, geoName: agg.geoName, score, rawValue });
     }
@@ -372,7 +378,8 @@ export function computeIndicatorStats(indicatorId: string): IndicatorStats | nul
 /** All countries sorted by score (descending) for the current view */
 export function getRankedCountries(
   domainId: string | null,
-  indicatorId: string | null
+  indicatorId: string | null,
+  past?: YearFigures
 ): Array<{ geoCode: string; geoName: string; score: number; rank: number; rawValue?: number }> {
   // Determine indicator direction for tiebreaking by rawValue
   const indicatorDirection =
@@ -383,7 +390,10 @@ export function getRankedCountries(
   const scored = AGGREGATE_DATA.map((agg) => {
     let score: number;
     let rawValue: number | undefined;
-    if (indicatorId !== null) {
+    if (past) {
+      score = past.scores[agg.geoCode] ?? -1;
+      if (indicatorId !== null) rawValue = past.rawValues[agg.geoCode];
+    } else if (indicatorId !== null) {
       score = agg.indicatorScores[indicatorId] ?? -1;
       rawValue = agg.rawValues[indicatorId];
     } else if (domainId !== null) {
@@ -425,9 +435,10 @@ export function getRankedCountries(
 export function getCountryRank(
   countryCode: string,
   domainId: string | null = null,
-  indicatorId: string | null = null
+  indicatorId: string | null = null,
+  past?: YearFigures
 ): { rank: number; total: number } | null {
-  const ranked = getRankedCountries(domainId, indicatorId);
+  const ranked = getRankedCountries(domainId, indicatorId, past);
   const entry = ranked.find((e) => e.geoCode === countryCode);
   return entry ? { rank: entry.rank, total: ranked.length } : null;
 }
