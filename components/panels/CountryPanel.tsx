@@ -5,7 +5,7 @@ import { DomainIcon } from '@/components/ui/DomainIcon';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { Flag } from '@/components/ui/Flag';
 import { Markable, MarksContext } from '@/components/ui/Markable';
-import { isCup, LastMark, PlaceIcon } from '@/components/ui/PlaceIcon';
+import { LastMark, PlaceIcon } from '@/components/ui/PlaceIcon';
 import { RankText } from '@/components/ui/RankText';
 import { Rolling, RollingRank, wholeNumber, wholeYear } from '@/components/ui/Rolling';
 import { ScoreBar } from '@/components/ui/ScoreBar';
@@ -31,7 +31,7 @@ import { formatChange, formatHeadline, formatPeriod, formatTurning, formatValue,
 import { cn } from '@/lib/utils/cn';
 import type { SyntheticEvent } from 'react';
 import type { Archive, HistoryFrame } from '@/lib/history';
-import type { Position } from '@/lib/standing';
+import type { Place, Position } from '@/lib/standing';
 import type { Locale } from '@/lib/domains/types';
 
 type DisplayMode = 'rank' | 'value';
@@ -50,6 +50,16 @@ const COLOR_GLIDE = 'transition-colors duration-300 motion-reduce:transition-non
 /** Appears and leaves without moving anything around it */
 const FADE = 'transition-[opacity,visibility] duration-300 motion-reduce:transition-none';
 const whenShown = (isShown: boolean) => cn(FADE, !isShown && 'opacity-0 invisible');
+
+/** A row's figure, with its cup or its dunce's cap just before it, in a room kept free for it */
+function Placed({ place, locale, children }: { place: Place | null; locale: Locale; children: React.ReactNode }) {
+  return (
+    <span className="relative inline-block">
+      <PlaceIcon place={place} size={17} className="!absolute end-full me-3.5 top-1/2 -translate-y-1/2" locale={locale} />
+      {children}
+    </span>
+  );
+}
 
 /** '25e/170', in the colour of its place. null: the last one stays, for the time it takes to fade. */
 function Rank({ position, locale }: RankProps) {
@@ -370,7 +380,7 @@ export const CountryPanel = memo(function CountryPanel({
                         locale={locale}
                       />
                       </Markable>
-                      <PlaceIcon place={placeOf(activeView.position)} size={20} className="ms-1.5 align-[-4px]" locale={locale} />
+                      <PlaceIcon place={placeOf(activeView.position)} size={20} className="ms-4 align-[-4px]" locale={locale} />
                     </p>
                   )}
                   {/* The change from the year before means nothing at this pace: it comes back once the dial stops */}
@@ -439,7 +449,7 @@ export const CountryPanel = memo(function CountryPanel({
                       locale={locale}
                     />
                       </Markable>
-                    <span className="absolute top-0 start-full ps-1.5 h-full flex items-center"><PlaceIcon place={placeOf(globalPosition)} size={18} locale={locale} /></span>
+                    <span className="absolute top-0 start-full ps-4 h-full flex items-center"><PlaceIcon place={placeOf(globalPosition)} size={18} locale={locale} /></span>
                   </span>
                 </p>
               )}
@@ -525,16 +535,17 @@ export const CountryPanel = memo(function CountryPanel({
                           className="relative flex items-center gap-2 flex-shrink-0 h-full"
                         >
                           <span className={cn('absolute end-0 text-2xs text-text-muted', whenShown(domainScore === undefined))} aria-hidden={domainScore !== undefined}>–</span>
-                          {/* A cup says it all: it takes the place of the bar */}
+                          {/* A cup or a dunce's cap says it all: it takes the place of the bar */}
                           <span className={cn('relative flex items-center', display === 'rank' ? 'w-[28px]' : 'w-[48px]')}>
-                            <ScoreBar score={domainScore ?? 0} className={cn('w-full', whenShown(domainScore !== undefined && !isCup(domainPlace)))} />
-                            <PlaceIcon place={domainPlace} size={18} className="!absolute end-0" locale={locale} />
+                            <ScoreBar score={domainScore ?? 0} className={cn('w-full', whenShown(domainScore !== undefined && domainPlace === null))} />
                           </span>
                           <span className={cn('text-end font-semibold text-text-primary tabular-nums', display === 'rank' ? 'w-[62px]' : 'w-[24px]', whenShown(domainScore !== undefined))}>
                             <Markable id={domainMark(definition.id)} isRow>
-                              {display === 'rank'
-                                ? <Rank position={domainPosition} locale={locale} />
-                                : <Rolling value={domainScore ?? null} format={wholeNumber} />}
+                              <Placed place={domainPlace} locale={locale}>
+                                {display === 'rank'
+                                  ? <Rank position={domainPosition} locale={locale} />
+                                  : <Rolling value={domainScore ?? null} format={wholeNumber} />}
+                              </Placed>
                             </Markable>
                           </span>
                         </button>
@@ -575,8 +586,7 @@ export const CountryPanel = memo(function CountryPanel({
                             >
                               <button onClick={() => onFigureSelect(definition.id, ind.id)} className="flex items-start gap-2 flex-1 min-w-0 ps-4 py-1.5 text-start">
                               <span className="relative w-[15px] flex justify-center pt-[5px] flex-shrink-0">
-                                <span className={cn('w-[7px] h-[7px] rounded-[2px] transition duration-300 motion-reduce:transition-none', isCup(indPlace) && 'opacity-0')} style={{ backgroundColor: getScoreColor(indScore) }} aria-hidden="true" />
-                                <PlaceIcon place={indPlace} size={16} className="!absolute top-0" locale={locale} />
+                                <span className="w-[7px] h-[7px] rounded-[2px]" style={{ backgroundColor: getScoreColor(indScore) }} aria-hidden="true" />
                               </span>
                               <span className="flex-1 min-w-0 text-text-secondary">
                                 {t(ind.label, locale)}
@@ -587,7 +597,7 @@ export const CountryPanel = memo(function CountryPanel({
                                 data-mark={indicatorMark(ind.id)}
                                 disabled={!hasFigure}
                                 aria-pressed={marks.includes(indicatorMark(ind.id))}
-                                className={cn('relative py-1.5 text-end flex-shrink-0 tabular-nums', keepsPlace ? 'w-[45%]' : 'max-w-[45%]')}>
+                                className={cn('relative ps-7 py-1.5 text-end flex-shrink-0 tabular-nums', keepsPlace ? 'w-[50%]' : 'max-w-[50%]')}>
                                 {!hasFigure && (
                                   <span className={cn('text-2xs text-text-muted', keepsPlace && 'absolute end-0 top-1.5')}>{keepsPlace ? '–' : missing}</span>
                                 )}
@@ -595,15 +605,15 @@ export const CountryPanel = memo(function CountryPanel({
                                   <span className={cn('block', whenShown(hasFigure))} title={hasFigure ? undefined : missing}>
                                     <Markable id={indicatorMark(ind.id)} isRow>
                                     {display === 'rank' ? (
-                                      <Rank position={indPosition} locale={locale} />
+                                      <Placed place={indPlace} locale={locale}><Rank position={indPosition} locale={locale} /></Placed>
                                     ) : (
                                       <>
-                                        <span className="font-semibold text-text-primary">{value}</span>
+                                        <Placed place={indPlace} locale={locale}><span className="font-semibold text-text-primary">{value}</span></Placed>
                                         {' '}<span className="text-text-secondary">{t(ind.unitLabel, locale)}</span>
                                       </>
                                     )}
                                     </Markable>
-                                    <span className="block text-2xs text-text-muted">
+                                    <span className="block -ms-7 text-2xs text-text-muted">
                                       {display === 'rank' && <>{value} {t(ind.unitLabel, locale)} · </>}
                                       {playing
                                         ? <Rolling value={rawYear ?? null} format={wholeYear} />
@@ -613,7 +623,7 @@ export const CountryPanel = memo(function CountryPanel({
                                   </span>
                                 )}
                               </button>
-                              <span className="py-1.5 flex-shrink-0"><TrendBadge
+                              <span className="py-1.5 w-[14px] flex-shrink-0"><TrendBadge
                                 trend={(pastYear === null && !playing && aggregate.indicatorTrends[ind.id]) || 'nodata'}
                                 locale={locale}
                                 since={previous && `${formatValue(previous.value, locale)} (${formatPeriod(previous.period, locale)})`}

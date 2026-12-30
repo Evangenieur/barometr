@@ -38,11 +38,12 @@ export function MapLegend({ title, indicator, locale }: MapLegendProps) {
       className="w-[52vw] max-w-[232px]"
       aria-label={ui('mapLegend', locale)}
     >
-      <h2 className="text-sm font-semibold text-text-primary leading-snug">{title}</h2>
-      {!title.includes(unit) && <p className="text-xs text-text-secondary">{unit}</p>}
+      {/* The name of the view is read at the top of the screen */}
+      <h2 className="sr-only">{title}</h2>
+      <p className="text-xs text-text-secondary">{unit}</p>
 
       {/* A scale reads from left to right in every language, like the dial of the panels */}
-      <div className="h-[8px] rounded-sm mt-2.5" style={{ background: MAP_GRADIENT_CSS }} aria-hidden="true" />
+      <div className="h-[8px] rounded-sm mt-2" style={{ background: MAP_GRADIENT_CSS }} aria-hidden="true" />
       <div dir="ltr" className="relative h-[18px] text-2xs text-text-secondary tabular-nums">
         {ticks.map(({ at, label }) => (
           <span
