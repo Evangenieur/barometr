@@ -122,7 +122,7 @@ export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, chi
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const held = drag.current;
     if (!held) return;
-    const moved = (e.clientX - held.x) / spacing(e.currentTarget.clientWidth);
+    const moved = (e.clientX - held.x) / spacing(canvasRef.current?.clientWidth ?? 0);
     position.current = Math.min(last, Math.max(first, held.from - moved));
     draw();
     const next = nearest(position.current);
@@ -133,6 +133,9 @@ export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, chi
     drag.current = null;
     turnTo(frames[nearest(position.current)]!.year);
   };
+
+  /** The year in large type turns the dial as the graduations do */
+  const hold = { onPointerDown, onPointerMove, onPointerUp: onRelease, onPointerCancel: onRelease };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const end = frames.length - 1;
@@ -150,7 +153,8 @@ export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, chi
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
         <span className="flex justify-end pr-2.5">{children}</span>
         <span
-          className="flex overflow-hidden text-[44px] md:text-[56px] font-extrabold tabular-nums text-text-primary select-none [text-shadow:none] [mask-image:linear-gradient(transparent,#000_16%,#000_84%,transparent)]"
+          {...hold}
+          className="pointer-events-auto touch-none cursor-grab active:cursor-grabbing flex overflow-hidden text-[44px] md:text-[56px] font-extrabold tabular-nums text-text-primary select-none [text-shadow:none] [mask-image:linear-gradient(transparent,#000_16%,#000_84%,transparent)]"
           style={{ height: `${DIGIT_EM}em`, lineHeight: DIGIT_EM }}
           aria-hidden="true"
         >
@@ -176,10 +180,7 @@ export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, chi
         aria-valuemax={last}
         aria-valuenow={year}
         onKeyDown={onKeyDown}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onRelease}
-        onPointerCancel={onRelease}
+        {...hold}
         className="pointer-events-auto touch-none cursor-grab active:cursor-grabbing py-2 -my-1 rounded-md"
       >
         <canvas ref={canvasRef} className="block w-full" style={{ height: DIAL_HEIGHT }} />
