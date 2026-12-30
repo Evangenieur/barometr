@@ -158,9 +158,9 @@ export default function InfoPanel({ view, domainId, indicatorId, countryCode, on
             </button>
           </h2>
         ) : (
-          <div role="tablist" onKeyDown={moveTab} className="flex-1 min-w-0 flex">
+          <div role="tablist" onKeyDown={moveTab} className="flex-1 min-w-0 flex items-end">
             <button {...tabProps('tabMap', tab === 'tabMap', () => setTab('tabMap'))} className={mainTab(tab === 'tabMap', 'min-w-0 text-start')}>
-              <span className={underline(tab === 'tabMap')}>{view}</span>
+              <span className={underline(tab === 'tabMap')}><span className="line-clamp-2">{view}</span></span>
             </button>
             <button {...tabProps('barometr', tab !== 'tabMap', () => setTab(part.current))} className={mainTab(tab !== 'tabMap', 'flex-shrink-0')}>
               <span className={underline(tab !== 'tabMap')}>Barometr</span>

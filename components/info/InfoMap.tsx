@@ -29,11 +29,15 @@ export function InfoMap({ domainId, indicatorId, onDomainSelect, onIndicatorSele
   return <AboutGlobal onDomainSelect={onDomainSelect} locale={locale} />;
 }
 
-/** Its title is on the tab */
-function Lead({ context, children }: { context?: string; children: ReactNode }) {
+/** From this many letters on, the tab may cut the title */
+const LONG_TITLE = 32;
+
+/** Its title is on the tab, and here too when it is long */
+function Lead({ context, title = '', children }: { context?: string; title?: string; children: ReactNode }) {
   return (
     <header>
       {context && <p className="mb-1 text-xs text-text-muted">{context}</p>}
+      {title.length > LONG_TITLE && <h2 className="mb-1 text-base font-semibold text-text-primary text-pretty">{title}</h2>}
       <p className="text-base text-text-secondary text-pretty">{children}</p>
     </header>
   );
@@ -87,7 +91,7 @@ function AboutIndicator({ mod, indicator, locale }: { mod: DomainModule; indicat
 
   return (
     <div className="space-y-4">
-      <Lead context={t(definition.label, locale)}>{t(measure, locale)}</Lead>
+      <Lead context={t(definition.label, locale)} title={t(indicator.label, locale)}>{t(measure, locale)}</Lead>
 
       <section>
         <h3 className="text-sm font-semibold text-text-primary mb-2">{tx(indicator.direction === 'higher_is_better' ? 'higher' : 'lower')}</h3>
