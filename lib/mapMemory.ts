@@ -12,7 +12,7 @@ export interface Camera {
   padding: { top: number; bottom: number; left: number; right: number };
 }
 
-export const INFO_TABS = ['tabMap', 'tabHow', 'tabMore'] as const;
+export const INFO_TABS = ['tabMap', 'tabAbout', 'tabHow', 'tabMore'] as const;
 
 /** The long texts, read inside the panel */
 export const INFO_PAGES = ['method', 'domains', 'sources', 'guide'] as const;
