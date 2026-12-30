@@ -8,6 +8,7 @@ import { infoText } from '@/lib/info/infoText';
 import { getOutlookYear } from '@/lib/outlook';
 import { computeScore } from '@/lib/scoring';
 import { formatPercent, formatValue } from '@/lib/utils/format';
+import { getMix } from '@/lib/mix';
 import { t, ui } from '@/lib/utils/i18n';
 import type { ReactNode } from 'react';
 import type { DomainModule, IndicatorDefinition, Locale } from '@/lib/domains/types';
@@ -25,6 +26,7 @@ export function InfoMap({ domainId, indicatorId, onDomainSelect, onIndicatorSele
   const mod = domainId ? getDomain(domainId) : undefined;
   const indicator = mod?.definition.indicators.find((i) => i.id === indicatorId);
   if (mod && indicator) return <AboutIndicator mod={mod} indicator={indicator} locale={locale} />;
+  if (mod && getMix(mod.definition.id)) return <AboutMix mod={mod} locale={locale} />;
   if (mod) return <AboutDomain mod={mod} onIndicatorSelect={onIndicatorSelect} locale={locale} />;
   return <AboutGlobal onDomainSelect={onDomainSelect} locale={locale} />;
 }
@@ -115,6 +117,11 @@ function AboutIndicator({ mod, indicator, locale }: { mod: DomainModule; indicat
       {isOutlook && <p className="text-xs text-text-muted text-pretty">{t(definition.description, locale)}</p>}
     </div>
   );
+}
+
+/** Average of figures circled in the country panel: its description says what it takes in */
+function AboutMix({ mod, locale }: { mod: DomainModule; locale: Locale }) {
+  return <Lead>{t(mod.definition.description, locale)}</Lead>;
 }
 
 function AboutDomain({ mod, onIndicatorSelect, locale }: { mod: DomainModule; onIndicatorSelect: (id: string) => void; locale: Locale }) {
