@@ -431,5 +431,7 @@
   "CO₂ emitted per inhabitant each year by energy, industry, agriculture and waste, not counting forests and land use (in tonnes)": "জ্বালানি, শিল্প, কৃষি ও বর্জ্য থেকে প্রতি বছর মাথাপিছু নির্গত CO₂, বন ও ভূমি ব্যবহার বাদে (টনে)",
   "Share of the country’s land covered by forests, natural or planted": "দেশের ভূমির যে অংশ প্রাকৃতিক বা রোপিত বনে ঢাকা",
   "Share of land territory protected by law (national parks, nature reserves), not counting marine areas": "আইনে সুরক্ষিত স্থলভাগের অংশ (জাতীয় উদ্যান, প্রাকৃতিক সংরক্ষিত এলাকা), সামুদ্রিক এলাকা বাদে",
-  "A country’s exposure to climate change, sensitivity to its effects and capacity to cope with them (ND-GAIN index)": "জলবায়ু পরিবর্তনে একটি দেশের ঝুঁকি, এর প্রভাবের প্রতি সংবেদনশীলতা এবং তা মোকাবিলার সক্ষমতা (ND-GAIN সূচক)"
+  "A country’s exposure to climate change, sensitivity to its effects and capacity to cope with them (ND-GAIN index)": "জলবায়ু পরিবর্তনে একটি দেশের ঝুঁকি, এর প্রভাবের প্রতি সংবেদনশীলতা এবং তা মোকাবিলার সক্ষমতা (ND-GAIN সূচক)",
+  "Circle a figure": "সংখ্যা গোল করে চিহ্নিত করুন",
+  "Tap a figure to circle it. The circles stay in the shared link.": "কোনো সংখ্যা গোল করে চিহ্নিত করতে সেটিতে ট্যাপ করুন। চিহ্নগুলো শেয়ার করা লিংকে থেকে যায়।"
 }

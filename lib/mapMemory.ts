@@ -2,6 +2,7 @@
  * Where the visitor was on the map when they left for the About page, to find it again on the way back.
  * Kept for this tab only: whoever opens the site afresh starts from the address.
  */
+import { readMarks, MARK_SEPARATOR } from '@/lib/marks';
 import type { NavState } from '@/lib/domains/types';
 
 export interface Camera {
@@ -41,7 +42,8 @@ export interface MapMemory {
   isPlaying: boolean;
 }
 
-const KEY = 'barometr-map';
+/** Renamed when its content changes, so that an older one is not read */
+const KEY = 'barometr-map-2';
 let kept: MapMemory | null = null;
 
 export function keepMap(memory: MapMemory): void {
@@ -70,6 +72,8 @@ export function readNav(search: string): NavState {
     indicatorId: params.get('indicator'),
     countryCode: params.get('country'),
     year: /^\d{4}$/.test(year) ? Number(year) : null,
+    marks: readMarks(params.get('mark')),
+    showsValues: params.get('show') === 'value',
   };
 }
 
@@ -80,6 +84,10 @@ export function navSearch(nav: NavState | null, locale: string): string {
   if (nav?.indicatorId)       params.set('indicator', nav.indicatorId);
   if (nav?.countryCode)       params.set('country',   nav.countryCode);
   if (nav && nav.year !== null) params.set('year',    String(nav.year));
+  if (nav?.countryCode && nav.marks.length > 0) {
+    params.set('mark', nav.marks.join(MARK_SEPARATOR));
+    if (nav.showsValues) params.set('show', 'value');
+  }
   if (locale !== 'fr')        params.set('lang',      locale);
   const search = params.toString();
   return search ? `?${search}` : '';

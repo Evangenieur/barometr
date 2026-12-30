@@ -431,5 +431,7 @@
   "CO₂ emitted per inhabitant each year by energy, industry, agriculture and waste, not counting forests and land use (in tonnes)": "ऊर्जा, उद्योग, कृषि और कचरे से हर साल प्रति व्यक्ति निकलने वाली CO₂, वन और भूमि उपयोग को छोड़कर (टन में)",
   "Share of the country’s land covered by forests, natural or planted": "देश की भूमि का वह हिस्सा जिस पर प्राकृतिक या लगाए गए वन हैं",
   "Share of land territory protected by law (national parks, nature reserves), not counting marine areas": "कानून से संरक्षित स्थल क्षेत्र का हिस्सा (राष्ट्रीय उद्यान, प्राकृतिक अभयारण्य), समुद्री क्षेत्रों को छोड़कर",
-  "A country’s exposure to climate change, sensitivity to its effects and capacity to cope with them (ND-GAIN index)": "जलवायु परिवर्तन के प्रति देश का जोखिम, उसके प्रभावों के प्रति संवेदनशीलता और उनसे निपटने की क्षमता (ND-GAIN सूचकांक)"
+  "A country’s exposure to climate change, sensitivity to its effects and capacity to cope with them (ND-GAIN index)": "जलवायु परिवर्तन के प्रति देश का जोखिम, उसके प्रभावों के प्रति संवेदनशीलता और उनसे निपटने की क्षमता (ND-GAIN सूचकांक)",
+  "Circle a figure": "संख्या पर घेरा लगाएँ",
+  "Tap a figure to circle it. The circles stay in the shared link.": "किसी संख्या पर घेरा लगाने के लिए उसे टैप करें। घेरे साझा किए गए लिंक में बने रहते हैं।"
 }
