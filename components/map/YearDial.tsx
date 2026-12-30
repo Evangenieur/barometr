@@ -23,6 +23,9 @@ const PLACES = [1000, 100, 10, 1];
 /** The graduations sit above the year; false puts them back below it */
 export const DIAL_ABOVE = true;
 const DIAL_HEIGHT = 30;
+/** The whole strip at the top of the map, behind the year and the header's buttons: nothing there reaches the countries.
+    As wide as the screen on a phone, as the dial on a computer. It ends where the shade starts to fade. */
+export const TOP_STRIP = 'pointer-events-auto touch-none absolute -z-10 top-0 bottom-10 inset-x-0 md:mx-auto md:max-w-[552px]';
 /** Height of one digit in the year, in em */
 const DIGIT_EM = 1.15;
 
@@ -181,6 +184,7 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
   // Time runs from left to right in every language: the digits and the drag depend on it
   return (
     <div dir="ltr" className={cn('flex', DIAL_ABOVE ? 'flex-col' : 'flex-col-reverse')}>
+      <div {...hold} data-year-strip className={cn(TOP_STRIP, 'cursor-grab active:cursor-grabbing')} />
       <div
         role="slider"
         tabIndex={0}

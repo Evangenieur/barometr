@@ -14,6 +14,7 @@ import { MapLibreMap } from '@/components/map/MapLibreMap';
 import { MapLegend } from '@/components/map/MapLegend';
 import { MapSource } from '@/components/map/MapSource';
 import { MapTimeline, MapYear } from '@/components/map/MapTimeline';
+import { TOP_STRIP } from '@/components/map/YearDial';
 import {
   computeScoreMap,
   computeRawValueMap,
@@ -473,6 +474,7 @@ function MapAppInner() {
           {/* On mobile its shade also carries the header */}
           <div className={cn('map-overlay map-overlay-top', rightPanel === 'stats' && yearFilter && 'lg:hidden')}>
             {timeline && <MapTimeline timeline={timeline} reducedMotion={reducedMotion} note={globalNote(!timeline.isLatest)} locale={locale} />}
+            {!timeline && <div className={TOP_STRIP} />}
             {/* The year never leaves its place, whether or not there are others to turn to */}
             {!timeline && outlookYear === null && currentYears && <MapYear status={historyStatus} years={currentYears} onRetry={retry} locale={locale} />}
             {/* The stats panel has its own */}
