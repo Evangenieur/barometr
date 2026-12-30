@@ -1,10 +1,10 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { openingView } from '@/lib/mapView';
 import { loadCatalog } from '@/lib/i18n/catalog';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
 import { navSearch, readNav, recallMap } from '@/lib/mapMemory';
-import { openingView } from '@/lib/mapView';
 import { ui } from '@/lib/utils/i18n';
 import type { NavState, Locale } from '@/lib/domains/types';
 

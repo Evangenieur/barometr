@@ -2,8 +2,8 @@
  * Where the visitor was on the map when they left for the About page, to find it again on the way back.
  * Kept for this tab only: whoever opens the site afresh starts from the address.
  */
-import { VIEW_PARAM, currentView } from '@/lib/mapView';
 import type { NavState } from '@/lib/domains/types';
+import { VIEW_PARAM, currentView } from '@/lib/mapView';
 
 export interface Camera {
   center: [number, number];
