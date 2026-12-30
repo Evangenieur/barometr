@@ -3,8 +3,6 @@
  * The texts of its language must be there first: await loadCatalog(readLocale(lang) ?? 'fr').
  * Ids that the site does not know are ignored, and no text is taken from the URL.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   AGGREGATE_DATA,
   computeDomainStats,
@@ -15,7 +13,8 @@ import {
 } from '@/lib/aggregate';
 import { getDomain } from '@/lib/domains/registry';
 import { GLOBAL_PAST, buildGlobalSeries, loadFrames, setSeriesReader } from '@/lib/history';
-import type { HistoryFrame, SeriesFile } from '@/lib/history';
+import type { HistoryFrame } from '@/lib/history';
+import { readSeries } from '@/lib/series-reader';
 import { WEATHER_CONFIG, getWeatherBand } from '@/lib/scoring';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
 import { countryName } from '@/lib/utils/countries';
@@ -61,7 +60,6 @@ export interface ShareView {
 
 const TOP = 3;
 
-const readSeries = (id: string) => JSON.parse(readFileSync(join(process.cwd(), `public/history/${id}.json`), 'utf8')) as SeriesFile;
 setSeriesReader(async (id) => (id === 'global' ? buildGlobalSeries(readSeries) : readSeries(id)));
 
 /** Figures of the year in the link; null for the latest year, an unknown one, or a view without a past */
