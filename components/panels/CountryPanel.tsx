@@ -207,7 +207,7 @@ export function CountryPanel({
       {/* Footer */}
       <div className="p-3 border-t border-border-subtle flex-shrink-0">
         <p className="text-2xs text-text-muted text-center">
-          {ui('data', locale)} 2023–2026
+          {ui('data', locale)} {Math.min(...Object.values(aggregate.rawYears))}–{Math.max(...Object.values(aggregate.rawYears))}
         </p>
       </div>
     </aside>

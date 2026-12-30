@@ -38,7 +38,10 @@ export interface DomainDefinition {
 export interface CountrySeedData {
   geoCode: string;
   geoName: string;
+  /** Default year for this row's values */
   dataYear: number;
+  /** Year of individual indicators when it differs from dataYear */
+  years?: Record<string, number>;
   values: Record<string, number>;
 }
 

@@ -96,7 +96,12 @@ export function GlobalStatsPanel({
     const ind = mod.definition.indicators.find((i) => i.id === activeIndicatorId);
     if (!ind) return null;
     const description = ind.description?.[locale] ?? ind.description?.['en'] ?? mod.definition.description[locale] ?? mod.definition.description['en'];
-    const dataYear = mod.seedData[0]?.dataYear;
+    const years = mod.seedData
+      .filter((row) => row.values[ind.id] !== undefined)
+      .map((row) => row.years?.[ind.id] ?? row.dataYear);
+    const minYear = Math.min(...years);
+    const maxYear = Math.max(...years);
+    const dataYear = years.length === 0 ? null : minYear === maxYear ? `${maxYear}` : `${minYear}–${maxYear}`;
     const sources = mod.definition.seedSources ?? [];
     return { ind, description, dataYear, sources };
   })();

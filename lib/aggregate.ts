@@ -53,7 +53,7 @@ function buildAggregates(): CountryAggregate[] {
 
     // ── Current year ──
     for (const row of seedData) {
-      const { geoCode, geoName, values, dataYear } = row;
+      const { geoCode, geoName, values, dataYear, years } = row;
 
       if (!countryMap.has(geoCode)) {
         countryMap.set(geoCode, {
@@ -85,7 +85,7 @@ function buildAggregates(): CountryAggregate[] {
         const score = computeScore(rawValue, indicator);
         entry.indicatorScores[indicator.id] = score;
         entry.rawValues[indicator.id] = rawValue;
-        entry.rawYears[indicator.id] = dataYear;
+        entry.rawYears[indicator.id] = years?.[indicator.id] ?? dataYear;
         weightedSum += score * indicator.weight;
         totalWeight += indicator.weight;
       }
@@ -110,10 +110,15 @@ function buildAggregates(): CountryAggregate[] {
 
         for (const indicator of definition.indicators) {
           const rawValue = values[indicator.id];
-          if (rawValue === undefined) continue;
-
-          const score = computeScore(rawValue, indicator);
-          prev.indicatorScores[indicator.id] = score;
+          let score: number | undefined;
+          if (rawValue !== undefined) {
+            score = computeScore(rawValue, indicator);
+            prev.indicatorScores[indicator.id] = score;
+          } else {
+            // No comparable previous value: stay neutral in the domain trend
+            score = countryMap.get(geoCode)?.indicatorScores[indicator.id];
+          }
+          if (score === undefined) continue;
           weightedSum += score * indicator.weight;
           totalWeight += indicator.weight;
         }
