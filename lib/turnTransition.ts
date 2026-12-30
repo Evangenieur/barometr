@@ -5,6 +5,7 @@
 import type { Quarter } from '@/lib/orientation';
 
 const TURN_MS = 620;
+const AWAY_MS = 780;
 /** Leaves at once, lands softly */
 const EASE = 'cubic-bezier(0.22, 0.8, 0.2, 1)';
 /** What is laid over the map; the map itself does not take part */
@@ -81,6 +82,11 @@ export function turnWith(from: Quarter, to: Quarter, change: () => void): void {
   };
 
   for (const part of shell.querySelectorAll<HTMLElement>(PARTS)) {
+    if (part.dataset.turns === 'away') {
+      // A panel that steps aside: seen for a moment on its new side, on its way to the edge
+      part.animate([{ translate: '0px', opacity: 0 }, { translate: '0px', opacity: 0.9, offset: 0.3 }, { opacity: 1 }], { duration: AWAY_MS, easing: 'ease-in-out' });
+      continue;
+    }
     const [left, top] = offsetIn(shell, part);
     // Every part around the centre of the screen, as one sheet
     const transformOrigin = `${shell.clientWidth / 2 - left}px ${shell.clientHeight / 2 - top}px`;
