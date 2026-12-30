@@ -11,7 +11,7 @@ interface YearDialProps {
   turnMs: number;
   isPlaying: boolean;
   locale: Locale;
-  /** Sits to the right of the year */
+  /** Sits to the left of the year */
   children: React.ReactNode;
 }
 
@@ -148,7 +148,7 @@ export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, chi
   return (
     <div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
-        <span aria-hidden="true" />
+        <span className="flex justify-end pr-2.5">{children}</span>
         <span
           className="flex overflow-hidden text-[44px] md:text-[56px] font-extrabold tabular-nums text-text-primary select-none [text-shadow:none] [mask-image:linear-gradient(transparent,#000_16%,#000_84%,transparent)]"
           style={{ height: `${DIGIT_EM}em`, lineHeight: DIGIT_EM }}
@@ -165,7 +165,7 @@ export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, chi
             </span>
           ))}
         </span>
-        {children}
+        <span aria-hidden="true" />
       </div>
 
       <div
