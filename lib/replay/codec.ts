@@ -122,8 +122,18 @@ const ORIGIN: Pose = { x: 0.5, y: 0.5, zoom: 1, bearing: 0 };
 
 const isSameFrame = (a: FrameSize, b: FrameSize) => Math.abs(a.width - b.width) < FRAME_PX && Math.abs(a.height - b.height) < FRAME_PX;
 const isSameView = (a: NavState, b: NavState) => a.domainId === b.domainId && a.indicatorId === b.indicatorId;
-const isIn = (list: string[]) => (item: string) => list.includes(item);
-const toggled = (before: string[], after: string[]) => [...before.filter((m) => !isIn(after)(m)), ...after.filter((m) => !isIn(before)(m))];
+
+/** Each name in turn takes the circle off, or adds it at the end */
+const toggleAll = (marks: string[], names: string[]) =>
+  names.reduce((list, name) => (list.includes(name) ? list.filter((m) => m !== name) : [...list, name]), marks);
+
+/** What to toggle to get from one list to the other. Their order counts, the last circle decides the colours: a mark moved to the end is there twice. */
+function togglesBetween(before: string[], after: string[]): string[] {
+  const kept = before.filter((m) => after.includes(m));
+  let same = 0;
+  while (same < kept.length && kept[same] === after[same]) same++;
+  return [...before.filter((m) => !after.includes(m)), ...kept.slice(same), ...after.slice(same)];
+}
 
 /** Only what the year changed */
 function writeNav(out: BitWriter, nav: NavState, before: NavState): void {
@@ -133,16 +143,16 @@ function writeNav(out: BitWriter, nav: NavState, before: NavState): void {
   out.flag(!isSameView(nav, before));
   if (!isSameView(nav, before)) writeView(out, nav.domainId, nav.indicatorId);
   out.flag(nav.showsValues);
-  writeNames(out, toggled(before.marks, nav.marks));
+  writeNames(out, togglesBetween(before.marks, nav.marks));
 }
 function readNavChange(input: BitReader, before: NavState, year: number | null): NavState {
   const countryCode = input.flag() ? readCountry(input) : before.countryCode;
   const view = input.flag() ? readView(input) : { domainId: before.domainId, indicatorId: before.indicatorId };
   const showsValues = input.flag();
-  return { ...view, countryCode, year, showsValues, marks: toggled(before.marks, readNames(input)) };
+  return { ...view, countryCode, year, showsValues, marks: toggleAll(before.marks, readNames(input)) };
 }
 const isSameNav = (a: NavState, b: NavState) =>
-  isSameView(a, b) && a.countryCode === b.countryCode && a.showsValues === b.showsValues && toggled(a.marks, b.marks).length === 0;
+  isSameView(a, b) && a.countryCode === b.countryCode && a.showsValues === b.showsValues && togglesBetween(a.marks, b.marks).length === 0;
 
 const EMPTY: NavState = { domainId: null, indicatorId: null, countryCode: null, year: null, marks: [], showsValues: false };
 

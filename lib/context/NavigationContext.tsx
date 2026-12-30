@@ -23,7 +23,7 @@ export interface NavigationContextValue {
   /** Written over the current address: no new entry in the history */
   setYear: (year: number | null) => void;
   /** Circles a figure of the open country, or takes its circle away; same address rule as the year */
-  toggleMark: (id: string, showsValues: boolean) => void;
+  setMarks: (marks: string[], showsValues: boolean) => void;
   setShowsValues: (showsValues: boolean) => void;
   locale: Locale;
   setLocale: (locale: Locale) => void;
@@ -147,10 +147,10 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     setNav((prev) => ({ ...prev, countryCode: geoCode, marks: prev.countryCode === geoCode ? prev.marks : [] }));
   }, []);
 
-  const toggleMark = useCallback((id: string, showsValues: boolean) => {
+  const setMarks = useCallback((marks: string[], showsValues: boolean) => {
     setNav((prev) => ({
       ...prev,
-      marks: prev.marks.includes(id) ? prev.marks.filter((m) => m !== id) : [...prev.marks, id],
+      marks,
       showsValues,
     }));
   }, []);
@@ -160,7 +160,7 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
   }, []);
 
   return (
-    <NavigationContext.Provider value={{ nav, setDomain, setIndicator, setView, setCountry, changeNav, setYear, toggleMark, setShowsValues, locale, setLocale, isReady }}>
+    <NavigationContext.Provider value={{ nav, setDomain, setIndicator, setView, setCountry, changeNav, setYear, setMarks, setShowsValues, locale, setLocale, isReady }}>
       {children}
     </NavigationContext.Provider>
   );

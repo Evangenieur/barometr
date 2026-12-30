@@ -13,7 +13,7 @@ import historyIndex from '@/lib/data/history-index.json';
 import { AGGREGATE_DATA, getCountryRank } from '@/lib/aggregate';
 import { computeScore } from '@/lib/scoring';
 import { getAllDomains, getDomain, getDomainForIndicator } from '@/lib/domains/registry';
-import { averageOfAll, getMix } from '@/lib/mix';
+import { averageOfAll, getMix, mixesGlobal } from '@/lib/mix';
 import { t } from '@/lib/utils/i18n';
 import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
 
@@ -75,7 +75,7 @@ export const sourceName = (source: string, locale: Locale): string => t(sourceRe
 /** Indicators that make up the score of the view */
 function scoredIndicators(domainId: string): IndicatorDefinition[] {
   const mix = getMix(domainId);
-  if (mix) return [...new Set(mix.flatMap(({ domain, indicator }) => (indicator ? [indicator] : scoredIndicators(domain.id))))];
+  if (mix) return [...new Set(mix.flatMap(({ domain, indicator }) => (indicator ? [indicator] : domain ? scoredIndicators(domain.id) : [])))];
   return getDomain(domainId)?.definition.indicators.filter((i) => i.weight > 0) ?? [];
 }
 
@@ -142,8 +142,10 @@ export function buildGlobalSeries(seriesOf: (id: string) => SeriesFile): SeriesF
   return { years, values };
 }
 
-function pastGlobalFrame({ values }: SeriesFile, year: number, i: number): HistoryFrame {
+/** Empty for a year it does not cover */
+function pastGlobalFrame({ years, values }: SeriesFile, year: number): HistoryFrame {
   const frame = emptyFrame(year);
+  const i = years.indexOf(year);
   for (const [geoCode, scores] of Object.entries(values)) {
     const score = scores[i];
     if (score === null || score === undefined) continue;
@@ -155,7 +157,7 @@ function pastGlobalFrame({ values }: SeriesFile, year: number, i: number): Histo
 
 async function globalFrames(): Promise<HistoryFrame[]> {
   const series = await loadSeries('global');
-  const past = series.years.map((year, i) => pastGlobalFrame(series, year, i));
+  const past = series.years.map((year) => pastGlobalFrame(series, year));
   const current = emptyFrame(getCurrentYears(null, null)!.to);
   for (const { geoCode, globalScore } of AGGREGATE_DATA) {
     if (globalScore === -1) continue;
@@ -273,7 +275,8 @@ function pastDomainFrame(domainId: string, seriesOf: (id: string) => SeriesFile,
   if (mix) {
     // Past the last edition of a series, its latest figures stand, as for a domain
     const parts = mix.map(({ domain, indicator }) =>
-      !indicator ? pastDomainFrame(domain.id, seriesOf, year)
+      !domain ? pastGlobalFrame(seriesOf('global'), year)
+      : !indicator ? pastDomainFrame(domain.id, seriesOf, year)
       : year >= INDEX[indicator.id]!.to ? currentIndicatorFrame(indicator.id, year)
       : pastIndicatorFrame(seriesOf(indicator.id), indicator, year));
     for (const { geoCode } of AGGREGATE_DATA) {
@@ -323,7 +326,7 @@ function isWideEnough(frame: HistoryFrame, domainId: string): boolean {
 }
 
 async function domainFrames(domainId: string): Promise<HistoryFrame[]> {
-  const ids = scoredIndicators(domainId).map((i) => i.id);
+  const ids = [...scoredIndicators(domainId).map((i) => i.id), ...(mixesGlobal(domainId) ? ['global'] : [])];
   const series = new Map(await Promise.all(ids.map(async (id) => [id, await loadSeries(id)] as const)));
   const lastYear = domainLastYear(domainId);
   const years = [...new Set([...series.values()].flatMap((f) => f.years))].filter((y) => y < lastYear).sort((a, b) => a - b);
@@ -374,8 +377,7 @@ export function loadArchive(): Promise<Archive> {
       }),
       global: (year) => cached(`g/${year}`, () => {
         const file = series.get('global')!;
-        const i = file.years.indexOf(year);
-        return i === -1 ? null : pastGlobalFrame(file, year, i);
+        return file.years.includes(year) ? pastGlobalFrame(file, year) : null;
       }),
     };
     return {
