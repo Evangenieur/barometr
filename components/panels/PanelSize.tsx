@@ -7,7 +7,12 @@ import { ui } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
 
 /** Given by whatever holds a panel that can fill the screen */
-export const PanelSize = createContext<{ isFull: boolean; toggleFull: () => void } | null>(null);
+export const PanelSize = createContext<{
+  isFull: boolean;
+  toggleFull: () => void;
+  /** Steps aside for the map. false: it was in view already */
+  showMap?: () => boolean;
+} | null>(null);
 
 /** Next to the close button: fills the screen, then goes back to part of it */
 export function PanelSizeButton({ className, locale }: { className?: string; locale: Locale }) {

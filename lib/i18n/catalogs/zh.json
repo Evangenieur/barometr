@@ -435,8 +435,6 @@
   "Share of the country’s land covered by forests, natural or planted": "森林（天然林或人工林）占本国陆地面积的比例",
   "Share of land territory protected by law (national parks, nature reserves), not counting marine areas": "受法律保护的陆地面积比例（国家公园、自然保护区），不含海洋区域",
   "A country’s exposure to climate change, sensitivity to its effects and capacity to cope with them (ND-GAIN index)": "一个国家受气候变化影响的程度、对其后果的敏感性以及应对能力（ND-GAIN 指数）",
-  "Circle a figure": "圈出数字",
-  "Tap a figure to circle it: the map takes its colours, or those of the average if you circle several. The circles stay in the shared link.": "点按数字即可圈出：地图会采用它的颜色；圈出多个时，采用平均值的颜色。圈注会保留在分享链接中。",
   "Average of {n} figures": "{n} 项数据的平均值",
   "Simple average of the chosen scores, for the countries that have them all.": "所选得分的简单平均值，仅包含数据齐全的国家。"
 }

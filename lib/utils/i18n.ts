@@ -33,8 +33,6 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   worst:            { fr: 'Pire',                    en: 'Worst',                  es: 'Peor'                    },
   distribution:     { fr: 'Distribution',            en: 'Distribution',           es: 'Distribución'            },
   fullRanking:      { fr: 'Classement complet',      en: 'Full ranking',           es: 'Clasificación completa'  },
-  markFigure:       { fr: 'Entourer un chiffre',      en: 'Circle a figure',        es: 'Rodear una cifra'        },
-  markHint:         { fr: 'Touchez un chiffre pour l’entourer : la carte prend ses couleurs, ou celles de la moyenne si vous en entourez plusieurs. Les cercles restent dans le lien partagé.', en: 'Tap a figure to circle it: the map takes its colours, or those of the average if you circle several. The circles stay in the shared link.', es: 'Toca una cifra para rodearla: el mapa toma sus colores, o los del promedio si rodeas varias. Los círculos se conservan en el enlace compartido.' },
   mixOf:            { fr: 'Moyenne de {n} chiffres', en: 'Average of {n} figures', es: 'Promedio de {n} cifras' },
   mixAbout:         { fr: 'Moyenne simple des scores choisis, pour les pays qui les ont tous.', en: 'Simple average of the chosen scores, for the countries that have them all.', es: 'Promedio simple de las puntuaciones elegidas, para los países que las tienen todas.' },
   favorite:         { fr: 'Favori',                  en: 'Favourite',              es: 'Favorito'                },

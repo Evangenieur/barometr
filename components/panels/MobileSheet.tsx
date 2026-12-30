@@ -38,7 +38,11 @@ export function MobileSheet({ label, share = SHEET_SHARE, followsDial = true, st
   const step = (by: number) => setSize((now) => sizes[Math.max(0, Math.min(sizes.length - 1, sizes.indexOf(now) + by))]!);
   const toggle = () => (size === 'part' ? step(1) : setSize('part'));
   const isFull = size === 'full';
-  const panelSize = useMemo(() => ({ isFull, toggleFull: () => setSize(isFull ? 'part' : 'full') }), [isFull]);
+  const panelSize = useMemo(() => ({
+    isFull,
+    toggleFull: () => setSize(isFull ? 'part' : 'full'),
+    showMap: () => { setSize('part'); return size !== 'part'; },
+  }), [isFull, size]);
 
   return (
     <section

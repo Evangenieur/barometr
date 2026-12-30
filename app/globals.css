@@ -248,13 +248,7 @@ html, body {
   4%   { opacity: 1; }
   to   { stroke-dashoffset: 0; }
 }
-/* What the pen can circle */
-.pen-on [data-mark] { cursor: pointer; }
-.pen-on .markable {
-  border-radius: 6px;
-  outline: 1px dashed theme('colors.text-muted');
-  outline-offset: 2px;
-}
+[data-mark]:not(:disabled) { cursor: pointer; }
 
 /* A cup comes up with a slight swing */
 @keyframes place-in {

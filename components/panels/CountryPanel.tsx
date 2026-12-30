@@ -1,7 +1,6 @@
 'use client';
 
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Pencil } from 'lucide-react';
 import { DomainIcon } from '@/components/ui/DomainIcon';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { Flag } from '@/components/ui/Flag';
@@ -13,6 +12,7 @@ import { ScoreBar } from '@/components/ui/ScoreBar';
 import { ScoreDial } from '@/components/ui/ScoreDial';
 import { TrendBadge } from '@/components/ui/TrendBadge';
 import { OutlookSection } from '@/components/panels/OutlookSection';
+import { PanelSize } from '@/components/panels/PanelSize';
 import { PanelHeader } from '@/components/panels/PanelHeader';
 import { DOMAIN_GROUPS, getDomain, getDomainsByGroup, getGroupLabel } from '@/lib/domains/registry';
 import { AGGREGATE_DATA, computeGlobalStats, getCountryRank, isWholeSeries } from '@/lib/aggregate';
@@ -41,6 +41,9 @@ interface RankProps {
   position: Position | null;
   locale: Locale;
 }
+
+/** Time the sheet of a phone takes to change size, and a little more */
+const SHEET_MOVE_MS = 320;
 
 const COLOR_GLIDE = 'transition-colors duration-300 motion-reduce:transition-none';
 /** Appears and leaves without moving anything around it */
@@ -164,12 +167,16 @@ export const CountryPanel = memo(function CountryPanel({
     ])
   );
 
-  // Pen in hand, a tap circles a figure instead of opening its row
-  const [isPenOn, setPenOn] = useState(false);
-  const marking = useMemo(() => ({ marks, isPenOn, isReady: isMapReady }), [marks, isPenOn, isMapReady]);
+  const marking = useMemo(() => ({ marks, isReady: isMapReady }), [marks, isMapReady]);
+  const panelSize = useContext(PanelSize);
+  const scroller = useRef<HTMLDivElement>(null);
+
+  // A tap on a figure circles it, or takes its circle off
   const circle = (e: SyntheticEvent) => {
-    const id = isPenOn && (e.target as Element).closest<HTMLElement>('[data-mark]')?.dataset.mark;
-    if (!id) return;
+    const figure = (e.target as Element).closest<HTMLElement>('[data-mark]');
+    const id = figure?.dataset.mark;
+    // The line of the global score opens its map
+    if (!id || id === 'global') return;
     e.preventDefault();
     e.stopPropagation();
     toggleMark(id, display === 'value');
@@ -179,10 +186,18 @@ export const CountryPanel = memo(function CountryPanel({
     const only = rows.length === 1 ? markMember(rows[0]!) : null;
     if (rows.length > 1) onFigureSelect(mixId(rows), null);
     else onFigureSelect(only?.domain.id ?? null, only?.indicator?.id ?? null);
+    // On a phone, the panel can hide the map: it makes room, and brings the row back in view
+    if (!panelSize?.showMap?.()) return;
+    touched.current = null;
+    setTimeout(() => {
+      const box = scroller.current;
+      if (!box) return;
+      const [outer, inner] = [box.getBoundingClientRect(), figure.getBoundingClientRect()];
+      box.scrollBy({ top: inner.top - outer.top - (outer.height - inner.height) / 2, behavior: 'smooth' });
+    }, SHEET_MOVE_MS);
   };
 
   // A shared link opens on its first circled row, when nothing is circled at the top of the panel
-  const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (linkMarks.length === 0 || !linkMarks.every(isRowMark)) return;
     const reveal = () => {
@@ -225,22 +240,7 @@ export const CountryPanel = memo(function CountryPanel({
         : pastYear !== null || playing ? <Rolling value={year} format={wholeYear} className="tabular-nums" />
         : ui('latestFigures', locale)}
       icon={<Flag code={countryCode} className="w-[30px] h-[21px] rounded-[3px]" />}
-      action={
-        <span className="flex gap-1">
-          {aggregate && (
-            <button
-              onClick={() => setPenOn((isOn) => !isOn)}
-              aria-pressed={isPenOn}
-              aria-label={ui('markFigure', locale)}
-              title={ui('markFigure', locale)}
-              className={cn('w-[28px] h-[28px] flex items-center justify-center rounded-md transition-colors', isPenOn ? 'bg-pen text-white' : 'text-text-muted hover:text-text-primary hover:bg-elevated')}
-            >
-              <Pencil size={16} aria-hidden="true" />
-            </button>
-          )}
-          <FavoriteButton geoCode={countryCode} geoName={countryName} locale={locale} size={18} className="w-[28px] h-[28px] rounded-md hover:bg-elevated" />
-        </span>
-      }
+      action={<FavoriteButton geoCode={countryCode} geoName={countryName} locale={locale} size={18} className="w-[28px] h-[28px] rounded-md hover:bg-elevated" />}
       onClose={onClose}
       locale={locale}
     />
@@ -328,11 +328,10 @@ export const CountryPanel = memo(function CountryPanel({
     <MarksContext.Provider value={marking}>
     <aside className="flex flex-col flex-1 overflow-hidden" aria-label={countryName}>
       {header}
-      {isPenOn && <p role="status" className="px-4 py-2 text-xs text-text-secondary border-b border-border-subtle">{ui('markHint', locale)}</p>}
 
       <div
         ref={scroller}
-        className={cn('flex-1 overflow-y-auto', isPenOn && 'pen-on')}
+        className="flex-1 overflow-y-auto"
         onClickCapture={(e) => { hold(e); circle(e); }}
         onKeyDownCapture={(e) => { if (e.key === 'Enter' || e.key === ' ') circle(e); }}
       >
@@ -516,9 +515,8 @@ export const CountryPanel = memo(function CountryPanel({
                       ) : (
                         <button
                           data-mark={domainMark(definition.id)}
-                          onClick={() => onFigureSelect(definition.id, null)}
                           disabled={domainScore === undefined}
-                          aria-pressed={isActive && activeIndicatorId === null}
+                          aria-pressed={marks.includes(domainMark(definition.id))}
                           aria-label={`${ui('showOnMap', locale)}${localeInfo(locale).colon}${t(definition.label, locale)}`}
                           className="relative flex items-center gap-2 flex-shrink-0 h-full"
                         >
@@ -563,16 +561,15 @@ export const CountryPanel = memo(function CountryPanel({
                           const hasFigure = rawValue !== undefined;
 
                           return (
-                            <button
+                            <div
                               key={ind.id}
                               data-row
-                              data-mark={indicatorMark(ind.id)}
                               className={cn(
-                                'flex items-start gap-2 w-full ps-4 pe-3 py-1.5 text-start text-xs transition-colors duration-100 hover:bg-elevated',
+                                'flex items-stretch gap-2 pe-3 text-xs transition-colors duration-100 hover:bg-elevated',
                                 isIndActive && 'bg-elevated'
                               )}
-                              onClick={() => onFigureSelect(definition.id, ind.id)}
                             >
+                              <button onClick={() => onFigureSelect(definition.id, ind.id)} className="flex items-start gap-2 flex-1 min-w-0 ps-4 py-1.5 text-start">
                               <span className="relative w-[15px] flex justify-center pt-[5px] flex-shrink-0">
                                 <span className={cn('w-[7px] h-[7px] rounded-[2px] transition duration-300 motion-reduce:transition-none', isCup(indPlace) && 'opacity-0')} style={{ backgroundColor: getScoreColor(indScore) }} aria-hidden="true" />
                                 <PlaceIcon place={indPlace} size={16} className="!absolute top-0" locale={locale} />
@@ -581,9 +578,14 @@ export const CountryPanel = memo(function CountryPanel({
                                 {t(ind.label, locale)}
                                 {(ind.weight === 0 || definition.inGlobalScore === false) && <span className="text-2xs text-text-muted"> · {ui('notScored', locale)}</span>}
                               </span>
-                              <span className={cn('relative text-end flex-shrink-0 tabular-nums', keepsPlace ? 'w-[45%]' : 'max-w-[45%]')}>
+                              </button>
+                              <button
+                                data-mark={indicatorMark(ind.id)}
+                                disabled={!hasFigure}
+                                aria-pressed={marks.includes(indicatorMark(ind.id))}
+                                className={cn('relative py-1.5 text-end flex-shrink-0 tabular-nums', keepsPlace ? 'w-[45%]' : 'max-w-[45%]')}>
                                 {!hasFigure && (
-                                  <span className={cn('text-2xs text-text-muted', keepsPlace && 'absolute end-0 top-0')}>{keepsPlace ? '–' : missing}</span>
+                                  <span className={cn('text-2xs text-text-muted', keepsPlace && 'absolute end-0 top-1.5')}>{keepsPlace ? '–' : missing}</span>
                                 )}
                                 {(keepsPlace || hasFigure) && (
                                   <span className={cn('block', whenShown(hasFigure))} title={hasFigure ? undefined : missing}>
@@ -606,13 +608,13 @@ export const CountryPanel = memo(function CountryPanel({
                                     </span>
                                   </span>
                                 )}
-                              </span>
-                              <TrendBadge
+                              </button>
+                              <span className="py-1.5 flex-shrink-0"><TrendBadge
                                 trend={(pastYear === null && !playing && aggregate.indicatorTrends[ind.id]) || 'nodata'}
                                 locale={locale}
                                 since={previous && `${formatValue(previous.value, locale)} (${formatPeriod(previous.period, locale)})`}
-                              />
-                            </button>
+                              /></span>
+                            </div>
                           );
                         })}
                       </div>
