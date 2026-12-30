@@ -114,11 +114,10 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
       ctx.beginPath();
       ctx.moveTo(place[0], TRACE_Y);
       ctx.lineTo(place[1] + 0.01, TRACE_Y);
-      if (trace === selected) {
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = TRACE_PX + 6;
-        ctx.stroke();
-      }
+      // The dark edge parts it from the one before
+      ctx.strokeStyle = trace === selected ? '#FFFFFF' : '#0B1219';
+      ctx.lineWidth = TRACE_PX + (trace === selected ? 6 : 3);
+      ctx.stroke();
       ctx.strokeStyle = TRACE_COLOR;
       ctx.lineWidth = trace === selected ? TRACE_PX + 2 : TRACE_PX;
       ctx.stroke();
@@ -220,8 +219,9 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
     const near = recorder.traces.flatMap((trace) => {
       const place = placeOf(trace, width);
       const away = place ? Math.max(place[0] - x, x - place[1], 0) : Infinity;
-      return away <= TRACE_REACH ? [{ trace, away }] : [];
-    }).sort((a, b) => a.away - b.away || (a.trace.to - a.trace.from) - (b.trace.to - b.trace.from));
+      // A choice is the smaller one, and the harder one to hit
+      return away <= TRACE_REACH ? [{ trace, away: trace.choice !== undefined ? away - TRACE_REACH / 2 : away }] : [];
+    }).sort((a, b) => a.away - b.away);
     recorder.select(near[near.findIndex(({ trace }) => trace === recorder.selected()) + 1]?.trace ?? null);
   };
   const onRelease = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -264,7 +264,7 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
         <canvas ref={canvasRef} className="block w-full" style={{ height: DIAL_HEIGHT }} />
       </div>
 
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center">
         <span className="flex justify-end pe-2.5">{children}</span>
         <span
           {...hold}

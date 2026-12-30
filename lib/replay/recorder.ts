@@ -179,7 +179,7 @@ export class Recorder {
 
   /** Takes out what is selected. `nav`: the view on the screen. */
   erase(nav: NavState): Shown | null {
-    const { picked, kept, pose, frame } = this;
+    const { picked, kept } = this;
     if (!picked || !kept || this.state === 'playing') return null;
     const { stacks, keys } = kept.replay;
     const replay = without(kept.replay, picked);
@@ -190,7 +190,7 @@ export class Recorder {
       nav: !showsSame(was.nav, is.nav) && showsSame(was.nav, nav) ? is.nav : null,
       place: isPlaceOther ? { pose: stands, frame: is.frame } : null,
     };
-    this.undoing = { kept, shown: { nav: shown.nav && nav, place: shown.place && pose && frame && { pose, frame } } };
+    this.undoing = { kept, shown: { nav: shown.nav && nav, place: (shown.nav || shown.place) && this.place } };
     const years = Math.ceil(stands.year) - replay.stacks[0]!.year;
     const hash = encodeReplay({ stacks: replay.stacks, positions: Array.from({ length: years + 1 }, (_, i) => poseAt(replay.keys, replay.stacks[0]!.year + i)) });
     const read = decodeReplay(hash);

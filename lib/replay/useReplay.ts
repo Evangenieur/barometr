@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadArchive } from '@/lib/history';
 import { readNav } from '@/lib/mapMemory';
+import { restingBearing } from '@/lib/orientation';
 import { currentAngle, openingView } from '@/lib/mapView';
 import { addressReplay, dropReplay, holdAddress } from '@/lib/replay/address';
 import { poseAt } from '@/lib/replay/path';
@@ -115,7 +116,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
       handsRef.current.changeNav((now) => ({ ...next, year: isOther ? timeline.frames[index]!.year : now.year }));
     }
     const from = recorder.place;
-    const to = shown.place;
+    const to = shown.place && { ...shown.place, pose: { ...shown.place.pose, bearing: restingBearing(shown.place.pose.bearing, true) } };
     if (!from || !to) return;
     const since = performance.now();
     const isBrief = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
