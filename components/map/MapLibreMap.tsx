@@ -216,13 +216,16 @@ export function MapLibreMap({
 
     // Only once the visitor has moved the map, or came by a link that places it
     let isPlaced = false;
-    map.on('movestart', (e) => {
-      if ('originalEvent' in e && e.originalEvent) {
-        isPlaced = true;
-        opening.current = null;
-      }
-    });
-    map.on('moveend', () => {
+    const place = () => {
+      isPlaced = true;
+      opening.current = null;
+    };
+    const placeByGesture = (e: object) => { if ('originalEvent' in e && e.originalEvent) place(); };
+    // The library does not always say that a move comes from the wheel
+    map.on('wheel', place);
+    map.on('movestart', placeByGesture);
+    map.on('moveend', (e) => {
+      placeByGesture(e);
       if (opening.current || !(isPlaced || currentView())) return;
       keepView(visibleBounds(map));
     });
