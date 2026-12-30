@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * Figures that turn from one year to the next. They are written straight to the page at each screen
- * refresh, all by the same loop: React only says where to go, and how long it takes.
+ * Figures that turn from one year to the next. They are written straight to the page, all by the
+ * same loop: React only says where to go, and how long it takes.
  * What shows on the way is not a published figure; every turn ends on one.
  */
 import { createContext, useContext, useLayoutEffect, useRef } from 'react';
@@ -26,12 +26,18 @@ interface Turn {
 
 const turns = new Set<Turn>();
 let loop = 0;
+/** Digits are written every other refresh: no eye reads them faster, and the page is laid out half as often */
+const WRITE_MS = 30;
+let writtenAt = 0;
 
 function run(now: number) {
+  const isWriting = now - writtenAt >= WRITE_MS;
+  if (isWriting) writtenAt = now;
   for (const turn of turns) {
     const { from, to, startedAt, motion, write } = turn;
     const t = Math.min(1, Math.max(0, now - startedAt) / motion.ms);
     if (t === 1) turns.delete(turn);
+    else if (!isWriting) continue;
     write(t === 1 ? to : from + (to - from) * (motion.playing ? t : 1 - (1 - t) ** 3), t === 1 && !motion.playing);
   }
   loop = turns.size > 0 ? requestAnimationFrame(run) : 0;
