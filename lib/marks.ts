@@ -11,8 +11,7 @@ export const indicatorMark = (id: string) => `i-${id}`;
 /** Rows of the panel, as opposed to the figures at its top */
 export const isRowMark = (mark: string) => /^[di]-/.test(mark);
 
-/** What stays circled when the map shows something else: the figures at the top are no longer the same.
-    These are also the ones that enter the average of several. */
+/** The ones that enter the average of several: what they show does not depend on the view, unlike the figures at the top of the panel */
 export const marksOfCountry = (marks: string[]) => marks.filter((mark) => isRowMark(mark) || mark === 'global');
 
 export const MIX_PREFIX = 'mix-';

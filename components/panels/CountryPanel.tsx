@@ -20,7 +20,7 @@ import { AGGREGATE_DATA, computeGlobalStats, getCountryRank, isWholeSeries } fro
 import { getOutlook, getOutlookRow, getOutlookYear, outlookDomainId, OUTLOOK_YEARS } from '@/lib/outlook';
 import { GLOBAL_PAST, loadArchive } from '@/lib/history';
 import { useNavigation } from '@/lib/context/NavigationContext';
-import { circlesRank, domainMark, indicatorMark, isRowMark, markOfView, marksOfCountry } from '@/lib/marks';
+import { domainMark, indicatorMark, isRowMark, markOfView, marksOfCountry } from '@/lib/marks';
 import { markMember, mixId } from '@/lib/mix';
 import { MotionContext } from '@/lib/motion';
 import { placeOf, rankColor } from '@/lib/standing';
@@ -200,14 +200,17 @@ export const CountryPanel = memo(function CountryPanel({
     const showsValues = display === 'value';
     const members = marksOfCountry(marks);
     if (marksOfCountry([id]).length === 0) {
-      // At the top of the panel. Already circled while the map shows the other scale: it takes the map back first.
-      const viewMark = markOfView(activeDomainId, activeIndicatorId);
-      const decides = circlesRank(marks, showsValues, viewMark) === (id === 'rank');
-      setMarks(isOn && decides ? others : [...others, id], showsValues);
+      // At the top of the panel, the map has one scale at a time: the rank takes the circles of the score and the value off, and the reverse
+      const sameScale = others.filter((m) => marksOfCountry([m]).length > 0 || (m === 'rank') === (id === 'rank'));
+      setMarks(isOn ? others : [...sameScale, id], showsValues);
     } else {
       // Figures circled at the top enter the average: their row takes the circle over
       const own = markOfView(activeDomainId, activeIndicatorId);
-      if (members.length < marks.length && own !== null && own !== id && !members.includes(own)) members.push(own);
+      if (members.length < marks.length && own !== null && own !== id && !members.includes(own)) {
+        members.push(own);
+        // Its row can be folded away
+        setExpandedDomains((open) => new Set([...open, ...getDomainsWith([own])]));
+      }
       const next = isOn ? members.filter((m) => m !== id) : [...members, id];
       const only = next.length === 1 ? markMember(next[0]!) : null;
       if (next.length > 1) onFigureSelect(mixId(next), null);
@@ -434,7 +437,7 @@ export const CountryPanel = memo(function CountryPanel({
               </div>
               {/* For the same year as the view */}
               <button
-                onClick={() => onFigureSelect(null, null)}
+                data-mark="global"
                 className="flex items-baseline justify-between gap-2 w-full mt-3 pt-2.5 border-t border-border-subtle text-start text-xs text-text-muted hover:text-text-secondary tabular-nums transition-colors"
               >
                 <span className="min-w-0 truncate">
@@ -619,7 +622,11 @@ export const CountryPanel = memo(function CountryPanel({
                                 isIndActive && 'bg-elevated'
                               )}
                             >
-                              <button onClick={() => onFigureSelect(definition.id, ind.id)} className="flex items-start gap-2 flex-1 min-w-0 ps-4 py-1.5 text-start">
+                              {/* The whole row takes the tap, as its figure does */}
+                              <button
+                                data-mark={hasFigure ? indicatorMark(ind.id) : undefined}
+                                onClick={() => onFigureSelect(definition.id, ind.id)}
+                                className="flex items-start gap-2 flex-1 min-w-0 ps-4 py-1.5 text-start">
                               <span className="relative w-[15px] flex justify-center pt-[5px] flex-shrink-0">
                                 <span className="w-[7px] h-[7px] rounded-[2px]" style={{ backgroundColor: getScoreColor(indScore) }} aria-hidden="true" />
                               </span>
