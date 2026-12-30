@@ -27,7 +27,9 @@ import { getSeriesInfo } from '@/lib/history';
 import { useTimeline } from '@/lib/useTimeline';
 import type { OutlookYear } from '@/lib/outlook';
 import { Trophy } from 'lucide-react';
+import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { cn } from '@/lib/utils/cn';
+import { countryName } from '@/lib/utils/countries';
 import { t, ui } from '@/lib/utils/i18n';
 
 // ─── Inner app (uses NavigationContext) ───────────────────────────────────────
@@ -133,7 +135,7 @@ function MapAppInner() {
   const shownFrame = panelFrame ?? timeline?.frames[timeline.frames.length - 1];
   const rankingNote = !shownFrame ? undefined
     : nav.indicatorId === null ? (panelFrame ? ui('completeOnly', locale) : undefined)
-    : shownFrame.older > 0 ? `${ui('including', locale)} ${shownFrame.older} ${ui('olderFigure', locale)}`
+    : shownFrame.older > 0 ? ui('nOlderFigures', locale, { n: shownFrame.older })
     : undefined;
 
   const pastYears = useMemo(() => {
@@ -288,11 +290,11 @@ function MapAppInner() {
     </>
   );
 
-  const countryPanel = nav.countryCode !== null && nav.countryName !== null && (
+  const countryPanel = nav.countryCode !== null && (
     <CountryPanel
       key={nav.countryCode}
       countryCode={nav.countryCode}
-      countryName={nav.countryName}
+      countryName={countryName(nav.countryCode, nav.countryName ?? nav.countryCode, locale)}
       activeDomainId={nav.domainId}
       activeIndicatorId={nav.indicatorId}
       year={timeline ? panelFrame?.year ?? timeline.frames[timeline.frames.length - 1]!.year : null}
@@ -317,7 +319,7 @@ function MapAppInner() {
 
       <div className="flex flex-1 min-h-0 relative">
         {/* Left sidebar — hidden on mobile */}
-        <div className="hidden md:flex w-[264px] flex-shrink-0 z-10 pt-12 bg-surface border-r border-border-subtle">
+        <div className="hidden md:flex w-[264px] flex-shrink-0 z-10 pt-12 bg-surface border-e border-border-subtle">
           <DomainSidebar
             activeDomainId={nav.domainId}
             activeIndicatorId={nav.indicatorId}
@@ -362,7 +364,7 @@ function MapAppInner() {
                   />
                 </div>
                 {/* The source ends on the line of the legend's figures */}
-                <div className="flex flex-col items-end gap-2 min-w-0 pr-4">
+                <div className="flex flex-col items-end gap-2 min-w-0 pe-4">
                   <button
                     className={cn(mapButton, 'lg:hidden pointer-events-auto')}
                     onClick={() => setMobileStatsOpen(true)}
@@ -379,7 +381,7 @@ function MapAppInner() {
           {/* Reopens the right panel once closed (desktop) */}
           {rightPanel === null && (
             <button
-              className={cn(mapButton, 'hidden lg:flex absolute top-4 right-4 z-10')}
+              className={cn(mapButton, 'hidden lg:flex absolute top-4 end-4 z-10')}
               onClick={() => setRightPanel('stats')}
               aria-label={ui('fullRanking', locale)}
               title={ui('fullRanking', locale)}
@@ -395,7 +397,7 @@ function MapAppInner() {
             </MobileSheet>
           )}
           {sheet === 'country' && (
-            <MobileSheet key="country" label={nav.countryName ?? ''} locale={locale}>
+            <MobileSheet key="country" label={countryName(nav.countryCode ?? '', nav.countryName ?? '', locale)} locale={locale}>
               {countryPanel}
             </MobileSheet>
           )}
@@ -403,7 +405,7 @@ function MapAppInner() {
 
         {/* Right panel — single slot, same width */}
         {isDesktop && rightPanel !== null && (
-          <div className="hidden lg:flex flex-col w-[344px] flex-shrink-0 bg-surface border-l border-border-subtle z-10">
+          <div className="hidden lg:flex flex-col w-[344px] flex-shrink-0 bg-surface border-s border-border-subtle z-10">
             {rightPanel === 'stats' && renderStats(() => setRightPanel(null))}
 
             {rightPanel === 'country' && countryPanel}
@@ -414,7 +416,7 @@ function MapAppInner() {
         {isMobileSidebarOpen && (
           <>
           <div className="md:hidden absolute inset-x-0 top-0 bottom-[calc(-1*var(--map-under))] z-30 bg-black/50" onClick={() => setMobileSidebarOpen(false)} aria-hidden="true" />
-          <nav id={MENU_ID} ref={menuRef} tabIndex={-1} aria-label={ui('domains', locale)} className="md:hidden outline-none absolute top-0 bottom-[calc(-1*var(--map-under))] left-0 z-40 w-[300px] max-w-[85vw] pt-12 pb-[calc(var(--map-under)+max(0px,var(--bottom-clear)))] bg-surface border-r border-border-default animate-slide-in-left flex flex-col">
+          <nav id={MENU_ID} ref={menuRef} tabIndex={-1} aria-label={ui('domains', locale)} className="md:hidden outline-none absolute top-0 bottom-[calc(-1*var(--map-under))] start-0 z-40 w-[300px] max-w-[85vw] pt-12 pb-[calc(var(--map-under)+max(0px,var(--bottom-clear)))] bg-surface border-e border-border-default animate-slide-in-left rtl:animate-slide-in-right flex flex-col">
             <DomainSidebar
               activeDomainId={nav.domainId}
               activeIndicatorId={nav.indicatorId}
@@ -434,5 +436,12 @@ function MapAppInner() {
 // ─── Public export ────────────────────────────────────────────────────────────
 
 export default function MapApp() {
-  return <MapAppInner />;
+  const { isReady } = useNavigation();
+  return (
+    <>
+      {/* Hides the first language while the one of the address downloads */}
+      {!isReady && <LoadingScreen className="fixed inset-0 z-[300]" />}
+      <MapAppInner />
+    </>
+  );
 }

@@ -4,6 +4,7 @@ import { memo, useEffect, useState } from 'react';
 import { DomainIcon } from '@/components/ui/DomainIcon';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { Flag } from '@/components/ui/Flag';
+import { RankText } from '@/components/ui/RankText';
 import { ScoreBar } from '@/components/ui/ScoreBar';
 import { ScoreDial } from '@/components/ui/ScoreDial';
 import { TrendBadge } from '@/components/ui/TrendBadge';
@@ -15,7 +16,7 @@ import { getOutlook, getOutlookRow, getOutlookYear, outlookDomainId, OUTLOOK_YEA
 import { loadArchive } from '@/lib/history';
 import { getScoreColor } from '@/lib/scoring';
 import { t, ui } from '@/lib/utils/i18n';
-import { formatChange, formatHeadline, formatPeriod, formatValue, ordinalSuffix } from '@/lib/utils/format';
+import { formatChange, formatHeadline, formatPeriod, formatValue, hasRaisedOrdinals, ordinalSuffix } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
 import type { Archive } from '@/lib/history';
 import type { Locale } from '@/lib/domains/types';
@@ -32,13 +33,13 @@ interface RankProps {
 /** '25e/170' */
 function Rank({ position: { rank, total }, locale }: RankProps) {
   return (
-    <>
-      <span className="font-semibold text-text-primary">{rank}<sup>{ordinalSuffix(rank, locale)}</sup></span>
+    <span dir="ltr">
+      <span className="font-semibold text-text-primary">{rank}{hasRaisedOrdinals(locale) && <sup>{ordinalSuffix(rank, locale)}</sup>}</span>
       {/* Fixed width: the slashes line up from one row to the next */}
-      <span className="inline-block w-[26px] text-left text-2xs font-normal text-text-secondary">
+      <span className="inline-block w-[26px] text-start text-2xs font-normal text-text-secondary">
         <span aria-hidden="true">/</span><span className="sr-only"> {ui('of', locale)} </span>{total}
       </span>
-    </>
+    </span>
   );
 }
 
@@ -143,7 +144,7 @@ export const CountryPanel = memo(function CountryPanel({
   /** Figures of the year on the dial: undefined for the latest ones, null when there are none */
   const pastDomain = (id: string) => (pastYear === null ? undefined : archive?.domain(id, pastYear) ?? null);
   const pastIndicator = (id: string) => (pastYear === null ? undefined : archive?.indicator(id, pastYear) ?? null);
-  const missing = archive ? `${ui('noFigureIn', locale)} ${pastYear}` : ui(failed ? 'historyError' : 'loading', locale);
+  const missing = archive ? ui('noFigureIn', locale, { year: pastYear ?? '' }) : ui(failed ? 'historyError' : 'loading', locale);
 
   // The panel opens on what the map shows, for the year it shows; the global score comes after it
   const activeView = (() => {
@@ -191,7 +192,7 @@ export const CountryPanel = memo(function CountryPanel({
       position: past === null ? null : getCountryRank(countryCode, definition.id, indicator?.id ?? null, past),
       period: period && `${formatPeriod(period, locale)}${isProvisional ? ` · ${ui('provisional', locale)}` : ''}`,
       change: before && current !== undefined
-        ? `${change ? `${change} ${ui('changeFrom', locale)}` : ui('unchangedFrom', locale)} ${formatPeriod(before.period, locale)}`
+        ? ui(change ? 'changeFrom' : 'unchangedFrom', locale, { change: change ?? '', period: formatPeriod(before.period, locale) })
         : null,
       empty: score !== -1 ? null
         : pastYear !== null ? missing
@@ -220,12 +221,11 @@ export const CountryPanel = memo(function CountryPanel({
                   )}
                   {activeView.position && (
                     <p className="text-sm">
-                      <span className="font-semibold text-text-primary">{activeView.position.rank}<sup>{ordinalSuffix(activeView.position.rank, locale)}</sup></span>
-                      {' '}{ui('of', locale)} {activeView.position.total} {ui('countries', locale)}
+                      <RankText {...activeView.position} rankClassName="font-semibold text-text-primary" locale={locale} />
                     </p>
                   )}
                   {activeView.change && <p>{activeView.change}</p>}
-                  {activeView.period && <p className="text-text-muted">{ui('data', locale)} {activeView.period}</p>}
+                  {activeView.period && <p className="text-text-muted">{ui('dataYears', locale, { years: activeView.period })}</p>}
                 </div>
                 {activeView.score !== -1 && <div className="flex-shrink-0"><ScoreDial score={activeView.score} locale={locale} compact glide={glide} /></div>}
               </div>
@@ -233,8 +233,10 @@ export const CountryPanel = memo(function CountryPanel({
               <p className="flex items-baseline justify-between gap-2 mt-3 pt-2.5 border-t border-border-subtle text-xs text-text-muted tabular-nums">
                 <span>{ui('globalScore', locale)}{pastYear !== null && ` · ${ui('latestFigures', locale)}`}</span>
                 <span className="flex-shrink-0">
-                  <span className="font-semibold text-text-secondary">{aggregate.globalScore === -1 ? '–' : aggregate.globalScore}</span>/100
-                  {position && <> · {position.rank}<sup>{ordinalSuffix(position.rank, locale)}</sup> {ui('of', locale)} {position.total}</>}
+                  <span dir="ltr"><span className="font-semibold text-text-secondary">{aggregate.globalScore === -1 ? '–' : aggregate.globalScore}</span>/100</span>
+                  {position && (hasRaisedOrdinals(locale)
+                    ? <> · {position.rank}<sup>{ordinalSuffix(position.rank, locale)}</sup> {ui('of', locale)} {position.total}</>
+                    : <> · {ui('rank', locale)} <span dir="ltr">{position.rank}/{position.total}</span></>)}
                 </span>
               </p>
             </div>
@@ -247,7 +249,7 @@ export const CountryPanel = memo(function CountryPanel({
               />
               {position && (
                 <p className="text-center text-xs text-text-muted mt-1 tabular-nums">
-                  {position.rank}<sup>{ordinalSuffix(position.rank, locale)}</sup> {ui('of', locale)} {position.total} {ui('countriesRanked', locale)}
+                  <RankText {...position} label="rankOfRanked" locale={locale} />
                 </p>
               )}
             </>
@@ -297,7 +299,7 @@ export const CountryPanel = memo(function CountryPanel({
                     <button
                       onClick={() => toggleDomain(definition.id)}
                       className={cn(
-                        'flex items-center gap-2 w-full h-[34px] pl-4 pr-3 text-left text-sm transition-colors duration-100 hover:bg-elevated hover:text-text-primary',
+                        'flex items-center gap-2 w-full h-[34px] ps-4 pe-3 text-start text-sm transition-colors duration-100 hover:bg-elevated hover:text-text-primary',
                         isActive || isExpanded ? 'text-text-primary' : 'text-text-secondary'
                       )}
                       aria-expanded={isExpanded}
@@ -310,7 +312,7 @@ export const CountryPanel = memo(function CountryPanel({
                       ) : (
                         <>
                           <ScoreBar score={domainScore} className={cn('flex-shrink-0', domainPosition ? 'w-[28px]' : 'w-[48px]')} />
-                          <span className={cn('text-right font-semibold text-text-primary tabular-nums flex-shrink-0', domainPosition ? 'w-[62px]' : 'w-[24px]')}>
+                          <span className={cn('text-end font-semibold text-text-primary tabular-nums flex-shrink-0', domainPosition ? 'w-[62px]' : 'w-[24px]')}>
                             {domainPosition ? <Rank position={domainPosition} locale={locale} /> : domainScore}
                           </span>
                         </>
@@ -335,7 +337,7 @@ export const CountryPanel = memo(function CountryPanel({
                             <button
                               key={ind.id}
                               className={cn(
-                                'flex items-start gap-2 w-full pl-4 pr-3 py-1.5 text-left text-xs transition-colors duration-100 hover:bg-elevated',
+                                'flex items-start gap-2 w-full ps-4 pe-3 py-1.5 text-start text-xs transition-colors duration-100 hover:bg-elevated',
                                 isIndActive && 'bg-elevated'
                               )}
                               onClick={() => onIndicatorSelect?.(definition.id, ind.id)}
@@ -347,7 +349,7 @@ export const CountryPanel = memo(function CountryPanel({
                                 {t(ind.label, locale)}
                                 {(ind.weight === 0 || definition.inGlobalScore === false) && <span className="text-2xs text-text-muted"> · {ui('notScored', locale)}</span>}
                               </span>
-                              <span className="text-right flex-shrink-0 max-w-[45%] tabular-nums">
+                              <span className="text-end flex-shrink-0 max-w-[45%] tabular-nums">
                                 {rawValue === undefined ? (
                                   <span className="text-2xs text-text-muted">{missing}</span>
                                 ) : indPosition ? (
@@ -385,7 +387,7 @@ export const CountryPanel = memo(function CountryPanel({
 
         {pastYear === null && (
           <p className="px-4 py-3 text-xs text-text-muted">
-            {ui('data', locale)} {Math.min(...years)}–{Math.max(...years)}
+            {ui('dataYears', locale, { years: `${Math.min(...years)}–${Math.max(...years)}` })}
           </p>
         )}
       </div>

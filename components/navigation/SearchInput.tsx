@@ -9,7 +9,10 @@ import { ui } from '@/lib/utils/i18n';
 
 interface Country {
   geoCode: string;
+  /** In English, as in the data */
   geoName: string;
+  /** In the page's language */
+  name: string;
 }
 
 interface SearchInputProps {
@@ -18,11 +21,15 @@ interface SearchInputProps {
   placeholder?: string;
 }
 
+/** Without accents, nor the Arabic letters that people type one for the other */
 function normalize(str: string): string {
   return str
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
+    .replace(/[\u0300-\u036f\u064b-\u0655]/g, '')
+    .replace(/[\u0649\u06cc]/g, '\u064a')
+    .replace(/\u06a9/g, '\u0643')
+    .replace(/[\u06c1\u0629]/g, '\u0647');
 }
 
 export function SearchInput({ countries, onSelect, placeholder }: SearchInputProps) {
@@ -35,7 +42,7 @@ export function SearchInput({ countries, onSelect, placeholder }: SearchInputPro
 
   const filtered = query.trim().length > 0
     ? countries
-        .filter((c) => normalize(c.geoName).includes(normalize(query)))
+        .filter((c) => [c.name, c.geoName].some((name) => normalize(name).includes(normalize(query.trim()))))
         .slice(0, 6)
     : [];
 
@@ -92,7 +99,7 @@ export function SearchInput({ countries, onSelect, placeholder }: SearchInputPro
       <div className="relative">
         <Search
           size={15}
-          className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
+          className="absolute start-2.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
           aria-hidden="true"
         />
         <input
@@ -103,7 +110,7 @@ export function SearchInput({ countries, onSelect, placeholder }: SearchInputPro
           onKeyDown={handleKeyDown}
           placeholder={placeholder ?? ui('searchPlaceholder', locale)}
           className={cn(
-            'w-full pl-8 pr-8 py-2 rounded-md text-sm',
+            'w-full ps-8 pe-8 py-2 rounded-md text-sm',
             'bg-base border border-border-default',
             'text-text-primary placeholder:text-text-muted',
             'focus:outline-none focus:border-border-accent focus:ring-1 focus:ring-accent-blue/30',
@@ -118,7 +125,7 @@ export function SearchInput({ countries, onSelect, placeholder }: SearchInputPro
         {query && (
           <button
             onClick={() => { setQuery(''); setOpen(false); inputRef.current?.focus(); }}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary"
+            className="absolute end-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary"
             aria-label={ui('clear', locale)}
           >
             <X size={15} />
@@ -132,7 +139,7 @@ export function SearchInput({ countries, onSelect, placeholder }: SearchInputPro
           id="search-listbox"
           role="listbox"
           className={cn(
-            'absolute top-full left-0 right-0 mt-1 z-50',
+            'absolute top-full start-0 end-0 mt-1 z-50',
             'bg-overlay border border-border-default rounded-md shadow-lg',
             'overflow-hidden max-h-56 overflow-y-auto'
           )}
@@ -156,16 +163,16 @@ export function SearchInput({ countries, onSelect, placeholder }: SearchInputPro
               onMouseEnter={() => setActiveIndex(i)}
             >
               <Flag code={country.geoCode} />
-              <span>{country.geoName}</span>
-              <span className="ml-auto text-2xs text-text-muted">{country.geoCode}</span>
+              <span>{country.name}</span>
+              <span className="ms-auto text-2xs text-text-muted">{country.geoCode}</span>
             </li>
           ))}
         </ul>
       )}
 
       {open && query.trim().length > 0 && filtered.length === 0 && (
-        <div className="absolute top-full left-0 right-0 mt-1 z-50 bg-overlay border border-border-default rounded-md shadow-lg px-3 py-2 text-sm text-text-muted">
-          {ui('noResults', locale)} «&nbsp;{query}&nbsp;»
+        <div className="absolute top-full start-0 end-0 mt-1 z-50 bg-overlay border border-border-default rounded-md shadow-lg px-3 py-2 text-sm text-text-muted">
+          {ui('noResults', locale, { query })}
         </div>
       )}
     </div>

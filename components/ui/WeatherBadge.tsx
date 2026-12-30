@@ -1,5 +1,6 @@
 import { getWeatherBand, WEATHER_CONFIG } from '@/lib/scoring';
 import { WeatherIcon } from '@/components/ui/WeatherIcon';
+import { t } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
 import { cn } from '@/lib/utils/cn';
 
@@ -16,7 +17,7 @@ export function WeatherBadge({ score, size = 'sm', locale, className }: WeatherB
   return (
     <span className={cn('inline-flex items-center gap-1.5 text-text-primary', size === 'sm' ? 'text-xs' : 'text-sm font-medium', className)}>
       <WeatherIcon band={band} size={size === 'sm' ? 18 : 22} />
-      {WEATHER_CONFIG[band].label[locale]}
+      {t(WEATHER_CONFIG[band].label, locale)}
     </span>
   );
 }

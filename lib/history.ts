@@ -12,6 +12,7 @@ import historyIndex from '@/lib/data/history-index.json';
 import { AGGREGATE_DATA } from '@/lib/aggregate';
 import { computeScore } from '@/lib/scoring';
 import { getAllDomains, getDomain, getDomainForIndicator } from '@/lib/domains/registry';
+import { t } from '@/lib/utils/i18n';
 import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
@@ -50,7 +51,7 @@ export function getSeriesInfo(indicatorId: string | null): SeriesInfo | undefine
   return indicatorId === null ? undefined : INDEX[indicatorId];
 }
 
-const SOURCE_NAMES: Record<string, Record<Exclude<Locale, 'fr'>, string>> = {
+const SOURCE_NAMES: Record<string, Record<'en' | 'es', string>> = {
   'Banque mondiale':       { en: 'World Bank',       es: 'Banco Mundial'       },
   'Banque mondiale (WGI)': { en: 'World Bank (WGI)', es: 'Banco Mundial (WGI)' },
   FMI:                     { en: 'IMF',              es: 'FMI'                 },
@@ -63,9 +64,11 @@ const SOURCE_NAMES: Record<string, Record<Exclude<Locale, 'fr'>, string>> = {
   UICN:                    { en: 'IUCN',             es: 'UICN'                },
 };
 
-export function sourceName(source: string, locale: Locale): string {
-  return locale === 'fr' ? source : SOURCE_NAMES[source]?.[locale] ?? source.replace(' et ', locale === 'es' ? ' y ' : ' and ');
+export function sourceRecord(source: string): Record<string, string> {
+  return { fr: source, ...(SOURCE_NAMES[source] ?? { en: source.replace(' et ', ' and '), es: source.replace(' et ', ' y ') }) };
 }
+
+export const sourceName = (source: string, locale: Locale): string => t(sourceRecord(source), locale);
 
 /** Indicators that make up the score of the view */
 function scoredIndicators(domainId: string): IndicatorDefinition[] {

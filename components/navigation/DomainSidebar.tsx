@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronDown, Globe, LineChart } from 'lucide-react';
 import { SearchInput } from '@/components/navigation/SearchInput';
 import { DomainIcon } from '@/components/ui/DomainIcon';
@@ -9,6 +9,7 @@ import { AGGREGATE_DATA } from '@/lib/aggregate';
 import { DEFAULT_OUTLOOK_YEAR, OUTLOOK_ROWS, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
 import { t, ui } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
+import { countryName } from '@/lib/utils/countries';
 import { cn } from '@/lib/utils/cn';
 
 interface DomainSidebarProps {
@@ -32,10 +33,12 @@ export function DomainSidebar({
   const domainsByGroup = getDomainsByGroup();
   const allDomains = getAllDomains();
 
-  const countries = AGGREGATE_DATA.map((a) => ({
-    geoCode: a.geoCode,
-    geoName: a.geoName,
-  })).sort((a, b) => a.geoName.localeCompare(b.geoName));
+  const countries = useMemo(
+    () => AGGREGATE_DATA
+      .map(({ geoCode, geoName }) => ({ geoCode, geoName, name: countryName(geoCode, geoName, locale) }))
+      .sort((a, b) => a.name.localeCompare(b.name, locale)),
+    [locale]
+  );
 
   const outlookYear = getOutlookYear(activeDomainId);
 
@@ -58,7 +61,7 @@ export function DomainSidebar({
     }
   };
 
-  const rowBase = 'flex items-center gap-2.5 w-full h-[34px] px-4 text-sm text-left transition-colors duration-100';
+  const rowBase = 'flex items-center gap-2.5 w-full h-[34px] px-4 text-sm text-start transition-colors duration-100';
   const rowIdle = 'text-text-secondary hover:bg-elevated hover:text-text-primary';
   const rowActive = 'bg-elevated text-text-primary font-medium';
 
@@ -100,7 +103,7 @@ export function DomainSidebar({
                   key={row}
                   onClick={() => onIndicatorSelect(isIndActive ? null : id)}
                   className={cn(
-                    'block w-full pl-[42px] pr-4 py-1.5 text-xs text-left transition-colors duration-100',
+                    'block w-full ps-[42px] pe-4 py-1.5 text-xs text-start transition-colors duration-100',
                     isIndActive ? 'text-accent-blue font-medium' : 'text-text-secondary hover:text-text-primary hover:bg-elevated'
                   )}
                   aria-pressed={isIndActive}
@@ -125,7 +128,7 @@ export function DomainSidebar({
                 aria-expanded={isExpanded}
               >
                 {getGroupLabel(group.id, locale)}
-                <ChevronDown size={13} className={cn('transition-transform', !isExpanded && '-rotate-90')} aria-hidden="true" />
+                <ChevronDown size={13} className={cn('transition-transform', !isExpanded && '-rotate-90 rtl:rotate-90')} aria-hidden="true" />
               </button>
 
               {isExpanded && domainsInGroup.map(({ definition }) => {
@@ -151,7 +154,7 @@ export function DomainSidebar({
                               key={ind.id}
                               onClick={() => onIndicatorSelect(isIndActive ? null : ind.id)}
                               className={cn(
-                                'block w-full pl-[42px] pr-4 py-1.5 text-xs text-left transition-colors duration-100',
+                                'block w-full ps-[42px] pe-4 py-1.5 text-xs text-start transition-colors duration-100',
                                 isIndActive
                                   ? 'text-accent-blue font-medium'
                                   : 'text-text-secondary hover:text-text-primary hover:bg-elevated'
@@ -173,7 +176,7 @@ export function DomainSidebar({
       </div>
 
       <p className="px-4 py-2.5 border-t border-border-subtle text-xs text-text-muted">
-        {allDomains.length} {ui('domains', locale).toLowerCase()} · {AGGREGATE_DATA.length} {ui('countries', locale)}
+        {ui('nDomains', locale, { n: allDomains.length })} · {ui('nCountries', locale, { n: AGGREGATE_DATA.length })}
       </p>
     </aside>
   );

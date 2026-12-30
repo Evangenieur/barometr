@@ -1,5 +1,6 @@
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { YearDial } from '@/components/map/YearDial';
+import { localeInfo } from '@/lib/i18n/locales';
 import { ui } from '@/lib/utils/i18n';
 import type { Timeline } from '@/lib/useTimeline';
 import type { Locale } from '@/lib/domains/types';

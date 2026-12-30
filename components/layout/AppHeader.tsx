@@ -1,14 +1,15 @@
 'use client';
 
-import { forwardRef, useState } from 'react';
+import { forwardRef } from 'react';
 import Link from 'next/link';
 import { ChevronDown, Share2, Info } from 'lucide-react';
 import { Toast } from '@/components/ui/Toast';
+import { useShareLink } from '@/lib/useShareLink';
 import { cn } from '@/lib/utils/cn';
 import { useNavigation } from '@/lib/context/NavigationContext';
 import { ui } from '@/lib/utils/i18n';
 import { BAND_COLORS } from '@/lib/scoring';
-import type { Locale } from '@/lib/domains/types';
+import { LOCALES, readLocale } from '@/lib/i18n/locales';
 
 interface AppHeaderProps {
   /** Current view, shown next to the logo on mobile */
@@ -33,26 +34,15 @@ function BarometrLogo() {
   );
 }
 
-const LOCALES: Array<{ id: Locale; name: string }> = [
-  { id: 'fr', name: 'Français' },
-  { id: 'en', name: 'English' },
-  { id: 'es', name: 'Español' },
-];
-
 export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function AppHeader(
   { view, isMenuOpen, onMenuToggle, onShareClick },
   menuButtonRef
 ) {
   const { locale, setLocale } = useNavigation();
-  const [showToast, setShowToast] = useState(false);
+  const { share, isCopied, dismiss } = useShareLink();
 
   const handleShare = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setShowToast(true);
-    } catch {
-      // fallback: select URL
-    }
+    await share();
     onShareClick?.();
   };
 
@@ -61,14 +51,14 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
   return (
     <>
       {/* No bar of its own: over the map on mobile, at the top of the menu from tablets up */}
-      <header className="map-ink absolute top-0 left-0 right-0 md:right-auto md:w-[264px] h-12 flex items-center pl-2 pr-1.5 md:pl-4 md:pr-2 z-[45] pointer-events-none">
+      <header className="map-ink absolute top-0 start-0 end-0 md:end-auto md:w-[264px] h-12 flex items-center ps-2 pe-1.5 md:ps-4 md:pe-2 z-[45] pointer-events-none">
         {/* Mobile: the logo and the name of the view open the menu */}
         <button
           ref={menuButtonRef}
           onClick={onMenuToggle}
           aria-expanded={isMenuOpen}
           aria-controls={MENU_ID}
-          className="pointer-events-auto md:hidden flex items-center gap-2 min-w-0 h-[44px] px-1.5 rounded-lg text-left transition-colors active:bg-white/10"
+          className="pointer-events-auto md:hidden flex items-center gap-2 min-w-0 h-[44px] px-1.5 rounded-lg text-start transition-colors active:bg-white/10"
         >
           <span className="flex-shrink-0"><BarometrLogo /></span>
           <span className="min-w-0 leading-tight">
@@ -89,8 +79,8 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
         </div>
 
         {/* Actions */}
-        <nav className={cn('pointer-events-auto flex items-center flex-shrink-0 ml-auto', isMenuOpen && 'max-md:invisible')} aria-label="Actions">
-          <Link href="/about" className={action} aria-label={ui('about', locale)} title={ui('about', locale)}>
+        <nav className={cn('pointer-events-auto flex items-center flex-shrink-0 ms-auto', isMenuOpen && 'max-md:invisible')} aria-label={ui('actions', locale)}>
+          <Link href={locale === 'fr' ? '/about' : `/about?lang=${locale}`} className={action} aria-label={ui('about', locale)} title={ui('about', locale)}>
             <Info size={17} aria-hidden="true" />
           </Link>
 
@@ -104,26 +94,26 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
             <select
               value={locale}
               onChange={(e) => {
-                const next = LOCALES.find(({ id }) => id === e.target.value);
-                if (next) setLocale(next.id);
+                const next = readLocale(e.target.value);
+                if (next) setLocale(next);
               }}
               aria-label={ui('language', locale)}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             >
               {LOCALES.map(({ id, name }) => (
-                <option key={id} value={id} className="bg-surface text-text-primary">{name}</option>
+                <option key={id} value={id} lang={id} className="bg-surface text-text-primary">{name}</option>
               ))}
             </select>
           </div>
         </nav>
       </header>
 
-      {showToast && (
+      {isCopied && (
         <Toast
           message={ui('linkCopied', locale)}
           type="success"
           duration={2000}
-          onDismiss={() => setShowToast(false)}
+          onDismiss={dismiss}
         />
       )}
     </>

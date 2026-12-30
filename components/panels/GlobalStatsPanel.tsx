@@ -10,6 +10,7 @@ import { AGGREGATE_DATA } from '@/lib/aggregate';
 import { getDomain, getDomainForIndicator } from '@/lib/domains/registry';
 import { useFavorites } from '@/lib/favorites';
 import { cn } from '@/lib/utils/cn';
+import { countryName } from '@/lib/utils/countries';
 import { formatValue } from '@/lib/utils/format';
 import { t, ui } from '@/lib/utils/i18n';
 import type { GlobalStats, DomainStats, IndicatorStats, Locale } from '@/lib/domains/types';
@@ -122,7 +123,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
           <p className="text-pretty">{about.description}</p>
           {(about.dataYear || about.sources.length > 0) && (
             <p className="mt-1.5 text-text-muted">
-              {about.dataYear && `${ui('data', locale)} ${about.dataYear}`}
+              {about.dataYear && ui('dataYears', locale, { years: about.dataYear })}
               {about.sources.map(([label, url]) => (
                 <span key={url}>
                   {' · '}
@@ -137,7 +138,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
       <div className="px-4 pt-4 pb-5">
         <ScoreDial score={avgScore} locale={locale} glide={glide} />
         <p className="text-center text-xs text-text-muted mt-1">
-          {avgLabel} · {stats.totalCountries} {ui('countries', locale)}
+          {avgLabel} · {ui('nCountries', locale, { n: stats.totalCountries })}
         </p>
       </div>
 
@@ -146,7 +147,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
         <DistributionBar distribution={stats.distribution} total={stats.totalCountries} locale={locale} />
       </section>
 
-      <div className="grid grid-cols-2 border-y border-border-subtle divide-x divide-border-subtle">
+      <div className="grid grid-cols-2 border-y border-border-subtle divide-x rtl:divide-x-reverse divide-border-subtle">
         {/* From the ranking, which settles ties on the raw value */}
         <Extreme label={ui('best', locale)} country={rankedCountries[0]} onSelect={onCountrySelect} locale={locale} />
         <Extreme label={ui('worst', locale)} country={rankedCountries[rankedCountries.length - 1]} onSelect={onCountrySelect} locale={locale} />
@@ -161,9 +162,9 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
             aria-expanded={showRanking}
           >
             {ui('fullRanking', locale)}
-            <span className="text-xs font-normal text-text-muted">{rankedCountries.length} {ui('countries', locale)}</span>
-            <ChevronDown size={14} className={cn('text-text-muted transition-transform', !showRanking && '-rotate-90')} aria-hidden="true" />
-            <span className="ml-auto text-xs font-normal text-text-muted">{rawUnit ?? ui('score100', locale)}</span>
+            <span className="text-xs font-normal text-text-muted">{ui('nCountries', locale, { n: rankedCountries.length })}</span>
+            <ChevronDown size={14} className={cn('text-text-muted transition-transform', !showRanking && '-rotate-90 rtl:rotate-90')} aria-hidden="true" />
+            <span className="ms-auto text-xs font-normal text-text-muted">{rawUnit ?? ui('score100', locale)}</span>
           </button>
         </h3>
         {showRanking && (
@@ -205,13 +206,13 @@ function Extreme({ label, country, onSelect, locale }: ExtremeProps) {
   return (
     <button
       onClick={() => onSelect(country.geoCode, country.geoName)}
-      className="px-4 py-2.5 text-left hover:bg-elevated transition-colors min-w-0"
+      className="px-4 py-2.5 text-start hover:bg-elevated transition-colors min-w-0"
     >
       <span className="block text-xs text-text-muted mb-1">{label}</span>
       <span className="flex items-center gap-2 text-sm">
         <Flag code={country.geoCode} />
-        <span className="truncate text-text-secondary">{country.geoName}</span>
-        <span className="ml-auto font-semibold text-text-primary tabular-nums">{country.rawValue !== undefined ? formatValue(country.rawValue, locale) : country.score}</span>
+        <span className="truncate text-text-secondary">{countryName(country.geoCode, country.geoName, locale)}</span>
+        <span className="ms-auto font-semibold text-text-primary tabular-nums">{country.rawValue !== undefined ? formatValue(country.rawValue, locale) : country.score}</span>
       </span>
     </button>
   );

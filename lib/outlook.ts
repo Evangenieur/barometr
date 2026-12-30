@@ -33,8 +33,8 @@ export function getOutlookRow(indicatorId: string | null): OutlookRow | null {
 }
 
 export const OUTLOOK_SOURCES = [
-  { label: 'FMI/IMF WEO, 10/2026', url: 'https://www.imf.org/external/datamapper/datasets/WEO' },
-  { label: 'OCDE/OECD', url: 'https://data-explorer.oecd.org/' },
+  { label: { fr: 'FMI, 10/2026', en: 'IMF, 10/2026', es: 'FMI, 10/2026' }, url: 'https://www.imf.org/external/datamapper/datasets/WEO' },
+  { label: { fr: 'OCDE', en: 'OECD', es: 'OCDE' }, url: 'https://data-explorer.oecd.org/' },
 ] as const;
 
 export type CountryOutlook = Partial<Record<OutlookRow, Array<number | null>>> & {

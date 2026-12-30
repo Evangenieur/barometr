@@ -3,13 +3,15 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, Copy, ExternalLink } from 'lucide-react';
 import { DomainIcon } from '@/components/ui/DomainIcon';
-import type { DomainModule } from '@/lib/domains/types';
+import type { DomainModule, Locale } from '@/lib/domains/types';
 import { t, ui } from '@/lib/utils/i18n';
+import { localeInfo } from '@/lib/i18n/locales';
+import { formatPercent } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
 
 interface DomainAccordionProps {
   mod: DomainModule;
-  locale?: 'fr' | 'en' | 'es';
+  locale?: Locale;
 }
 
 export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
@@ -38,7 +40,7 @@ export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
       <button
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          'flex items-center gap-3 w-full px-4 py-3 text-left transition-colors duration-100',
+          'flex items-center gap-3 w-full px-4 py-3 text-start transition-colors duration-100',
           open
             ? 'bg-elevated border-b border-border-subtle'
             : 'bg-surface hover:bg-elevated'
@@ -52,11 +54,11 @@ export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           <span className="text-xs text-text-muted whitespace-nowrap">
-            {definition.indicators.length} ind.
+            {ui('nIndicators', locale, { n: definition.indicators.length })}
           </span>
           {open
             ? <ChevronDown size={16} className="text-text-muted" aria-hidden="true" />
-            : <ChevronRight size={16} className="text-text-muted" aria-hidden="true" />
+            : <ChevronRight size={16} className="rtl:rotate-180 text-text-muted" aria-hidden="true" />
           }
         </div>
       </button>
@@ -75,10 +77,10 @@ export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border-subtle">
-                  <th className="text-left px-4 py-2 text-text-muted font-medium">{ui('indicator', locale)}</th>
-                  <th className="text-left px-3 py-2 text-text-muted font-medium">{ui('unit', locale)}</th>
-                  <th className="text-left px-3 py-2 text-text-muted font-medium">{ui('direction', locale)}</th>
-                  <th className="text-right px-3 py-2 text-text-muted font-medium">{ui('weight', locale)}</th>
+                  <th className="text-start px-4 py-2 text-text-muted font-medium">{ui('indicator', locale)}</th>
+                  <th className="text-start px-3 py-2 text-text-muted font-medium">{ui('unit', locale)}</th>
+                  <th className="text-start px-3 py-2 text-text-muted font-medium">{ui('direction', locale)}</th>
+                  <th className="text-end px-3 py-2 text-text-muted font-medium">{ui('weight', locale)}</th>
                 </tr>
               </thead>
               <tbody>
@@ -103,7 +105,7 @@ export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
                           {ind.direction === 'higher_is_better' ? ui('higherBetter', locale) : ui('lowerBetter', locale)}
                         </span>
                       </td>
-                      <td className="px-3 py-2 text-right">
+                      <td className="px-3 py-2 text-end">
                         {ind.weight === 0 ? (
                           <span className="whitespace-nowrap text-text-muted">{ui('notScored', locale)}</span>
                         ) : (
@@ -115,7 +117,7 @@ export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
                               style={{ width: `${pct}%` }}
                             />
                           </div>
-                          <span className="text-text-primary tabular-nums">{pct}%</span>
+                          <span className="text-text-primary tabular-nums">{formatPercent(pct, locale)}</span>
                         </div>
                         )}
                       </td>
@@ -144,8 +146,8 @@ export function DomainAccordion({ mod, locale = 'fr' }: DomainAccordionProps) {
                   <button
                     onClick={() => void handleCopy(url)}
                     className="text-text-muted hover:text-text-secondary transition-colors flex-shrink-0"
-                    title="Copier l'URL"
-                    aria-label={`Copier ${url}`}
+                    title={ui('copyUrl', locale)}
+                    aria-label={`${ui('copyUrl', locale)}${localeInfo(locale).colon}${url}`}
                   >
                     {copiedUrl === url
                       ? <span className="text-score-good text-2xs">✓</span>

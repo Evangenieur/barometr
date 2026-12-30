@@ -1,5 +1,6 @@
 import { ArrowDownRight, ArrowUpRight, ChevronsDown, ChevronsUp } from 'lucide-react';
 import { BAND_COLORS } from '@/lib/scoring';
+import { localeInfo } from '@/lib/i18n/locales';
 import { ui } from '@/lib/utils/i18n';
 import type { Trend, Locale } from '@/lib/domains/types';
 
@@ -23,7 +24,7 @@ export function TrendBadge({ trend, locale, since }: TrendBadgeProps) {
     return <span className="w-[14px] flex-shrink-0" aria-hidden="true" />;
   }
   const { color, icon: Icon, key } = TREND_CONFIG[trend];
-  const label = `${ui('trendTitle', locale)} : ${ui(key, locale)}${since ? ` · ${ui('trendSince', locale)} ${since}` : ''}`;
+  const label = `${ui('trendTitle', locale)}${localeInfo(locale).colon}${ui(key, locale)}${since ? ` · ${ui('trendSince', locale, { value: since })}` : ''}`;
   return (
     <span className="w-[14px] flex-shrink-0 inline-flex" style={{ color }} role="img" aria-label={label} title={label}>
       <Icon size={14} strokeWidth={2.25} aria-hidden="true" />

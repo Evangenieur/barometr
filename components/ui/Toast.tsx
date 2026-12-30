@@ -3,6 +3,8 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { BAND_COLORS } from '@/lib/scoring';
+import { useNavigation } from '@/lib/context/NavigationContext';
+import { ui } from '@/lib/utils/i18n';
 import { cn } from '@/lib/utils/cn';
 
 interface ToastProps {
@@ -19,6 +21,7 @@ const typeConfig = {
 };
 
 export function Toast({ message, type = 'success', duration = 2000, onDismiss }: ToastProps) {
+  const { locale } = useNavigation();
   useEffect(() => {
     const timer = setTimeout(onDismiss, duration);
     return () => clearTimeout(timer);
@@ -43,8 +46,8 @@ export function Toast({ message, type = 'success', duration = 2000, onDismiss }:
       <span className="text-sm text-text-primary whitespace-nowrap">{message}</span>
       <button
         onClick={onDismiss}
-        className="text-text-muted hover:text-text-secondary transition-colors ml-1"
-        aria-label="Fermer"
+        className="text-text-muted hover:text-text-secondary transition-colors ms-1"
+        aria-label={ui('close', locale)}
       >
         <X size={14} />
       </button>

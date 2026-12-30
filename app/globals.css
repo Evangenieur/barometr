@@ -149,9 +149,40 @@ html, body {
   padding-bottom: calc(10px + var(--bottom-clear));
 }
 .map-legend-shade {
-  margin: 0 -72px -30px 0;
-  padding: 56px 72px 30px 16px;
+  margin-block-end: -30px;
+  margin-inline-end: -72px;
+  padding-block: 56px 30px;
+  padding-inline: 16px 72px;
   background: radial-gradient(farthest-side at 0 100%, rgba(11, 18, 25, 0.92), rgba(11, 18, 25, 0.8) 60%, rgba(11, 18, 25, 0)) 0 100% / 100% 100% no-repeat;
+}
+
+[dir='rtl'] .map-legend-shade {
+  background-image: radial-gradient(farthest-side at 100% 100%, rgba(11, 18, 25, 0.92), rgba(11, 18, 25, 0.8) 60%, rgba(11, 18, 25, 0));
+}
+
+/* ─── Scripts beyond Latin ───────────────────────────────────────────────────── */
+/* Inter has no letters for them: the device's own fonts take over, with nothing to download.
+   Signs above and below the letters need taller lines than Latin text. */
+:lang(ur) {
+  /* iPhones default to the slanted Nastaliq style, too tall for rows and labels */
+  --font-ur: 'Geeza Pro', 'Segoe UI', 'Noto Naskh Arabic', 'Noto Sans Arabic', Tahoma;
+}
+:lang(ur) body {
+  font-family: var(--font-inter), var(--font-ur), sans-serif;
+}
+:lang(hi) :is(.truncate, .line-clamp-2), :lang(bn) :is(.truncate, .line-clamp-2), :lang(ar) :is(.truncate, .line-clamp-2), :lang(ur) :is(.truncate, .line-clamp-2) {
+  line-height: 1.7;
+}
+:lang(hi) :is(h1, h2, h3), :lang(bn) :is(h1, h2, h3), :lang(ar) :is(h1, h2, h3), :lang(ur) :is(h1, h2, h3) {
+  line-height: 1.5;
+}
+/* The letter of these ordinals is drawn raised already: 1.º */
+:lang(es) sup, :lang(pt) sup {
+  font-size: inherit;
+  top: 0;
+}
+:lang(ar) *, :lang(ur) * {
+  letter-spacing: 0 !important;
 }
 
 /* ─── MapLibre overrides ─────────────────────────────────────────────────────── */

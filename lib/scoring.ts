@@ -1,4 +1,4 @@
-import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
+import type { IndicatorDefinition, SourceLocale } from '@/lib/domains/types';
 
 /**
  * Piecewise-linear interpolation.
@@ -103,7 +103,7 @@ export const BANDS: ReadonlyArray<{ band: Exclude<WeatherBand, 'nodata'>; min: n
   { band: 'excellent', min: 80, max: 100 },
 ];
 
-export const WEATHER_CONFIG: Record<WeatherBand, { color: string; label: Record<Locale, string> }> = {
+export const WEATHER_CONFIG: Record<WeatherBand, { color: string; label: Record<SourceLocale, string> }> = {
   excellent: { color: BAND_COLORS.excellent, label: { fr: 'Excellent',    en: 'Excellent', es: 'Excelente' } },
   good:      { color: BAND_COLORS.good,      label: { fr: 'Bon',          en: 'Good',      es: 'Bueno'     } },
   fair:      { color: BAND_COLORS.fair,      label: { fr: 'Passable',     en: 'Fair',      es: 'Regular'   } },

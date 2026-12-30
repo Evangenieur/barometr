@@ -32,8 +32,8 @@ export function MapLegend({ title, indicator, note, locale }: MapLegendProps) {
     : [0, 20, 40, 60, 80, 100].map((v) => ({ at: v, label: String(v) }));
 
   const unit = indicator ? t(indicator.unitLabel, locale) : ui('score100', locale);
-  const worst = WEATHER_CONFIG[BANDS[0]!.band].label[locale];
-  const best = WEATHER_CONFIG[BANDS[BANDS.length - 1]!.band].label[locale];
+  const worst = t(WEATHER_CONFIG[BANDS[0]!.band].label, locale);
+  const best = t(WEATHER_CONFIG[BANDS[BANDS.length - 1]!.band].label, locale);
 
   return (
     <section
@@ -43,8 +43,9 @@ export function MapLegend({ title, indicator, note, locale }: MapLegendProps) {
       <h2 className="text-sm font-semibold text-text-primary leading-snug">{title}</h2>
       {!title.includes(unit) && <p className="text-xs text-text-secondary">{unit}</p>}
 
+      {/* A scale reads from left to right in every language, like the dial of the panels */}
       <div className="h-[8px] rounded-sm mt-2.5" style={{ background: MAP_GRADIENT_CSS }} aria-hidden="true" />
-      <div className="relative h-[18px] text-2xs text-text-secondary tabular-nums">
+      <div dir="ltr" className="relative h-[18px] text-2xs text-text-secondary tabular-nums">
         {ticks.map(({ at, label }) => (
           <span
             key={at}

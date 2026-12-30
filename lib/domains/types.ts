@@ -2,7 +2,9 @@
 
 export type UnitType = 'percent' | 'years' | 'ratio' | 'currency' | 'index' | 'count';
 export type Direction = 'higher_is_better' | 'lower_is_better';
-export type Locale = 'fr' | 'en' | 'es';
+/** Languages written next to the data; the others are in lib/i18n/catalogs */
+export type SourceLocale = 'fr' | 'en' | 'es';
+export type Locale = SourceLocale | 'pt' | 'id' | 'zh' | 'hi' | 'bn' | 'ar' | 'ur';
 
 export interface IndicatorDefinition {
   id: string;

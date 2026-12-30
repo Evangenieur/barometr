@@ -4,7 +4,8 @@
  * No other file needs to change.
  */
 import { OUTLOOK_MODULES } from '@/lib/outlook-domains';
-import type { DomainGroup, DomainModule } from '@/lib/domains/types';
+import { t } from '@/lib/utils/i18n';
+import type { DomainGroup, DomainModule, Locale } from '@/lib/domains/types';
 
 import healthModule from '@/lib/domains/health';
 import ecologyModule from '@/lib/domains/ecology';
@@ -123,10 +124,10 @@ export function getDomainForIndicator(indicatorId: string): DomainModule | undef
 }
 
 /** Get group label */
-export function getGroupLabel(groupId: string, locale: string): string {
+export function getGroupLabel(groupId: string, locale: Locale): string {
   const group = DOMAIN_GROUPS.find((g) => g.id === groupId);
   if (!group) return groupId;
-  return group.label[locale] ?? group.label['en'] ?? groupId;
+  return t(group.label, locale);
 }
 
 /** Domains grouped by group id */

@@ -1,10 +1,18 @@
-import type { Locale } from '@/lib/domains/types';
+import { translate } from '@/lib/i18n/catalog';
+import type { Locale, SourceLocale } from '@/lib/domains/types';
 
 export function t(record: Record<string, string>, locale: Locale): string {
-  return record[locale] ?? record['en'] ?? Object.values(record)[0] ?? '';
+  const english = record['en'];
+  return record[locale] ?? (english ? translate(english, locale) : undefined) ?? english ?? Object.values(record)[0] ?? '';
 }
 
-export const UI_LABELS: Record<string, Record<Locale, string>> = {
+/** Puts the values in a text's {places} */
+export function fill(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (place, key: string) => String(values[key] ?? place));
+}
+
+/** Other languages: lib/i18n/catalogs, by the English text. Write a number's place as {n}: word order differs. */
+export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   globalView:       { fr: 'Vue globale',            en: 'Global view',            es: 'Vista global'            },
   searchPlaceholder:{ fr: 'Rechercher un pays…',    en: 'Search a country…',      es: 'Buscar un país…'         },
   share:            { fr: 'Partager',                en: 'Share',                  es: 'Compartir'               },
@@ -13,8 +21,6 @@ export const UI_LABELS: Record<string, Record<Locale, string>> = {
   close:            { fr: 'Fermer',                  en: 'Close',                  es: 'Cerrar'                  },
   rank:             { fr: 'Rang',                    en: 'Rank',                   es: 'Rango'                   },
   of:               { fr: 'sur',                     en: 'of',                     es: 'de'                      },
-  countries:        { fr: 'pays',                    en: 'countries',              es: 'países'                  },
-  countriesRanked:  { fr: 'pays classés',            en: 'countries ranked',       es: 'países clasificados'     },
   globalScore:      { fr: 'Score global',            en: 'Global score',           es: 'Puntuación global'       },
   worldAvg:         { fr: 'Moyenne mondiale',        en: 'World average',          es: 'Promedio mundial'        },
   domainAvg:        { fr: 'Moyenne domaine',         en: 'Domain average',         es: 'Promedio del dominio'    },
@@ -36,17 +42,13 @@ export const UI_LABELS: Record<string, Record<Locale, string>> = {
   weight:           { fr: 'Poids',                    en: 'Weight',                es: 'Peso'                    },
   copySource:       { fr: 'Copier',                   en: 'Copy',                  es: 'Copiar'                  },
   copied:           { fr: 'Copié !',                  en: 'Copied!',               es: '¡Copiado!'               },
-  countriesCovered: { fr: 'pays couverts',            en: 'countries covered',     es: 'países cubiertos'        },
   worldStats:       { fr: 'Statistiques mondiales',   en: 'World statistics',      es: 'Estadísticas mundiales'  },
   domains:          { fr: 'Domaines',                 en: 'Domains',               es: 'Dominios'                },
   menu:             { fr: 'Menu',                     en: 'Menu',                  es: 'Menú'                    },
   observatory:      { fr: 'Observatoire mondial',     en: 'World observatory',     es: 'Observatorio mundial'    },
-  data:             { fr: 'Données',                  en: 'Data',                  es: 'Datos'                   },
   noDataAvailable:  { fr: 'Aucune donnée disponible', en: 'No data available',     es: 'No hay datos disponibles'},
-  noResults:        { fr: 'Aucun résultat pour',      en: 'No results for',        es: 'Sin resultados para'     },
   clear:            { fr: 'Effacer',                  en: 'Clear',                 es: 'Borrar'                  },
   trendTitle:       { fr: 'Évolution du score',       en: 'Score change',           es: 'Evolución de la puntuación' },
-  trendSince:       { fr: 'précédent :',              en: 'previous:',              es: 'anterior:'               },
   trendUp2:         { fr: 'forte amélioration',       en: 'strong improvement',     es: 'fuerte mejora'           },
   trendUp1:         { fr: 'amélioration',             en: 'improvement',            es: 'mejora'                  },
   trendDown1:       { fr: 'dégradation',              en: 'deterioration',          es: 'deterioro'               },
@@ -77,9 +79,6 @@ export const UI_LABELS: Record<string, Record<Locale, string>> = {
   play:             { fr: 'Lire',                    en: 'Play',                   es: 'Reproducir'              },
   pause:            { fr: 'Pause',                   en: 'Pause',                  es: 'Pausa'                   },
   replay:           { fr: 'Rejouer',                 en: 'Replay',                 es: 'Repetir'                 },
-  source:           { fr: 'Source :',                en: 'Source:',                es: 'Fuente:'                 },
-  including:        { fr: 'dont',                    en: 'including',              es: 'incluidos'               },
-  olderFigure:      { fr: 'sur une valeur antérieure', en: 'on an earlier figure', es: 'con un valor anterior'   },
   completeOnly:     { fr: 'pays aux données complètes cette année-là', en: 'countries with complete data that year', es: 'países con datos completos ese año' },
   yearlyMean:       { fr: 'Moyennes annuelles, puis dernier chiffre.', en: 'Yearly averages, then the latest figure.', es: 'Medias anuales y último dato.' },
   tenYearMean:      { fr: 'Moyennes sur dix ans.',   en: 'Ten-year averages.',     es: 'Medias de diez años.'    },
@@ -87,9 +86,6 @@ export const UI_LABELS: Record<string, Record<Locale, string>> = {
   noHistory:        { fr: 'Pas d’historique comparable', en: 'No comparable history', es: 'Sin historial comparable' },
   historyError:     { fr: 'Historique non chargé',   en: 'History not loaded',     es: 'Historial no cargado'    },
   latestFigures:    { fr: 'Derniers chiffres publiés', en: 'Latest published figures',  es: 'Últimos datos publicados' },
-  changeFrom:       { fr: 'par rapport à',           en: 'from',                   es: 'respecto a'              },
-  unchangedFrom:    { fr: 'inchangé par rapport à',  en: 'unchanged from',         es: 'sin cambios respecto a'  },
-  noFigureIn:       { fr: 'pas de chiffre en',       en: 'no figure in',           es: 'sin dato en'             },
   loading:          { fr: 'Chargement…',             en: 'Loading…',               es: 'Cargando…'               },
   enlarge:          { fr: 'Agrandir le panneau',     en: 'Enlarge the panel',      es: 'Ampliar el panel'        },
   reduce:           { fr: 'Réduire le panneau',      en: 'Shrink the panel',       es: 'Reducir el panel'        },
@@ -98,8 +94,36 @@ export const UI_LABELS: Record<string, Record<Locale, string>> = {
   indicator:        { fr: 'Indicateur',               en: 'Indicator',             es: 'Indicador'               },
   unit:             { fr: 'Unité',                    en: 'Unit',                  es: 'Unidad'                  },
   direction:        { fr: 'Direction',                en: 'Direction',             es: 'Dirección'               },
+
+  // With places to fill
+  nCountries:       { fr: '{n} pays',                en: '{n} countries',          es: '{n} países'              },
+  nCountriesRanked: { fr: '{n} pays classés',        en: '{n} countries ranked',   es: '{n} países clasificados' },
+  nDomains:         { fr: '{n} domaines',            en: '{n} domains',            es: '{n} dominios'            },
+  nIndicators:      { fr: '{n} indicateurs',         en: '{n} indicators',         es: '{n} indicadores'         },
+  nOlderFigures:    { fr: 'dont {n} sur une valeur antérieure', en: 'including {n} on an earlier figure', es: 'incluidos {n} con un valor anterior' },
+  rankOf:           { fr: '{rank} sur {total} pays', en: '{rank} of {total} countries', es: '{rank} de {total} países' },
+  rankOfRanked:     { fr: '{rank} sur {total} pays classés', en: '{rank} of {total} countries ranked', es: '{rank} de {total} países clasificados' },
+  outOf:            { fr: 'sur {total} pays',        en: 'of {total} countries',   es: 'de {total} países'       },
+  dataYears:        { fr: 'Données {years}',         en: 'Data {years}',           es: 'Datos {years}'           },
+  noFigureIn:       { fr: 'pas de chiffre en {year}', en: 'no figure in {year}',   es: 'sin dato en {year}'      },
+  noResults:        { fr: 'Aucun résultat pour « {query} »', en: 'No results for “{query}”', es: 'Sin resultados para «{query}»' },
+  sourceIs:         { fr: 'Source : {name}',         en: 'Source: {name}',         es: 'Fuente: {name}'          },
+  trendSince:       { fr: 'précédent : {value}',     en: 'previous: {value}',      es: 'anterior: {value}'       },
+  changeFrom:       { fr: '{change} par rapport à {period}', en: '{change} from {period}', es: '{change} respecto a {period}' },
+  unchangedFrom:    { fr: 'inchangé par rapport à {period}', en: 'unchanged from {period}', es: 'sin cambios respecto a {period}' },
+  quarter:          { fr: 'T{q} {year}',             en: 'Q{q} {year}',            es: 'T{q} {year}'             },
+
+  // Read by screen readers, search engines and social networks
+  score:            { fr: 'Score',                   en: 'Score',                  es: 'Puntuación'              },
+  actions:          { fr: 'Actions',                 en: 'Actions',                es: 'Acciones'                },
+  mapLabel:         { fr: 'Carte du monde interactive', en: 'Interactive world map', es: 'Mapa del mundo interactivo' },
+  copyUrl:          { fr: 'Copier l’adresse',        en: 'Copy the address',       es: 'Copiar la dirección'     },
+  siteTitle:        { fr: 'Barometr — Observatoire mondial des équilibres socio-économiques', en: 'Barometr — World observatory of socio-economic balances', es: 'Barometr — Observatorio mundial de los equilibrios socioeconómicos' },
+  siteDescription:  { fr: 'Explorez et comparez les pays du monde sur des dimensions sociales, économiques et environnementales grâce à des scores météo lisibles.', en: 'Explore and compare the countries of the world on social, economic and environmental dimensions with easy-to-read weather scores.', es: 'Explore y compare los países del mundo en dimensiones sociales, económicas y ambientales con puntuaciones meteorológicas fáciles de leer.' },
 };
 
-export function ui(key: keyof typeof UI_LABELS, locale: Locale): string {
-  return UI_LABELS[key]?.[locale] ?? key;
+export function ui(key: keyof typeof UI_LABELS, locale: Locale, values?: Record<string, string | number>): string {
+  const label = UI_LABELS[key];
+  if (!label) return key;
+  return values ? fill(t(label, locale), values) : t(label, locale);
 }

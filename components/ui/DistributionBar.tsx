@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { BANDS, BAND_COLORS, WEATHER_CONFIG } from '@/lib/scoring';
-import { ui } from '@/lib/utils/i18n';
+import { formatPercent } from '@/lib/utils/format';
+import { t, ui } from '@/lib/utils/i18n';
 import type { Locale, ScoreDistribution } from '@/lib/domains/types';
 import { cn } from '@/lib/utils/cn';
 
@@ -18,7 +19,7 @@ export function DistributionBar({ distribution, total, locale }: DistributionBar
   const pct = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
 
   return (
-    <div onMouseLeave={() => setHovered(null)}>
+    <div dir="ltr" onMouseLeave={() => setHovered(null)}>
       <div className="flex h-[10px] gap-[2px]" aria-hidden="true">
         {BANDS.map(({ band }) => {
           const count = distribution[band];
@@ -26,7 +27,7 @@ export function DistributionBar({ distribution, total, locale }: DistributionBar
           return (
             <div
               key={band}
-              className="first:rounded-l-sm last:rounded-r-sm transition-opacity duration-100"
+              className="first:rounded-s-sm last:rounded-e-sm transition-opacity duration-100"
               style={{
                 flexGrow: count,
                 flexBasis: 0,
@@ -48,9 +49,9 @@ export function DistributionBar({ distribution, total, locale }: DistributionBar
               key={band}
               className={cn('flex flex-col min-w-0 transition-opacity duration-100', hovered && hovered !== band && 'opacity-40')}
               onMouseEnter={() => setHovered(band)}
-              title={`${count} ${ui('countries', locale)} · ${pct(count)} %`}
+              title={`${ui('nCountries', locale, { n: count })} · ${formatPercent(pct(count), locale)}`}
             >
-              <dt className="order-2 text-2xs text-text-muted truncate">{WEATHER_CONFIG[band].label[locale]}</dt>
+              <dt className="order-2 text-2xs text-text-muted truncate">{t(WEATHER_CONFIG[band].label, locale)}</dt>
               <dd className="order-1 flex items-center gap-1.5 text-sm font-semibold text-text-primary tabular-nums">
                 <span className="w-2 h-2 rounded-[2px] flex-shrink-0" style={{ backgroundColor: BAND_COLORS[band] }} aria-hidden="true" />
                 {count}

@@ -1,6 +1,9 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { loadCatalog } from '@/lib/i18n/catalog';
+import { localeInfo, readLocale } from '@/lib/i18n/locales';
+import { ui } from '@/lib/utils/i18n';
 import type { NavState, Locale } from '@/lib/domains/types';
 
 export interface NavigationContextValue {
@@ -10,6 +13,8 @@ export interface NavigationContextValue {
   setCountry: (geoCode: string | null, geoName: string | null) => void;
   locale: Locale;
   setLocale: (locale: Locale) => void;
+  /** false until the address is read and its language downloaded */
+  isReady: boolean;
 }
 
 const NavigationContext = createContext<NavigationContextValue | null>(null);
@@ -25,7 +30,18 @@ interface NavigationProviderProps {
 }
 
 export function NavigationProvider({ children }: NavigationProviderProps) {
-  const [locale, setLocale] = useState<Locale>('fr');
+  const [locale, showLocale] = useState<Locale>('fr');
+  const [isReady, setReady] = useState(false);
+
+  // The page keeps its language until the texts of the new one are there
+  const wanted = useRef<Locale>('fr');
+  const setLocale = useCallback(async (next: Locale) => {
+    wanted.current = next;
+    try {
+      await loadCatalog(next);
+      if (wanted.current === next) showLocale(next);
+    } catch { /* offline: stay in the current language */ }
+  }, []);
 
   const [nav, setNav] = useState<NavState>({
     domainId: null,
@@ -44,20 +60,26 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     const indicatorId = params.get('indicator');
     const countryCode = params.get('country');
     const countryName = params.get('name');
-    const lang        = params.get('lang');
+    const lang        = readLocale(params.get('lang'));
     setNav({
       domainId:    domainId    ?? null,
       indicatorId: indicatorId ?? null,
       countryCode: countryCode ?? null,
       countryName: countryName ?? null,
     });
-    if (lang === 'en' || lang === 'fr' || lang === 'es') {
-      setLocale(lang);
-    }
-  }, []);
+    void setLocale(lang ?? 'fr').then(() => setReady(true));
+  }, [setLocale]);
+
+  useEffect(() => {
+    const { tag, dir } = localeInfo(locale);
+    document.documentElement.lang = tag.split('-u-')[0]!;
+    document.documentElement.dir = dir;
+    if (isReady) document.title = ui('siteTitle', locale);
+  }, [locale, isReady]);
 
   // Sync state → URL
   useEffect(() => {
+    if (!isReady) return;
     const params = new URLSearchParams();
     if (nav.domainId    !== null) params.set('domain',    nav.domainId);
     if (nav.indicatorId !== null) params.set('indicator', nav.indicatorId);
@@ -72,7 +94,7 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     } else {
       window.history.replaceState(null, '', newUrl);
     }
-  }, [nav, locale]);
+  }, [nav, locale, isReady]);
 
   const setDomain = useCallback((domainId: string | null) => {
     shouldPushRef.current = true;
@@ -93,7 +115,7 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
   }, []);
 
   return (
-    <NavigationContext.Provider value={{ nav, setDomain, setIndicator, setCountry, locale, setLocale }}>
+    <NavigationContext.Provider value={{ nav, setDomain, setIndicator, setCountry, locale, setLocale, isReady }}>
       {children}
     </NavigationContext.Provider>
   );

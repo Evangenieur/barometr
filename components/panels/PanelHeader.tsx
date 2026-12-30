@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { ShareButton } from '@/components/ui/ShareButton';
 import { ui } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
 
@@ -16,13 +17,14 @@ interface PanelHeaderProps {
 
 export function PanelHeader({ title, context, icon, action, onClose, locale }: PanelHeaderProps) {
   return (
-    <div className="flex items-start gap-3 pl-4 pr-3 py-3 border-b border-border-subtle flex-shrink-0">
+    <div className="flex items-start gap-3 ps-4 pe-3 py-3 border-b border-border-subtle flex-shrink-0">
       <div className="flex-1 min-w-0 flex items-center gap-2.5 min-h-[28px]">
         {icon}
         <div className="min-w-0">
           {context && <p className="text-xs text-text-muted">{context}</p>}
           <h2 className="text-md font-semibold text-text-primary text-balance">{title}</h2>
         </div>
+        <ShareButton locale={locale} className="lg:hidden ms-auto" />
       </div>
       {action}
       <button

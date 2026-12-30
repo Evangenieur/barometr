@@ -148,10 +148,11 @@ export function YearDial({ frames, index, onSeek, turnMs, isPlaying, locale, chi
     onSeek(Math.min(end, Math.max(0, next)));
   };
 
+  // Time runs from left to right in every language: the digits and the drag depend on it
   return (
-    <div>
+    <div dir="ltr">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
-        <span className="flex justify-end pr-2.5">{children}</span>
+        <span className="flex justify-end pe-2.5">{children}</span>
         <span
           {...hold}
           className="pointer-events-auto touch-none cursor-grab active:cursor-grabbing flex overflow-hidden text-[44px] md:text-[56px] font-extrabold tabular-nums text-text-primary select-none [text-shadow:none] [mask-image:linear-gradient(transparent,#000_16%,#000_84%,transparent)]"

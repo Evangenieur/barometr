@@ -3,9 +3,10 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Flag } from '@/components/ui/Flag';
+import { RankText } from '@/components/ui/RankText';
 import { WeatherBadge } from '@/components/ui/WeatherBadge';
 import { t, ui } from '@/lib/utils/i18n';
-import { formatValue, ordinalSuffix } from '@/lib/utils/format';
+import { formatValue } from '@/lib/utils/format';
 import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
 
 interface MapTooltipProps {
@@ -65,7 +66,7 @@ export function MapTooltip({ x, y, countryName, countryCode, score, rank, totalR
                 {formatValue(rawValue, locale)} <span className="text-xs font-normal text-text-secondary">{t(indicator.unitLabel, locale)}</span>
               </span>
             ) : (
-              <span className="text-lg text-text-primary tabular-nums">
+              <span dir="ltr" className="text-lg text-text-primary tabular-nums">
                 {score}<span className="text-xs font-normal text-text-muted"> /100</span>
               </span>
             )}
@@ -74,7 +75,7 @@ export function MapTooltip({ x, y, countryName, countryCode, score, rank, totalR
           {year !== undefined && <p className="text-xs text-text-muted tabular-nums mt-0.5">{year}</p>}
           {rank > 0 && (
             <p className="text-xs text-text-muted tabular-nums mt-0.5">
-              {rank}<sup>{ordinalSuffix(rank, locale)}</sup> {ui('of', locale)} {totalRanked} {ui('countries', locale)}
+              <RankText rank={rank} total={totalRanked} locale={locale} />
             </p>
           )}
         </>

@@ -6,6 +6,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapTooltip } from '@/components/map/MapTooltip';
 import countryCenters from '@/lib/data/country-centers.json';
 import { BAND_COLORS, MAP_COLOR_STOPS } from '@/lib/scoring';
+import { countryName } from '@/lib/utils/countries';
+import { ui } from '@/lib/utils/i18n';
 import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
@@ -328,12 +330,13 @@ export function MapLibreMap({
       <div
         ref={containerRef}
         className="w-full h-[calc(100%+var(--map-under))]"
-        aria-label="Carte du monde interactive"
+        aria-label={ui('mapLabel', locale)}
         role="application"
       />
       {tooltip && (
         <MapTooltip
           {...tooltip}
+          countryName={countryName(tooltip.countryCode, tooltip.countryName, locale)}
           score={scoreMap[tooltip.countryCode] ?? -1}
           rank={rankMap[tooltip.countryCode] ?? 0}
           totalRanked={Object.keys(rankMap).length}

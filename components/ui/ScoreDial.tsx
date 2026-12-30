@@ -1,5 +1,6 @@
 import { BANDS, BAND_COLORS, WEATHER_CONFIG, getWeatherBand } from '@/lib/scoring';
 import { WeatherIcon } from '@/components/ui/WeatherIcon';
+import { t } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
 
 interface ScoreDialProps {
@@ -34,7 +35,7 @@ function arc(from: number, to: number): string {
 /** Barometer dial: where a score sits on the five weather bands */
 export function ScoreDial({ score, locale, reference, compact = false, glide }: ScoreDialProps) {
   const band = getWeatherBand(score);
-  const label = WEATHER_CONFIG[band].label[locale];
+  const label = t(WEATHER_CONFIG[band].label, locale);
   const hasScore = score >= 0;
 
   const refTip = reference ? point(reference.score, R + STROKE / 2 + 3) : null;
@@ -46,6 +47,7 @@ export function ScoreDial({ score, locale, reference, compact = false, glide }: 
         viewBox="0 0 200 104"
         className={compact ? 'w-[124px] h-auto' : 'w-[216px] h-auto'}
         role="img"
+        direction="ltr"
         aria-label={`${hasScore ? score : '—'} / 100 — ${label}${reference ? ` · ${reference.label} ${reference.score}` : ''}`}
       >
         {BANDS.map(({ band: b, min, max }) => (
