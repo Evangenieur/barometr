@@ -7,7 +7,6 @@ import { loadCatalog } from '@/lib/i18n/catalog';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
 import { ensureMix } from '@/lib/mix';
 import { isSameNav, navSearch, readNav, recallMap } from '@/lib/mapMemory';
-import { marksOfCountry } from '@/lib/marks';
 import { ui } from '@/lib/utils/i18n';
 import type { NavState, Locale } from '@/lib/domains/types';
 
@@ -125,17 +124,17 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
       domainId,
       indicatorId: null, // reset indicator when domain changes
       year: null,
-      marks: marksOfCountry(prev.marks),
+      marks: [],
     }));
   }, []);
 
   const setIndicator = useCallback((indicatorId: string | null) => {
-    setNav((prev) => ({ ...prev, indicatorId, year: null, marks: marksOfCountry(prev.marks) }));
+    setNav((prev) => ({ ...prev, indicatorId, year: null, marks: [] }));
   }, []);
 
   const setView = useCallback((domainId: string | null, indicatorId: string | null, year: number | null) => {
     shouldPushRef.current = true;
-    setNav((prev) => ({ ...prev, domainId, indicatorId, year, marks: marksOfCountry(prev.marks) }));
+    setNav((prev) => ({ ...prev, domainId, indicatorId, year, marks: [] }));
   }, []);
 
   const setYear = useCallback((year: number | null) => {
