@@ -9,7 +9,7 @@ import { PanelHeader } from '@/components/panels/PanelHeader';
 import { GlobalStatsPanel } from '@/components/panels/GlobalStatsPanel';
 import { MapLibreMap } from '@/components/map/MapLibreMap';
 import { MapLegend } from '@/components/map/MapLegend';
-import { MapTimeline, MapYear } from '@/components/map/MapTimeline';
+import { MapTimeline } from '@/components/map/MapTimeline';
 import {
   computeScoreMap,
   computeRawValueMap,
@@ -253,12 +253,15 @@ function MapAppInner() {
             {...(activeIndicator ? { indicator: activeIndicator } : {})}
           />
 
-          {timeline && <MapYear year={timeline.frame.year} />}
+          {(timeline || yearFilter) && (
+            <div className="map-overlay map-overlay-top">
+              {timeline && <MapTimeline timeline={timeline} indicatorId={nav.indicatorId} locale={locale} />}
+              {/* The stats panel has its own */}
+              {yearFilter && <div className={cn('pointer-events-auto w-[264px]', rightPanel === 'stats' && 'lg:hidden')}>{yearFilter}</div>}
+            </div>
+          )}
 
-          <div className="absolute bottom-[calc(1rem+var(--bottom-clear))] left-4 z-10 flex flex-col gap-2">
-            {/* The stats panel has its own */}
-            {yearFilter && <div className={cn(rightPanel === 'stats' && 'lg:hidden')}>{yearFilter}</div>}
-            {timeline && <MapTimeline timeline={timeline} indicatorId={nav.indicatorId} locale={locale} />}
+          <div className="map-overlay map-overlay-bottom">
             <MapLegend
               note={historyNote}
               title={viewTitle ?? ui('globalScore', locale)}

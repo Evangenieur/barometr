@@ -37,11 +37,11 @@ export function MapLegend({ title, indicator, note, locale }: MapLegendProps) {
 
   return (
     <section
-      className="w-[264px] max-w-[calc(100vw-96px)] bg-surface/95 border border-border-subtle rounded-lg px-4 py-3 shadow-md"
+      className="w-[232px] max-w-[calc(100vw-96px)]"
       aria-label={ui('mapLegend', locale)}
     >
       <h2 className="text-sm font-semibold text-text-primary leading-snug">{title}</h2>
-      {!title.includes(unit) && <p className="text-xs text-text-muted">{unit}</p>}
+      {!title.includes(unit) && <p className="text-xs text-text-secondary">{unit}</p>}
 
       <div className="h-[8px] rounded-sm mt-2.5" style={{ background: MAP_GRADIENT_CSS }} aria-hidden="true" />
       <div className="relative h-[18px] text-2xs text-text-secondary tabular-nums">
@@ -55,13 +55,13 @@ export function MapLegend({ title, indicator, note, locale }: MapLegendProps) {
               alignItems: at === 0 ? 'flex-start' : at === 100 ? 'flex-end' : 'center',
             }}
           >
-            <span className="w-px h-[4px] bg-text-muted" aria-hidden="true" />
+            <span className="w-px h-[4px] bg-text-secondary" aria-hidden="true" />
             <span className="whitespace-nowrap leading-[14px]">{label}</span>
           </span>
         ))}
       </div>
 
-      <div className="flex items-center justify-between text-2xs text-text-muted mt-1">
+      <div className="flex items-center justify-between text-2xs text-text-secondary mt-1">
         <span>{worst}</span>
         <span className="flex items-center gap-1.5">
           <span className="w-[10px] h-[10px] rounded-[2px] border border-border-strong" style={{ backgroundColor: BAND_COLORS.nodata }} aria-hidden="true" />
@@ -69,7 +69,7 @@ export function MapLegend({ title, indicator, note, locale }: MapLegendProps) {
         </span>
         <span>{best}</span>
       </div>
-      {note && <p className="text-2xs text-text-muted mt-1">{note}</p>}
+      {note && <p className="text-2xs text-text-secondary mt-1">{note}</p>}
     </section>
   );
 }

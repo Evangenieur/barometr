@@ -84,6 +84,35 @@ html, body {
   outline-offset: 2px;
 }
 
+/* ─── Text over the map ──────────────────────────────────────────────────────── */
+/* No frame: the ocean colour darkens the countries under the text and fades out around it.
+   The map stays draggable through it; only the controls take the pointer. */
+.map-overlay {
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  pointer-events: none;
+  text-shadow: 0 0 3px #0B1219, 0 0 8px #0B1219;
+}
+.map-overlay [role='group'] {
+  background: transparent;
+  border-color: transparent;
+}
+.map-overlay [role='group'] button[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.12);
+}
+.map-overlay-top {
+  top: 0;
+  right: 0;
+  padding: 10px 16px 40px;
+  background: linear-gradient(to bottom, rgba(11, 18, 25, 0.88), rgba(11, 18, 25, 0.7) 55%, rgba(11, 18, 25, 0));
+}
+.map-overlay-bottom {
+  bottom: 0;
+  padding: 56px 72px calc(16px + var(--bottom-clear)) 16px;
+  background: radial-gradient(farthest-side at 0 100%, rgba(11, 18, 25, 0.92), rgba(11, 18, 25, 0.8) 60%, rgba(11, 18, 25, 0)) 0 100% / 100% 100% no-repeat;
+}
+
 /* ─── MapLibre overrides ─────────────────────────────────────────────────────── */
 .maplibregl-canvas-container {
   cursor: default !important;
