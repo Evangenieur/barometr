@@ -272,8 +272,8 @@ export function MapLibreMap({
   const applyRef = useRef({ applyScores, applySelection });
   useEffect(() => { applyRef.current = { applyScores, applySelection }; }, [applyScores, applySelection]);
 
+  /** Let go only once the effects below have run: none of them may move the map in the meantime */
   const pilotRef = useRef(pilot);
-  pilotRef.current = pilot;
   /** Brought here by a replay: the address keeps the view of the link until the visitor moves the map */
   const isLanded = useRef(false);
   /** Margins to reach during a replay */
@@ -645,10 +645,38 @@ export function MapLibreMap({
     };
   }, [coveredShare, readMargins, topRef, bottomRef, quarter]);
 
+  /** The replay is over, or the visitor took over */
+  const release = (map: maplibregl.Map, over: Pilot) => {
+    record(map, quarterRef.current);
+    const { landing } = over;
+    const side = quarterRef.current;
+    const padding = readMarginsRef.current();
+    if (!landing) {
+      // The visitor took over: the address holds the place they are at
+      keepView(boundsAround(map.getCenter(), map.getZoom(), sizeOf(map.getContainer(), side), toInterface(paddingOf(map), side)), map.getBearing());
+      return;
+    }
+    isLanded.current = true;
+    // The view of the link: most often where the map already is
+    const target = cameraOf(landing.bounds, sizeOf(map.getContainer(), side), toInterface(padding, side));
+    nextMargins.current = padding;
+    map.easeTo({ ...target, bearing: restingBearing(landing.bearing, turnRef.current.canTurn), padding, duration: PILOT_EASE_MS });
+    nextMargins.current = null;
+  };
+  const releaseRef = useRef(release);
+
   // A replay leads the map: at each screen refresh, what the screen of the recording showed
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !pilot) return;
+    if (!map) return;
+    if (!pilot) {
+      const over = pilotRef.current;
+      pilotRef.current = null;
+      if (over) releaseRef.current(map, over);
+      return;
+    }
+    pilotRef.current = pilot;
+    isLanded.current = false;
     isHome.current = false;
     opening.current = null;
     map.stop();
@@ -700,25 +728,7 @@ export function MapLibreMap({
       nextMargins.current = null;
     };
     step();
-    return () => {
-      cancelAnimationFrame(frame);
-      if (mapRef.current !== map) return;
-      record(map, quarterRef.current);
-      const { landing } = pilot;
-      const side = quarterRef.current;
-      const padding = readMarginsRef.current();
-      if (!landing) {
-        // The visitor took over: the address holds the place they are at
-        keepView(boundsAround(map.getCenter(), map.getZoom(), sizeOf(map.getContainer(), side), toInterface(paddingOf(map), side)), map.getBearing());
-        return;
-      }
-      isLanded.current = true;
-      // The view of the link: most often where the map already is
-      const target = cameraOf(landing.bounds, sizeOf(map.getContainer(), side), toInterface(padding, side));
-      nextMargins.current = padding;
-      map.easeTo({ ...target, bearing: restingBearing(landing.bearing, turnRef.current.canTurn), padding, duration: PILOT_EASE_MS });
-      nextMargins.current = null;
-    };
+    return () => cancelAnimationFrame(frame);
   }, [pilot]);
 
   // The phone itself is laid on its side, screen included: the map no longer has to be
