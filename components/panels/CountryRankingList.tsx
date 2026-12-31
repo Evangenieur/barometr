@@ -22,6 +22,8 @@ export interface RankEntry {
 
 interface CountryRankingListProps {
   entries: RankEntry[];
+  /** Its rows say how far the panel is scrolled */
+  isMain?: boolean;
   /** All the countries, when the list shows only some of them */
   ranking?: RankEntry[];
   activeCountryCode: string | null;
@@ -33,16 +35,17 @@ type RankRowProps = Omit<RankEntry, 'rawValue'> & {
   rawValue: number | undefined;
   place: Place | null;
   isActive: boolean;
+  index: number | null;
   onCountrySelect: CountryRankingListProps['onCountrySelect'];
   locale: Locale;
 };
 
 /** Drawn again only when its own figures change, and laid out only when in view: there are some 170, for each year */
-const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue, place, isActive, onCountrySelect, locale }: RankRowProps) {
+const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue, place, isActive, index, onCountrySelect, locale }: RankRowProps) {
   const name = countryName(geoCode, geoName, locale);
   return (
     // The mark of the last one goes a little over its row, which must not cut it
-    <li className={cn('flex items-stretch', place !== 'last' ? '[content-visibility:auto] [contain-intrinsic-height:32px]' : '[--hat-height:80%]')}>
+    <li data-row={index === null ? undefined : `r${index}`} className={cn('flex items-stretch', place !== 'last' ? '[content-visibility:auto] [contain-intrinsic-height:32px]' : '[--hat-height:80%]')}>
       <button
         onClick={() => onCountrySelect(geoCode)}
         className={cn(
@@ -74,13 +77,13 @@ const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue,
   );
 });
 
-export function CountryRankingList({ entries, ranking = entries, activeCountryCode, onCountrySelect, locale }: CountryRankingListProps) {
+export function CountryRankingList({ entries, isMain = false, ranking = entries, activeCountryCode, onCountrySelect, locale }: CountryRankingListProps) {
   const ties = new Map<number, number>();
   for (const { rank } of ranking) if (rank !== null) ties.set(rank, (ties.get(rank) ?? 0) + 1);
   const total = ranking.filter(({ rank }) => rank !== null).length;
   return (
     <ol>
-      {entries.map(({ geoCode, geoName, score, rank, rawValue }) => (
+      {entries.map(({ geoCode, geoName, score, rank, rawValue }, i) => (
         <RankRow
           key={geoCode}
           geoCode={geoCode}
@@ -90,6 +93,7 @@ export function CountryRankingList({ entries, ranking = entries, activeCountryCo
           rawValue={rawValue}
           place={rank === null ? null : placeOf({ rank, total, ties: ties.get(rank)! })}
           isActive={geoCode === activeCountryCode}
+          index={isMain ? i : null}
           onCountrySelect={onCountrySelect}
           locale={locale}
         />

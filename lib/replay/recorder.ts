@@ -5,7 +5,7 @@
  */
 import { bring, changed, viewOf } from '@/lib/replay/carry';
 import { decodeReplay, encodeReplay } from '@/lib/replay/codec';
-import { isStill, joined, marksOf, toKeyframes, without } from '@/lib/replay/edit';
+import { isStill, joined, marksOf, showsSame, toKeyframes, without } from '@/lib/replay/edit';
 import { poseAt } from '@/lib/replay/path';
 import type { NavState } from '@/lib/domains/types';
 import type { Clock } from '@/lib/useTimeline';
@@ -19,6 +19,8 @@ const STILL_MS = 150;
 const SAME_GESTURE_MS = 250;
 /** A panel that opens after a choice belongs with it */
 const PANEL_MS = 900;
+/** Longer than the momentum of a scroll goes unheard */
+const SCROLL_MS = 500;
 /** What the map did during a pause is spread over the years before, to last at least this long */
 const PAUSED_MOVE_MS = 700;
 /** Longer than a panel takes to open */
@@ -83,6 +85,7 @@ export class Recorder {
   /** A hand is on the map, recorded or not */
   private isHeld = false;
   private movedAt = -Infinity;
+  private scrolledAt = -Infinity;
   private chosen = { now: -Infinity, year: 0 };
 
   private listeners = new Set<() => void>();
@@ -289,7 +292,7 @@ export class Recorder {
   /** The map is in someone's hand, or on its way to what they chose */
   isBusy(): boolean {
     const now = performance.now();
-    return this.isHeld || now - this.movedAt < STILL_MS || now - this.chosen.now < PANEL_MS;
+    return this.isHeld || now - this.movedAt < STILL_MS || now - this.scrolledAt < SCROLL_MS || now - this.chosen.now < PANEL_MS;
   }
   /** While the years play: the year from which the recording goes on by itself, null when nothing is left of it */
   join(): number | null {
@@ -402,7 +405,7 @@ export class Recorder {
     if (!tape || !this.isOn || !this.frame) return;
     const before = this.lastStack(tape).nav;
     const isOther = nav.domainId !== before.domainId || nav.indicatorId !== before.indicatorId;
-    if (!isOther && nav.countryCode === before.countryCode && nav.showsValues === before.showsValues && nav.marks.join() === before.marks.join()) return;
+    if (showsSame(nav, before)) return;
     if (isOther && nav.year !== null) {
       // The other map opens on that year, and waits
       this.clock = null;
@@ -453,6 +456,9 @@ export class Recorder {
       this.put(Math.max(year, last.year, tape.hasGesture ? tape.first + 1 : tape.first), { nav: last.nav, frame });
     }
   }
+  /** A hand scrolls a panel: `follow` tells how far, a little later */
+  scroll(): void { this.scrolledAt = performance.now(); }
+
   /** The map has come to rest */
   rest(): void {
     this.isHeld = false;

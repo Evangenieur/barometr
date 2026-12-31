@@ -17,8 +17,12 @@ export const isStill = (a: Pose, b: Pose) =>
   Math.hypot(a.x - b.x, a.y - b.y) * worldPx(b.zoom) <= SAME.px
   && Math.abs(a.zoom - b.zoom) <= SAME.zoom && Math.abs(a.bearing - b.bearing) <= SAME.bearing;
 
+/** The same panel open, scrolled to the same place */
+export const isSamePanel = (a: NavState, b: NavState): boolean =>
+  (a.ranking ?? false) === (b.ranking ?? false) && (a.scroll ?? '') === (b.scroll ?? '');
 /** The same thing on the screen, whatever the year */
-export const showsSame = (a: NavState, b: NavState): boolean =>
+export const showsSame = (a: NavState, b: NavState): boolean => isSameChoice(a, b) && isSamePanel(a, b);
+const isSameChoice = (a: NavState, b: NavState): boolean =>
   a.domainId === b.domainId && a.indicatorId === b.indicatorId && a.countryCode === b.countryCode
   && a.showsValues === b.showsValues && a.marks.join() === b.marks.join();
 
@@ -67,7 +71,8 @@ export function toKeyframes({ stacks, keys }: Replay, years: number[] | null, ke
   const near = (year: number) => (!stops?.length ? Math.max(year, first.year + 1)
     : stops.reduce((best, stop) => (Math.abs(stop - year) < Math.abs(best - year) ? stop : best)));
 
-  const choices = choicesOf(stacks);
+  // A panel that scrolls does not move the map
+  const choices = choicesOf(stacks.filter(({ nav }, i) => i === 0 || !isSameChoice(nav, stacks[i - 1]!.nav)));
   const byYear = new Map([[first.year, first]]);
   for (const stack of stacks.slice(1)) {
     const year = near(stack.year);

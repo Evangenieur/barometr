@@ -7,6 +7,7 @@ import { AppHeader, MENU_ID } from '@/components/layout/AppHeader';
 import { DomainSidebar } from '@/components/navigation/DomainSidebar';
 import { CountryPanel } from '@/components/panels/CountryPanel';
 import { MobileSheet, SHEET_SHARE, SIDE_SHEET, sideSheetWidth } from '@/components/panels/MobileSheet';
+import { ScrollBox } from '@/components/panels/ScrollBox';
 import { PanelSize } from '@/components/panels/PanelSize';
 import { PanelHeader } from '@/components/panels/PanelHeader';
 import { GlobalStatsPanel } from '@/components/panels/GlobalStatsPanel';
@@ -47,6 +48,7 @@ import { currentAngle, openingView } from '@/lib/mapView';
 import { OrientationContext, isUpright, restingBearing, useOrientation } from '@/lib/orientation';
 import { localeInfo } from '@/lib/i18n/locales';
 import { t, ui } from '@/lib/utils/i18n';
+import type { NavState } from '@/lib/domains/types';
 import type { Camera, SheetSize } from '@/lib/mapMemory';
 
 // Its texts are long and few visitors need them at once
@@ -54,6 +56,8 @@ const InfoPanel = dynamic(() => import('@/components/info/InfoPanel'), { ssr: fa
 /** It is read more than it is glanced at: a little more room than the other sheets */
 const INFO_SHARE = 0.56;
 const MAP_WAIT_MS = 15000;
+/** Among the panels, the others go by their country */
+const RANKING = 'ranking';
 /** Tailwind's lg */
 const DESKTOP = '(min-width: 1024px) and (min-height: 500px)';
 
@@ -71,7 +75,9 @@ function MapAppInner() {
   // A shared link can hold a part of the map
   const [linkView] = useState(() => (left ? null : openingView()));
   // Or what someone did while the years played, shown again before the map settles on that part
+  const showPanel = useRef<(nav: NavState) => void>(() => {});
   const replay = useReplay(left === null, {
+    onPanel: (next) => showPanel.current(next),
     changeNav,
     onStart: () => {
       setMobileStatsOpen(false);
@@ -122,15 +128,62 @@ function MapAppInner() {
     left ? left.rightPanel : nav.countryCode ? 'country' : 'stats'
   );
 
+  // One set of panels at a time: beside the map, or in a sheet over it (Tailwind's lg)
+  const [isDesktop, setDesktop] = useState(() => window.matchMedia(DESKTOP).matches);
+  useEffect(() => {
+    const query = window.matchMedia(DESKTOP);
+    const update = () => setDesktop(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+
+  // What a recording keeps of the panels. Beside the map the ranking is there from the start:
+  // it counts once the visitor opens or scrolls it.
+  const [isRankingUsed, setRankingUsed] = useState(false);
+  if (isRankingUsed && rightPanel !== 'stats') setRankingUsed(false);
+  const isRankingOpen = isDesktop ? isRankingUsed && rightPanel === 'stats' : isMobileStatsOpen;
+  const panelKey = isRankingOpen ? RANKING : nav.countryCode ?? '';
+  const [scrolled, setScrolled] = useState<{ key: string; to: string; isOrder: boolean } | null>(null);
+  // A panel opens at its top
+  if (scrolled && scrolled.key !== panelKey) setScrolled(null);
+  const scroll = scrolled?.key === panelKey ? scrolled.to : '';
+  const seenNav = useMemo(() => ({ ...nav, ranking: isRankingOpen, scroll }), [nav, isRankingOpen, scroll]);
+  const rankingScroll = useMemo(() => ({
+    order: scrolled?.isOrder && scrolled.key === RANKING ? scrolled : null,
+    onScroll: (to: string) => { setRankingUsed(true); setScrolled({ key: RANKING, to, isOrder: false }); },
+    onHand: () => recorder.scroll(),
+  }), [scrolled]);
+  const countryScroll = useMemo(() => ({
+    order: scrolled?.isOrder && scrolled.key !== RANKING ? scrolled : null,
+    onScroll: (to: string) => setScrolled({ key: nav.countryCode ?? '', to, isOrder: false }),
+    onHand: () => recorder.scroll(),
+  }), [scrolled, nav.countryCode]);
+  /** The ranking a replay opens stays, even with another country */
+  const keepRanking = useRef(false);
+  showPanel.current = ({ ranking = false, scroll: to = '', countryCode }) => {
+    // Always: the start of a replay has just closed it
+    if (!isDesktop) setMobileStatsOpen(ranking);
+    if (ranking !== isRankingOpen) {
+      setRankingUsed(ranking);
+      if (isDesktop) setRightPanel(ranking ? 'stats' : countryCode ? 'country' : null);
+      if (ranking) { setInfoOpen(false); setTucked(false); }
+    }
+    keepRanking.current = ranking && countryCode !== nav.countryCode;
+    const key = ranking ? RANKING : countryCode ?? '';
+    if (key !== panelKey || to !== scroll) setScrolled(key === panelKey || to !== '' ? { key, to, isOrder: true } : null);
+  };
+
   // Switch to country panel when a country is selected
   const prevCountryRef = useRef(nav.countryCode);
   useEffect(() => {
-    if (nav.countryCode !== null && nav.countryCode !== prevCountryRef.current) {
+    if (nav.countryCode !== null && nav.countryCode !== prevCountryRef.current && !keepRanking.current) {
       setRightPanel('country');
     }
     if (nav.countryCode === null && prevCountryRef.current !== null) {
       setRightPanel('stats');
     }
+    keepRanking.current = false;
     prevCountryRef.current = nav.countryCode;
   }, [nav.countryCode, nav.domainId]);
 
@@ -207,8 +260,8 @@ function MapAppInner() {
   const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isCovered, { year: nav.year, setYear },
     left && left.year !== null ? { view: `${left.nav.domainId ?? ''}/${left.nav.indicatorId ?? ''}`, year: left.year, isPlaying: left.isPlaying } : null,
     { isDriven: () => replay.isOn || (!reducedMotion && recorder.awaits()), heldYear: () => recorder.heldYear });
-  replay.live.current = { nav, timeline, status: historyStatus, isReady: isReady && isMapReady };
-  const [isAwaited, setAwaited] = useRecorder(timeline, nav, replay.isOn || replay.isLed);
+  replay.live.current = { nav: seenNav, timeline, status: historyStatus, isReady: isReady && isMapReady };
+  const [isAwaited, setAwaited] = useRecorder(timeline, seenNav, replay.isOn || replay.isLed);
   const { play: playAgain, leave: leaveMap, isOn: isReplaying } = replay;
   // Recorded on another map, played on this one as the years of a map do when it opens
   useEffect(() => {
@@ -236,15 +289,6 @@ function MapAppInner() {
   const panelStep = deferredStep && timeline?.frames.includes(deferredStep.frame) ? deferredStep : null;
   const panelFrame = panelStep && panelStep.frame !== latestFrame ? panelStep.frame : null;
 
-  // One set of panels at a time: beside the map, or in a sheet over it (Tailwind's lg)
-  const [isDesktop, setDesktop] = useState(() => window.matchMedia(DESKTOP).matches);
-  useEffect(() => {
-    const query = window.matchMedia(DESKTOP);
-    const update = () => setDesktop(query.matches);
-    update();
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, []);
   /** Nothing is worked out for a ranking that is not on screen */
   const showsStats = isDesktop ? rightPanel === 'stats' : isMobileStatsOpen;
 
@@ -455,7 +499,7 @@ function MapAppInner() {
         onClose={onClose}
         locale={locale}
       />
-      <div className="flex-1 overflow-y-auto">
+      <ScrollBox scroll={rankingScroll}>
         {yearFilter && <div className="px-4 pt-3">{yearFilter}</div>}
         <GlobalStatsPanel
           stats={stats}
@@ -470,7 +514,7 @@ function MapAppInner() {
           activeIndicatorId={nav.indicatorId}
           {...(activeIndicator ? { rawUnit: t(activeIndicator.unitLabel, locale) } : {})}
         />
-      </div>
+      </ScrollBox>
     </>
   );
 
@@ -488,6 +532,7 @@ function MapAppInner() {
       globalNote={timeline ? globalNote(panelFrame !== null) : null}
       isMapReady={isMapReady}
       isReplaying={replay.isOn}
+      scroll={countryScroll}
       onClose={closeCountryPanel}
       onFigureSelect={openFigure}
       onDomainSelect={openDomain}
@@ -616,7 +661,7 @@ function MapAppInner() {
           {rightPanel === null && !isInfoOpen && (
             <button
               className={cn(mapButton, 'hidden lg:flex absolute top-4 end-4 z-10')}
-              onClick={() => setRightPanel('stats')}
+              onClick={() => { setRightPanel('stats'); setRankingUsed(true); }}
               aria-label={ui('fullRanking', locale)}
               title={ui('fullRanking', locale)}
             >

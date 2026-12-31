@@ -39,12 +39,14 @@ interface Hands {
   onStart: () => void;
   /** Before each change of view */
   onNav: (nav: NavState) => void;
+  /** The panel that was open, and how far it was scrolled */
+  onPanel: (nav: NavState) => void;
 }
 
 /** Should the dial not answer, the replay goes on without it */
 const PATIENCE_MS = 1500;
-/** The map and the dial: a finger there takes over from the replay */
-const HELD = '.maplibregl-canvas-container, [data-year-strip], [role="slider"]';
+/** The map, the dial and the open panel: a finger there takes over from the replay */
+const HELD = '.maplibregl-canvas-container, [data-year-strip], [role="slider"], [data-scroller]';
 const LAID_BEARING = 60;
 /** Time the map takes to a recorded place it was away from */
 const GLIDE_MS = 600;
@@ -61,7 +63,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     if (!replay) return null;
     const nav = readNav(window.location.search);
     // Shared from a past year, the link holds the view of that year: the years go on to the latest one all the same
-    return nav.year === null ? { nav, isOfLink: true } : endingOf(replay);
+    return nav.year === null ? { nav: { ...panelOf(replay.stacks[replay.stacks.length - 1]!.nav), ...nav }, isOfLink: true } : endingOf(replay);
   });
   const [state, setState] = useState<'on' | 'done'>('on');
   const isOn = replay !== null && state === 'on';
@@ -107,6 +109,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     setPilot({ now: isJoining && place ? blend(place, now) : now, turns, landing });
     if (!isJoining) {
       handsRef.current.onStart();
+      handsRef.current.onPanel(start.nav);
       handsRef.current.changeNav((now) => ({ ...start.nav, year: from === null ? null : now.year }));
     }
     setState('on');
@@ -186,6 +189,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     const isOther = next.domainId !== nav.domainId || next.indicatorId !== nav.indicatorId;
     if (isOther && !isStill) return;
     handsRef.current.onNav(next);
+    handsRef.current.onPanel(next);
     // Without a year, another map would play from its first
     handsRef.current.changeNav((now) => ({ ...next, year: isOther ? year : now.year }));
   }, []);
@@ -271,6 +275,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     let clockBefore: Clock | null = null;
     const change = (nav: NavState) => {
       handsRef.current.onNav(nav);
+      handsRef.current.onPanel(nav);
       // A year asked for stops the dial: only another map needs one
       handsRef.current.changeNav((now) => (nav !== final && viewOf(now) === viewOf(nav) ? { ...nav, year: now.year } : nav));
     };
@@ -288,6 +293,8 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
         const year = next === begin.current.next ? begin.current.year : at.current;
         index = year === null ? 0 : Math.max(0, timeline.frames.findLastIndex((f) => f.year <= year));
         timeline.seek(index);
+        // A country's panel only takes its place once the country is there
+        if (next === begin.current.next) handsRef.current.onPanel(start.nav);
         step = 'dial';
         since = now;
         return;
@@ -387,6 +394,8 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
   return { replay, isOn, pilot, isLed, live, play, amend, scrub, leave };
 }
 
+/** What the address does not say */
+const panelOf = ({ ranking = false, scroll = '' }: NavState) => ({ ranking, scroll });
 const stackAt = ({ stacks }: Replay, year: number): Stack => stacks.findLast((stack) => stack.year <= year) ?? stacks[0]!;
 const placeAt = (replay: Replay, year: number): Place => ({ pose: poseAt(replay.keys, year), frame: stackAt(replay, year).frame });
 const turnsOf = ({ keys }: Replay): boolean => keys.some(({ bearing }) => Math.abs(bearing) >= LAID_BEARING);

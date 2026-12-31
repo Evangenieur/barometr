@@ -21,6 +21,7 @@ import { getOutlook, getOutlookRow, getOutlookYear, outlookDomainId, OUTLOOK_YEA
 import { GLOBAL_PAST, loadArchive } from '@/lib/history';
 import { useNavigation } from '@/lib/context/NavigationContext';
 import { domainMark, indicatorMark, isRowMark, markOfView, marksOfCountry } from '@/lib/marks';
+import { SCROLLER, usePanelScroll } from '@/lib/panelScroll';
 import { markMember, mixId } from '@/lib/mix';
 import { MotionContext } from '@/lib/motion';
 import { placeOf, rankColor } from '@/lib/standing';
@@ -30,6 +31,7 @@ import { t, ui } from '@/lib/utils/i18n';
 import { formatChange, formatHeadline, formatPeriod, formatTurning, formatValue, hasRaisedOrdinals, ordinalSuffix } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
 import type { SyntheticEvent } from 'react';
+import type { PanelScroll } from '@/lib/panelScroll';
 import type { Archive, HistoryFrame } from '@/lib/history';
 import type { Place, Position } from '@/lib/standing';
 import type { Locale } from '@/lib/domains/types';
@@ -101,6 +103,7 @@ interface CountryPanelProps {
   isMapReady: boolean;
   /** A replay leads: the figures it circles come into view */
   isReplaying: boolean;
+  scroll: PanelScroll;
   onClose: () => void;
   /** Shows a figure on the map; null, null: the global score */
   onFigureSelect: (domainId: string | null, indicatorId: string | null) => void;
@@ -120,6 +123,7 @@ export const CountryPanel = memo(function CountryPanel({
   globalNote,
   isMapReady,
   isReplaying,
+  scroll,
   onClose,
   onFigureSelect,
   onDomainSelect,
@@ -187,6 +191,12 @@ export const CountryPanel = memo(function CountryPanel({
   const quarterRef = useRef(quarter);
   quarterRef.current = quarter;
   const scroller = useRef<HTMLDivElement>(null);
+  usePanelScroll(scroller, scroll);
+  // The row a replay goes to must not stay hidden in a closed domain
+  const { order } = scroll;
+  useEffect(() => {
+    if (order) setExpandedDomains((open) => new Set([...open, ...getDomainsWith([order.to.split('.')[0]!])]));
+  }, [order]);
 
   // A tap on a figure circles it, or takes its circle off. The last one circled decides the colours of the map.
   const circle = (e: SyntheticEvent) => {
@@ -383,7 +393,8 @@ export const CountryPanel = memo(function CountryPanel({
 
       <div
         ref={scroller}
-        className="flex-1 overflow-y-auto"
+        {...SCROLLER}
+        className="relative flex-1 overflow-y-auto"
         onClickCapture={(e) => { hold(e); circle(e); }}
         onKeyDownCapture={(e) => { if (e.key === 'Enter' || e.key === ' ') circle(e); }}
       >
@@ -546,7 +557,7 @@ export const CountryPanel = memo(function CountryPanel({
                 return (
                   <div key={definition.id} className={isExpanded ? 'bg-base' : undefined}>
                     <div
-                      data-row
+                      data-row={domainMark(definition.id)}
                       className={cn(
                         'flex items-center gap-2 h-[34px] pe-3 text-sm transition-colors duration-100 hover:bg-elevated hover:text-text-primary',
                         isActive || isExpanded ? 'text-text-primary' : 'text-text-secondary',
@@ -616,7 +627,7 @@ export const CountryPanel = memo(function CountryPanel({
                           return (
                             <div
                               key={ind.id}
-                              data-row
+                              data-row={indicatorMark(ind.id)}
                               className={cn(
                                 'flex items-stretch gap-2 pe-3 text-xs transition-colors duration-100 hover:bg-elevated',
                                 isIndActive && 'bg-elevated'

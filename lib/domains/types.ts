@@ -148,6 +148,9 @@ export interface NavState {
   marks: string[];
   /** The circled rows were showing their values, not their ranks */
   showsValues: boolean;
+  /** Only in a recording, never in the address: the ranking was open, and how far the open panel was scrolled, see lib/panelScroll.ts */
+  ranking?: boolean;
+  scroll?: string;
 }
 
 // ─── Domain registry ──────────────────────────────────────────────────────────

@@ -193,6 +193,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
               </div>
             )}
             <CountryRankingList
+              isMain
               entries={rankedCountries}
               activeCountryCode={activeCountryCode}
               onCountrySelect={onCountrySelect}
