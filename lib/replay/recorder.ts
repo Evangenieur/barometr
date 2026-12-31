@@ -117,14 +117,15 @@ export class Recorder {
   /** Those that can be taken out: nothing is being recorded */
   keyframes = (): number[] => (this.tape?.hasGesture || this.state === 'playing' ? NONE : this.kept?.marks ?? NONE);
 
-  /** `isFromStart`: from the first year of the dial. From a later one, what was recorded before it still counts. */
+  /** `isFromStart`: from the first year of the dial. What was recorded until then still counts. */
   play(clock: Clock, isFromStart: boolean, nav: NavState): void {
     const { from } = clock;
     this.undoing = null;
     this.isOver = this.hasEnded = false;
     const isAfresh = isFromStart || !this.isOn || !this.tape || from < this.tape.first;
     if (isAfresh) this.save();
-    if (isAfresh && !isFromStart && this.kept && from > this.kept.replay.stacks[0]!.year) {
+    // On the first year too, the keyframe there may be stays
+    if (isAfresh && this.kept && from >= this.kept.replay.stacks[0]!.year) {
       this.resume(from, clock, nav);
       return;
     }
