@@ -222,11 +222,33 @@ export class Recorder {
 
   /** The years the dial stops on */
   private years: number[] | null = null;
-  setYears(years: number[]): void {
+  /** `nav`: the view that has these years. true: the dial stood on the first year, and has to go to this one. */
+  setYears(years: number[], nav?: NavState): boolean {
+    const end = this.years?.[this.years.length - 1];
     this.years = years;
     // A link is read before the years are known
     if (this.kept?.isRaw) this.kept = this.keep(this.kept.replay, this.kept.hash);
+    const isMoved = !!nav && this.startOn(years, end ?? years[years.length - 1]!, nav);
     this.tell();
+    return isMoved;
+  }
+  /** A figure of the panel opened another map from the first year, or a link was made when the years began elsewhere: the start goes to the first year there is */
+  private startOn(years: number[], end: number, nav: NavState): boolean {
+    this.settle();
+    const { kept, carried, state } = this;
+    const start = kept?.replay.stacks[0];
+    if (!kept || !start || state === 'playing' || start.year === years[0] || viewOf(start.nav) !== viewOf(nav)) return false;
+    const whole = (carried?.shown && changed(carried, kept.replay, nav)) ?? kept.replay;
+    const next: Carried = { whole, view: viewOf(nav), end, shown: null };
+    const replay = bring(next, nav, years);
+    const moved = this.keep(toKeyframes(replay, years, marksOf(replay)));
+    this.carried = next;
+    next.shown = { hash: moved?.hash ?? null, first: years[0]!, last: years[years.length - 1]! };
+    if (!this.tape) { this.kept = moved; return false; }
+    const stood = this.year === start.year;
+    if (stood) this.year = years[0]!;
+    this.swap(moved);
+    return stood;
   }
 
   /** The dial is turned by hand: the recording waits, whole. */
@@ -250,6 +272,8 @@ export class Recorder {
   private isAway = false;
   /** Past year the visitor had stopped on; null: the years play from the first */
   heldYear: number | null = null;
+  /** For the dial of the next map: on its first year when it stood on the first one here */
+  get opensOn(): number | null { return this.startsThere && this.heldYear !== null ? -Infinity : this.heldYear; }
   /** The other map was asked for on the first year: it is the start the visitor wants */
   private startsThere = false;
 
@@ -287,7 +311,11 @@ export class Recorder {
     if (startsThere && pose && frame) {
       const first = years[0]!;
       replay.stacks[0] = { year: first, nav: { ...nav, year: null }, frame };
-      replay.keys[0] = { ...pose, year: first };
+      // For as long as the map stood on the start before: the old one must not come back as a keyframe of its own
+      const [was] = replay.keys;
+      const moves = was ? replay.keys.findIndex((key) => !isStill(was, key)) : 0;
+      const stood = moves === -1 ? replay.keys.length : moves;
+      replay.keys = [{ ...pose, year: first }, ...replay.keys.map((key, i) => (i < stood ? { ...pose, year: key.year } : key)).slice(1)];
       replay.hasStart = true;
     } else if (!carried) return false;
     this.kept = this.keep(toKeyframes(replay, years, marksOf(replay)));

@@ -128,7 +128,9 @@ export function useTimeline(
         leftRef.current = null;
         const wanted = back?.year ?? askedRef.current ?? openingRef.current.heldYear();
         // Not every year has an edition: the one before stands for it, as in the country panel
-        const asked = wanted === null ? -1 : frames.findLastIndex((f) => f.year <= wanted);
+        const found = wanted === null ? -1 : frames.findLastIndex((f) => f.year <= wanted);
+        // From another map, on a year before this one begins: on its first
+        const asked = wanted !== null && !isArrival.current ? Math.max(0, found) : found;
         const arrives = isArrival.current && asked > 0;
         isArrival.current = false;
         const isDriven = openingRef.current.isDriven();

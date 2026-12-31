@@ -265,7 +265,7 @@ function MapAppInner() {
   // Past years: played when a map opens, once it is drawn and the menu no longer covers it
   const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isCovered, { year: nav.year, setYear },
     left && left.year !== null ? { view: `${left.nav.domainId ?? ''}/${left.nav.indicatorId ?? ''}`, year: left.year, isPlaying: left.isPlaying } : null,
-    { isDriven: () => replay.isOn || (!reducedMotion && recorder.awaits()), heldYear: () => recorder.heldYear });
+    { isDriven: () => replay.isOn || (!reducedMotion && recorder.awaits()), heldYear: () => recorder.opensOn });
   replay.live.current = { nav: seenNav, timeline, status: historyStatus, isReady: isReady && isMapReady };
   const [isAwaited, setAwaited] = useRecorder(timeline, seenNav, replay.isOn || replay.isLed);
   const { play: playAgain, leave: leaveMap, isOn: isReplaying } = replay;

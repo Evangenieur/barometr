@@ -44,16 +44,21 @@ function withEnd({ stacks, keys, hasStart }: Replay, from: number, to: number): 
   };
 }
 
-/** What it shows of these years. Before its first one the map waits on the start; a place it was leaving for later stays out. */
-function within({ stacks, keys, hasStart }: Replay, first: number, last: number): Replay {
+/**
+ * What it shows of these years. The keyframe of the start is always on their first one: brought back to it when they begin
+ * earlier; when they begin later, it stands for all that was done before, as the map would be by then. A place the map
+ * was leaving for later stays out.
+ */
+function within(replay: Replay, first: number, last: number): Replay {
+  const { stacks, keys } = replay;
   const start = stacks.findLast(({ year }) => year <= first) ?? stacks[0]!;
   const place = keys.findLast(({ year }) => year <= first) ?? keys[0]!;
   return {
     stacks: [
       { ...start, year: first, nav: { ...start.nav, year: null } },
-      ...stacks.filter(({ year }) => year > first && year <= last),
+      ...stacks.filter(({ year }, i) => i > 0 && year > first && year <= last),
     ],
-    hasStart,
+    hasStart: marksOf(replay).some((year, i) => year <= first || (i === 0 && replay.hasStart)),
     keys: [{ ...place, year: first }, ...keys.filter(({ year }) => year > first && year <= last)],
   };
 }
@@ -86,11 +91,17 @@ export function changed({ whole, end: latest, shown }: Carried, replay: Replay |
   // It leaves for what comes after when it did before
   const leaves = Math.max(first, ...keys.map(({ year }) => year).filter((year) => year <= last));
   const wait: Key[] = later.length > 0 && leaves > end.year ? [{ ...end, year: leaves }] : [];
+  // Nothing but the start was on the years this map does not have: it is the same one, and has just been seen
+  const from = stacks[0]!.year;
+  const isSameStart = from < first && !marksOf({ stacks, keys }).some((year) => year <= first);
+  const before = isSameStart ? [] : stacks.filter(({ year }) => year < first);
+  const begun = isSameStart ? [{ ...middle.stacks[0]!, year: from }, ...middle.stacks.slice(1)] : middle.stacks;
+  const held = isSameStart ? [{ ...middle.keys[0]!, year: from }, ...middle.keys] : [...keys.filter(({ year }) => year < first), ...middle.keys];
   const all = {
-    hasStart: stacks[0]!.year < first ? whole.hasStart : replay?.hasStart,
-    stacks: [...stacks.filter(({ year }) => year < first), ...middle.stacks, ...stacks.filter(({ year }) => year > last && year !== latest)]
+    hasStart: from < first && !isSameStart ? whole.hasStart : replay?.hasStart,
+    stacks: [...before, ...begun, ...stacks.filter(({ year }) => year > last && year !== latest)]
       .map((stack, i) => ({ ...stack, nav: { ...stack.nav, year: i === 0 ? null : stack.year } })),
-    keys: [...keys.filter(({ year }) => year < first), ...middle.keys, ...wait, ...later],
+    keys: [...held, ...wait, ...later],
   };
   return marksOf(all).length > 0 ? all : null;
 }

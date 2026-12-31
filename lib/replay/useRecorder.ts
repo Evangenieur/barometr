@@ -34,13 +34,15 @@ export function useRecorder(timeline: Timeline | null, nav: NavState, isReplayin
   const allFrames = timeline?.frames;
   const navRef = useRef(nav);
   navRef.current = nav;
+  const seekRef = useRef(timeline?.seek);
+  seekRef.current = timeline?.seek;
   const shownYear = useRef(0);
   shownYear.current = timeline?.frames[timeline.index]?.year ?? 0;
   useEffect(() => {
     if (!allFrames) return;
     const years = allFrames.map((f) => f.year);
     if (recorder.enter(years, shownYear.current, navRef.current)) setAwaited(true);
-    recorder.setYears(years);
+    if (recorder.setYears(years, navRef.current)) seekRef.current?.(0);
   }, [allFrames]);
 
   const seen = useRef<{ clock: Clock | null; frames: HistoryFrame[] | null; year: number | null }>({ clock: null, frames: null, year: null });
