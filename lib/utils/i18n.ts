@@ -28,7 +28,7 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   holdToRest:       { fr: 'Appui long sur lecture : ajouter une pause', en: 'Hold the play button to add a pause', es: 'Mantener pulsado reproducir: añadir una pausa' },
   noRestAtEnd:      { fr: 'L’animation s’arrête déjà sur la dernière année', en: 'The animation already stops on the latest year', es: 'La animación ya se detiene en el último año' },
   holdToMove:       { fr: 'Appui long sur un point : le déplacer', en: 'Hold a dot to move it to another year', es: 'Mantener pulsado un punto: moverlo' },
-  addNote:          { fr: 'Commenter cette année', en: 'Comment on this year', es: 'Comentar este año' },
+  tapToNote:        { fr: 'Toucher l’année : ajouter une phrase', en: 'Tap the year to add a few words', es: 'Tocar el año: añadir una frase' },
   editNote:         { fr: 'Modifier le commentaire', en: 'Edit the comment', es: 'Editar el comentario' },
   notePlaceholder:  { fr: 'Une phrase sur {years}', en: 'A few words about {years}', es: 'Una frase sobre {years}' },
   noteAuthor:       { fr: 'Commentaire de l’auteur du lien', en: 'Comment by the author of the link', es: 'Comentario del autor del enlace' },

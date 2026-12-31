@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Check, MessageSquarePlus, MessageSquareText } from 'lucide-react';
+import { Check } from 'lucide-react';
+import { hintsOf } from '@/lib/hints';
 import { cleanNote, MAX_NOTE, noteAt } from '@/lib/notes';
 import { recorder } from '@/lib/replay/recorder';
 import { cn } from '@/lib/utils/cn';
@@ -47,26 +48,8 @@ function useShownNote(timeline: Timeline, notes: Note[]): Note | null {
   return notes.find((note) => note.year === year) ?? (held?.on === year ? known(held.note) : null);
 }
 
-const ICON = 'drop-shadow-[0_0_3px_#0B1219]';
-/** Beside the bin, as light as it is */
-export function NoteButton({ hasNote, isWriting, onWrite, locale }: { hasNote: boolean; isWriting: boolean; onWrite: () => void; locale: Locale }) {
-  const label = ui(hasNote ? 'editNote' : 'addNote', locale);
-  const Icon = hasNote ? MessageSquareText : MessageSquarePlus;
-  return (
-    <button
-      data-note
-      aria-label={label}
-      aria-expanded={isWriting}
-      title={label}
-      // The field keeps the focus: losing it closes it, and the click would open it again
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onWrite}
-      className={cn('pointer-events-auto relative z-10 w-[44px] h-[44px] -ms-1.5 low:-ms-3 flex-shrink-0 rounded-full flex items-center justify-center text-text-primary hover:opacity-100 active:opacity-100 animate-in transition-opacity duration-300', hasNote || isWriting ? 'opacity-100' : 'opacity-60')}
-    >
-      <Icon size={18} strokeWidth={1.75} className={ICON} aria-hidden="true" />
-    </button>
-  );
-}
+/** How to write one: said when a keyframe is made, no more once the visitor has written */
+export const noteHints = hintsOf('barometr.noteHints', 2);
 
 const CARD = 'mx-auto w-fit max-w-[min(100%,360px)] rounded-xl bg-[#0B1219]/85 shadow-lg [text-shadow:none]';
 
@@ -85,6 +68,8 @@ export function MapNote({ timeline, isWriting, onWriting, isCovered, locale }: M
   const shown = useShownNote(timeline, notes);
   const { year } = timeline.frames[timeline.index]!;
   if (!isWriting && !shown) return null;
+  // Touched, the one of the year on the dial can be changed; while the years play, the map keeps the finger
+  const isOpen = !timeline.clock && shown?.year === year;
   return (
     <>
     {/* A tap beside the field closes it, and chooses no country */}
@@ -95,7 +80,8 @@ export function MapNote({ timeline, isWriting, onWriting, isCovered, locale }: M
         isCovered && !isWriting ? 'bottom-[calc(18px+max(0px,var(--bottom-clear)))]' : 'top-[calc(var(--map-top)+116px)] low:top-[calc(var(--map-top)+92px)]')}
     >
       {isWriting ? <NoteField key={year} year={year} text={notes.find((note) => note.year === year)?.text ?? ''} onDone={() => onWriting(false)} locale={locale} /> : (
-        <figure key={`${shown!.year} ${shown!.text}`} role="status" className={cn(CARD, 'map-note px-3.5 py-2 text-center', isCovered && '!bg-[#0B1219] border border-border-default')}>
+        <figure key={`${shown!.year} ${shown!.text}`} role="status" title={isOpen ? ui('editNote', locale) : undefined} onClick={isOpen ? () => onWriting(true) : undefined}
+          className={cn(CARD, 'map-note px-3.5 py-2 text-center', isOpen && 'pointer-events-auto cursor-pointer', isCovered && '!bg-[#0B1219] border border-border-default')}>
           <blockquote dir="auto" className="text-[15px] leading-snug font-semibold text-text-primary [overflow-wrap:anywhere] text-balance">{shown!.text}</blockquote>
           <figcaption className="mt-0.5 text-2xs text-text-secondary"><span className="tabular-nums">{shown!.year}</span> · {ui('noteAuthor', locale)}</figcaption>
         </figure>
@@ -124,6 +110,7 @@ function NoteField({ year, text: before, onDone, locale }: { year: number; text:
     const letters = [...next.replace(/\s*\n\s*/g, ' ')].slice(0, MAX_NOTE).join('');
     setText(letters);
     recorder.annotate(year, letters);
+    if (letters) noteHints.end();
   };
   const label = ui('notePlaceholder', locale, { years: year });
   return (

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Trash2, Undo2 } from 'lucide-react';
+import { hintsOf } from '@/lib/hints';
 import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
@@ -15,16 +16,7 @@ const HINT_MS = 3500;
 const LET_GO_MS = 400;
 
 /** Said the first times a keyframe goes and others stay, no more once the long press has been used */
-const HINTS_KEY = 'barometr.eraseHints';
-const HINTS = 2;
-let hintsGiven = 0;
-function countHints(add: number): number {
-  try {
-    hintsGiven = Math.max(hintsGiven, Number(localStorage.getItem(HINTS_KEY)) || 0) + add;
-    if (add > 0) localStorage.setItem(HINTS_KEY, String(hintsGiven));
-  } catch { /* storage blocked: counted for this visit */ }
-  return hintsGiven;
-}
+const hints = hintsOf('barometr.eraseHints', 2);
 
 /** Fills with red from the bottom, over `fill` ms; 'tried' starts to, then empties, on its own; 'held' fills up as soon as it is there */
 export function Bin({ size, fill }: { size: number; fill: number | null | 'tried' | 'held' }) {
@@ -96,7 +88,7 @@ export function EraseButton({ year, mode, undoes, count, onAmend, onHint, onThre
         setHeld(false);
         onThreat(false);
         onHint(null);
-        countHints(HINTS);
+        hints.end();
         onAmend('eraseAll');
       }, HOLD_MS),
     ];
@@ -117,7 +109,7 @@ export function EraseButton({ year, mode, undoes, count, onAmend, onHint, onThre
     if (isDone.current) { isDone.current = false; return; }
     if (mode === 'all') { hint(); return; }
     onAmend(mode);
-    if (mode === 'erase' && count > 1 && countHints(0) < HINTS) { countHints(1); hint(); }
+    if (mode === 'erase' && count > 1 && hints.take()) hint();
     else onHint(null);
   };
 

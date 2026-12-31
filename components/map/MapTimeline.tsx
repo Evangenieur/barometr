@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { Bin, EraseButton } from '@/components/map/EraseButton';
-import { NoteButton } from '@/components/map/MapNote';
+import { noteHints } from '@/components/map/MapNote';
 import { PlayButton, RestCount } from '@/components/map/PlayButton';
 import { DIAL_ABOVE, YearDial } from '@/components/map/YearDial';
 import { recorder } from '@/lib/replay/recorder';
@@ -75,7 +75,6 @@ export function MapTimeline({ timeline, onAmend, onShift, onScrub, onHalt, isWri
   const isRecording = useSyncExternalStore(recorder.subscribe, recorder.isRecording);
   const keyframes = useSyncExternalStore(recorder.subscribe, recorder.keyframes);
   const rests = useSyncExternalStore(recorder.subscribe, recorder.rests);
-  const notes = useSyncExternalStore(recorder.subscribe, recorder.notes);
   const undoes = useSyncExternalStore(recorder.subscribe, recorder.undoes);
   const { year } = frames[index]!;
   // Just moved, a keyframe is under the needle: to put it back comes first
@@ -97,13 +96,18 @@ export function MapTimeline({ timeline, onAmend, onShift, onScrub, onHalt, isWri
     if (key) say(ui(key, locale));
   }, [say, locale]);
   useEffect(() => () => clearTimeout(hintTimer.current), []);
+  // A keyframe, or how the story ends
+  const canWrite = !isPlaying && (keyframes.includes(year) || (isLatest && keyframes.length > 0) || isWriting);
+  const seenKeyframes = useRef(new Set<number>());
+  useEffect(() => {
+    const isNew = !isPlaying && keyframes.includes(year) && !seenKeyframes.current.has(year);
+    keyframes.forEach((mark) => seenKeyframes.current.add(mark));
+    if (isNew && recorder.notes().every((one) => one.year !== year) && noteHints.take()) say(ui('tapToNote', locale));
+  }, [keyframes, year, isPlaying, say, locale]);
   return (
     <section className="max-w-[520px] low:max-w-[250px] mx-auto" aria-label={ui('timeline', locale)}>
-      <YearDial frames={frames} index={index} onSeek={seek} onScrub={onScrub} onShift={onShift} onKeyframe={hintKeyframe} isThreatened={isThreatened} resting={resting} turnMs={reducedMotion ? 0 : fadeMs} clock={clock} locale={locale} side={resting ? <RestCount seconds={resting.seconds} locale={locale} /> : !isPlaying && (
-        <>
-          {erasing && <EraseButton year={year} mode={erasing} undoes={undoes} count={keyframes.length} onAmend={onAmend} onHint={hintErase} onThreat={setThreatened} locale={locale} />}
-          {(keyframes.length > 0 || isWriting) && !isThreatened && <NoteButton hasNote={notes.some((one) => one.year === year)} isWriting={isWriting} onWrite={() => onWriting(!isWriting)} locale={locale} />}
-        </>
+      <YearDial frames={frames} index={index} onSeek={seek} onScrub={onScrub} onShift={onShift} onKeyframe={hintKeyframe} onYearTap={canWrite ? () => onWriting(!isWriting) : null} isThreatened={isThreatened} resting={resting} turnMs={reducedMotion ? 0 : fadeMs} clock={clock} locale={locale} side={resting ? <RestCount seconds={resting.seconds} locale={locale} /> : !isPlaying && erasing && (
+        <EraseButton year={year} mode={erasing} undoes={undoes} count={keyframes.length} onAmend={onAmend} onHint={hintErase} onThreat={setThreatened} locale={locale} />
       )}>
         <PlayButton timeline={timeline} isRecording={isRecording} rest={rests.find((rest) => rest.year === year)?.seconds ?? 0} onHalt={onHalt} onResting={setResting}
           onHint={say} className={cn(BUTTON, isRecording && RECORDING)} iconClass={ICON} locale={locale} />
