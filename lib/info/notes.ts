@@ -221,6 +221,11 @@ export const INDICATOR_NOTES: Record<string, Text> = {
     en: 'This is an average, which says nothing about how it is shared. Multinationals inflate it in some countries, such as Ireland.',
     es: 'Es una media, que no dice nada del reparto. Las multinacionales la inflan en algunos países, como Irlanda.',
   },
+  employment_rate: {
+    fr: 'Une petite activité agricole ou informelle compte comme un emploi : dans les pays pauvres, un taux haut veut souvent dire que personne ne peut se passer de travailler. Une population âgée le fait baisser.',
+    en: 'Small-scale farming or informal work counts as a job: in poor countries, a high rate often means that nobody can afford not to work. An ageing population lowers it.',
+    es: 'Una pequeña actividad agrícola o informal cuenta como empleo: en los países pobres, una tasa alta suele significar que nadie puede permitirse no trabajar. Una población envejecida la hace bajar.',
+  },
   unemployment_rate: {
     fr: 'Ceux qui ne cherchent pas d’emploi ne sont pas comptés. Un chiffre bas ne dit rien des revenus ni du niveau de vie.',
     en: 'People who are not looking for a job are not counted. A low figure says nothing about income or living standards.',
@@ -230,6 +235,11 @@ export const INDICATOR_NOTES: Record<string, Text> = {
     fr: 'Barometr note mieux une économie tournée vers les services : c’est un choix, pas un jugement de la source.',
     en: 'Barometr scores an economy based on services higher: this is a choice, not a judgement by the source.',
     es: 'Barometr puntúa mejor una economía orientada a los servicios: es una elección, no un juicio de la fuente.',
+  },
+  national_savings_gdp: {
+    fr: 'Ce n’est pas l’épargne des ménages seuls. Une épargne très haute peut venir du pétrole ou d’une consommation trop faible, et la Banque mondiale et le FMI divergent parfois : les trois pays où l’écart dépasse 20 points restent sans chiffre.',
+    en: 'This is not household savings alone. Very high savings can come from oil or from consumption that is too low, and the World Bank and the IMF sometimes disagree: the three countries where the gap exceeds 20 points are left blank.',
+    es: 'No es solo el ahorro de los hogares. Un ahorro muy alto puede venir del petróleo o de un consumo demasiado bajo, y el Banco Mundial y el FMI a veces discrepan: los tres países donde la diferencia supera 20 puntos quedan sin cifra.',
   },
   manufacturing_share: {
     fr: 'Barometr note mieux une industrie forte : c’est un choix, pas un jugement de la source.',

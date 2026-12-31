@@ -446,5 +446,19 @@
   "source": "IHME",
   "url": "https://ourworldindata.org/grapher/death-rate-from-natural-disasters",
   "note": "tenYearMean"
+ },
+ "employment_rate": {
+  "from": 1991,
+  "to": 2025,
+  "hold": 4,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/SL.EMP.TOTL.SP.ZS"
+ },
+ "national_savings_gdp": {
+  "from": 1976,
+  "to": 2025,
+  "hold": 4,
+  "source": "Banque mondiale",
+  "url": "https://data.worldbank.org/indicator/NY.GNS.ICTR.ZS"
  }
 }
