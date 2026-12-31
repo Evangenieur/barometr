@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { OrientationContext, pointIn } from '@/lib/orientation';
 import { EraseAll } from '@/components/map/EraseButton';
 import { feel } from '@/lib/haptics';
@@ -7,10 +7,11 @@ import { dialDots } from '@/lib/shareFlight';
 import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
 import type { HistoryFrame } from '@/lib/history';
-import { colorOn, mixColors, valueOn } from '@/lib/curve';
+import { HELD, INK, shapeOf, slide, SLIDE_MS } from '@/lib/dialShape';
 import { yearAt } from '@/lib/clock';
 import type { Clock } from '@/lib/clock';
 import type { Curve } from '@/lib/curve';
+import type { Line, Shape } from '@/lib/dialShape';
 import type { Locale } from '@/lib/domains/types';
 
 interface YearDialProps {
@@ -18,6 +19,7 @@ interface YearDialProps {
   index: number;
   /** Figures of the selected country: the graduations rise to them */
   curve: Curve | null;
+  room: Room;
   onSeek: (index: number) => void;
   /** While a hand turns the dial, with the fraction of the year; `isStill` once it has stopped */
   onScrub: (year: number, isStill: boolean) => void;
@@ -54,10 +56,10 @@ const CURVE_LEAST = 5;
 /** Below the graduations: the decades, and the dots of the keyframes */
 const CURVE_FOOT = 10;
 const CURVE_MARK = 8;
-const CURVE_FADE_MS = 300;
 /** Between two dots that touch */
-const CURVE_EDGE = '#0B1219';
-const INK = '#EAF0F6';
+const CURVE_EDGE = [11, 18, 25];
+const INK_COLOR = `rgb(${INK.join(',')})`;
+const mix = (from: number, to: number, share: number) => from + (to - from) * share;
 const NEEDLE = '#5CA4F5';
 /** Keyframes, which the link will show again: on the free side of the graduations */
 const MARK_COLOR = '#F0445A';
@@ -83,13 +85,17 @@ const EDGE_PX_PER_S = 170;
     As wide as the screen on a phone, as the dial on a computer. It ends where the shade starts to fade. */
 export const TOP_STRIP = 'pointer-events-auto touch-none absolute -z-10 top-0 bottom-10 inset-x-0 md:mx-auto md:max-w-[552px]';
 /** On the parent of the dial and of the sheets: what the graduations take to rise to the figures of a country */
-export const CURVE_ROOM = '[--curve:18px] low:[--curve:10px]';
-/** Several countries: their lines need room to part */
-export const CURVES_ROOM = '[--curve:38px] low:[--curve:22px]';
-export const NO_CURVE_ROOM = '[--curve:0px]';
-/** DIAL_HEIGHT and that room */
-const CANVAS_HEIGHT = 'h-[48px] low:h-[40px]';
-const CANVAS_HEIGHT_MANY = 'h-[68px] low:h-[52px]';
+export const CURVE_ROOM = {
+  none: '[--curve:0px]',
+  one: '[--curve:18px] low:[--curve:10px]',
+  /** Several countries: their lines need room to part */
+  many: '[--curve:38px] low:[--curve:22px]',
+};
+export type Room = keyof typeof CURVE_ROOM;
+/** The same, and on a low screen */
+const ROOM_PX = { none: [0, 0], one: [18, 10], many: [38, 22] } as const;
+/** DIAL_HEIGHT and the most room */
+const CANVAS_HEIGHT = 'h-[68px] low:h-[52px]';
 /** Height of one digit in the year, in em */
 const DIGIT_EM = 1.15;
 
@@ -104,7 +110,7 @@ function wheelPosition(value: number, place: number): number {
  * A graduated wheel seen from the front, turning under a fixed needle, with the year in rolling digits.
  * One graduation per calendar year; the faint ones have no published figures.
  */
-export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKeyframe, onYearTap, isThreatened, resting, turnMs, clock, locale, children, side }: YearDialProps) {
+export function YearDial({ frames, index, curve, room, onSeek, onScrub, onShift, onKeyframe, onYearTap, isThreatened, resting, turnMs, clock, locale, children, side }: YearDialProps) {
   const first = frames[0]!.year;
   const last = frames[frames.length - 1]!.year;
   const year = frames[index]!.year;
@@ -121,19 +127,25 @@ export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKey
   const restingRef = useRef(resting);
   restingRef.current = resting;
   const shaking = useRef<number | null>(null);
-  /** The last one stays while its place closes */
-  const curveRef = useRef(curve);
-  if (curve) curveRef.current = curve;
-  /** From the plain graduations (0) to those that carry the figures (1), and back */
-  const blend = useRef({ from: 0, to: 0, since: -Infinity });
-  const blended = () => {
-    const { from, to, since } = blend.current;
-    const left = (1 - Math.min(1, (performance.now() - since) / CURVE_FADE_MS)) ** 3;
-    return to + (from - to) * left;
-  };
+  const { isLow } = useContext(OrientationContext);
+  const roomPx = ROOM_PX[room][isLow ? 1 : 0];
+  const target = useMemo(() => shapeOf(frames, curve, roomPx), [frames, curve, roomPx]);
+  /** What is on the screen. A dial that opens on a country starts from its plain graduations. */
+  const shape = useRef<Shape>();
+  shape.current ??= curve ? shapeOf(frames, null, roomPx) : target;
+  const sliding = useRef<{ since: number; at: (time: number) => Shape } | null>(null);
+  const shapeNow = useCallback((): Shape => {
+    const under = sliding.current;
+    if (under) {
+      const time = (performance.now() - under.since) / SLIDE_MS;
+      shape.current = under.at(time);
+      if (time >= 1) sliding.current = null;
+    }
+    return shape.current!;
+  }, []);
   const grabTimer = useRef<ReturnType<typeof setTimeout>>();
 
-  const spacing = useCallback((width: number) => Math.min(22, Math.max(6, width / Math.max(1, last - first))), [first, last]);
+  const spacing = useCallback((width: number) => Math.min(22, Math.max(6, width / Math.max(1, shape.current!.span))), []);
 
   /** Across the dial, null when turned out of sight */
   const placeOf = useCallback((y: number, width: number): number | null => {
@@ -143,99 +155,102 @@ export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKey
   }, [last, spacing]);
 
   /** The dots of the keyframes stay on the free side of the graduations, whichever way these go */
-  const markYOf = useCallback((height: number) => MARK_Y + (height - CURVE_MARK - MARK_Y) * (curveRef.current ? blended() : 0), []);
+  const markYOf = useCallback(({ room: extra, shown }: Shape) => mix(MARK_Y, DIAL_HEIGHT + extra - CURVE_MARK, shown), []);
 
-  /** The graduations rise to the figures of the country, in its colours on the map. The years to come are fainter than those already past. */
-  const drawCurve = useCallback((ctx: CanvasRenderingContext2D, { runs, low, high, others = [] }: Curve, width: number, height: number, published: Set<number>, shown: number) => {
+  /** The graduations, which rise to the figures of the country in its colours on the map. The years to come are fainter than those already past. */
+  const drawShape = useCallback((ctx: CanvasRenderingContext2D, { origin, size, shown, room: extra, ticks, lines }: Shape, width: number) => {
     const radius = width / 2;
-    const angleOf = (y: number) => Math.max(-Math.PI / 2, Math.min(Math.PI / 2, ((y - position.current) * spacing(width)) / radius));
-    const xOf = (y: number) => radius + radius * Math.sin(angleOf(y));
+    const height = DIAL_HEIGHT + extra;
+    const now = position.current - origin;
+    const step = spacing(width) / radius;
+    const angleOf = (i: number) => Math.max(-Math.PI / 2, Math.min(Math.PI / 2, (i - now) * step));
+    const xOf = (i: number) => radius + radius * Math.sin(angleOf(i));
     const base = height - CURVE_FOOT;
-    const yOf = (value: number) => base - CURVE_LEAST - ((value - low) / (high - low)) * (base - CURVE_LEAST - CURVE_TOP);
-    const strengthOf = (y: number) => (y <= position.current + 0.01 ? 1 : 0.7) * Math.cos(angleOf(y));
+    const rise = base - CURVE_LEAST - CURVE_TOP;
+    const strengthOf = (i: number) => (i <= now + 0.01 ? 1 : 0.7) * Math.cos(angleOf(i));
+    // Those in sight, and one more on each side
+    const reach = Math.PI / 2 / step;
+    const [start, end] = [Math.max(0, Math.floor(now - reach)), Math.min(size - 1, Math.ceil(now + reach))];
+    const colorAt = (rgb: Float32Array, i: number, share = 0) => {
+      const channel = (k: number) => Math.round(share === 0 ? rgb[i * 3 + k]! : mix(rgb[i * 3 + k]!, rgb[i * 3 + 3 + k]!, share));
+      return `rgb(${channel(0)},${channel(1)},${channel(2)})`;
+    };
+    const disc = (x: number, y: number, size: number, color: string) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, size, 0, 2 * Math.PI);
+      ctx.fill();
+    };
 
-    // Decades and half-decades go on below the line the graduations stand on
-    for (let y = first; y <= last; y++) {
-      if (Math.abs(angleOf(y)) >= Math.PI / 2) continue;
-      const value = valueOn({ runs, low, high }, y);
-      const x = xOf(y);
-      const top = value === null ? base - 3 : base - (base - yOf(value)) * shown;
-      ctx.fillStyle = value === null ? INK : colorOn({ runs }, y) ?? INK;
-      ctx.globalAlpha = Math.cos(angleOf(y)) * (value === null ? 0.3 : (published.has(y) ? 0.75 : 0.3) * (others.length > 0 ? 0.35 : 1)) * (y <= position.current + 0.01 ? 1 : 0.8);
-      ctx.fillRect(x - 0.75, top, 1.5, base - top);
-      if (y % 5 !== 0) continue;
-      ctx.fillStyle = INK;
-      ctx.globalAlpha = Math.cos(angleOf(y)) * 0.9;
+    for (let i = start; i <= end; i++) {
+      if (Math.abs((i - now) * step) >= Math.PI / 2 || ticks.on[i]! < 0.01) continue;
+      const y = origin + i;
+      const x = xOf(i);
+      const seen = Math.cos(angleOf(i)) * ticks.on[i]!;
+      const plain = y % 10 === 0 ? 18 : y % 5 === 0 ? 13 : 8;
+      const above = DIAL_ABOVE ? 0 : DIAL_HEIGHT - plain;
+      const top = mix(above, base - mix(3, CURVE_LEAST + ticks.height[i]! * rise, ticks.rises[i]!), shown);
+      const foot = mix(above + plain, base, shown);
+      ctx.fillStyle = colorAt(ticks.rgb, i);
+      ctx.globalAlpha = seen * mix(ticks.plain[i]!, ticks.strength[i]! * (i <= now + 0.01 ? 1 : 0.8), shown);
+      ctx.fillRect(x - 0.75, top, 1.5, foot - top);
+      if (y % 5 !== 0 || shown < 0.01) continue;
+      // Decades and half-decades go on below the line the graduations stand on
+      ctx.fillStyle = INK_COLOR;
+      ctx.globalAlpha = seen * 0.9 * shown;
       ctx.fillRect(x - 0.75, base + 2, 1.5, y % 10 === 0 ? CURVE_FOOT - 2 : 4);
     }
 
     ctx.lineCap = 'butt';
     ctx.lineWidth = 2.25;
     // The country of the panel over the others
-    for (const run of [...others, { runs }].flatMap((one) => one.runs)) {
-      run.forEach((to, i) => {
-        const from = run[i - 1];
-        if (!from) {
-          // A figure alone still shows
-          if (run.length > 1) return;
-          ctx.globalAlpha = strengthOf(to.year) * shown;
-          ctx.fillStyle = to.color;
-          ctx.beginPath();
-          ctx.arc(xOf(to.year), yOf(to.value), 2.5, 0, 2 * Math.PI);
-          ctx.fill();
-          return;
+    const order = lines.length > 1 ? [...lines].sort((a, b) => a.main - b.main) : lines;
+    const yOf = (line: Line, i: number) => {
+      const k = Math.floor(i);
+      return base - CURVE_LEAST - (i === k ? line.height[k]! : mix(line.height[k]!, line.height[k + 1]!, i - k)) * rise;
+    };
+    for (const line of order) {
+      // Year by year: the wheel is round, a long line across it is not straight
+      for (let i = start; i <= end; i++) {
+        if (line.lone[i]! > 0.01) {
+          ctx.globalAlpha = strengthOf(i) * line.lone[i]!;
+          disc(xOf(i), yOf(line, i), 2.5, colorAt(line.rgb, i));
         }
-        // Year by year: the wheel is round, a long line across it is not straight. Cut at the needle, where it changes strength.
-        const stops = [from.year];
-        for (let k = from.year + 1; k < to.year; k++) stops.push(k);
-        stops.push(to.year);
-        const cut = position.current;
-        if (cut > from.year && cut < to.year && !stops.includes(cut)) stops.push(cut);
-        stops.sort((a, b) => a - b);
-        const heightAt = (y: number) => yOf(from.value + ((to.value - from.value) * (y - from.year)) / (to.year - from.year));
-        for (let k = 1; k < stops.length; k++) {
-          const [y0, y1] = [stops[k - 1]!, stops[k]!];
-          const [x0, x1] = [xOf(y0), xOf(y1)];
-          if (x1 - x0 < 0.05) continue;
-          ctx.strokeStyle = mixColors(from.color, to.color, ((y0 + y1) / 2 - from.year) / (to.year - from.year));
-          ctx.globalAlpha = (strengthOf(y0) + strengthOf(y1)) / 2 * (to.isHeld ? 0.4 : 1) * shown;
+        const link = line.link[i]!;
+        if (link < 0.01 || i + 1 >= size) continue;
+        ctx.strokeStyle = colorAt(line.rgb, i, 0.5);
+        const stroke = (from: number, to: number) => {
+          const [x0, x1] = [xOf(from), xOf(to)];
+          if (x1 - x0 < 0.05) return;
+          ctx.globalAlpha = ((strengthOf(from) + strengthOf(to)) / 2) * link;
           ctx.beginPath();
-          ctx.moveTo(x0, heightAt(y0));
-          ctx.lineTo(x1, heightAt(y1));
+          ctx.moveTo(x0, yOf(line, from));
+          ctx.lineTo(x1, yOf(line, to));
           ctx.stroke();
-        }
-      });
+        };
+        // Cut at the needle, where it changes strength
+        if (now > i && now < i + 1) { stroke(i, now); stroke(now, i + 1); } else stroke(i, i + 1);
+      }
     }
 
-    // The needle, and the figure of the moment
-    ctx.globalAlpha = shown;
-    ctx.fillStyle = NEEDLE;
-    ctx.fillRect(radius - 1.5, 0, 3, height - 2);
-    for (const other of others) {
-      const at = valueOn(other, position.current);
-      if (at === null) continue;
-      ctx.fillStyle = CURVE_EDGE;
-      ctx.beginPath();
-      ctx.arc(radius, yOf(at), 5.25, 0, 2 * Math.PI);
-      ctx.fill();
-      ctx.fillStyle = other.tone ?? INK;
-      ctx.beginPath();
-      ctx.arc(radius, yOf(at), 4, 0, 2 * Math.PI);
-      ctx.fill();
-    }
-    const value = valueOn({ runs, low, high }, position.current);
-    if (value === null) { ctx.globalAlpha = 1; return; }
-    ctx.globalAlpha = shown;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(radius, yOf(value), 6, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.fillStyle = colorOn({ runs }, position.current) ?? INK;
-    ctx.beginPath();
-    ctx.arc(radius, yOf(value), 4.25, 0, 2 * Math.PI);
-    ctx.fill();
+    // The needle, longer than the graduations on the side of the year, and the figures of the moment
     ctx.globalAlpha = 1;
-  }, [first, last, spacing]);
+    ctx.fillStyle = NEEDLE;
+    ctx.fillRect(radius - 1.5, DIAL_ABOVE ? 0 : 2, 3, mix(DIAL_HEIGHT, height, shown) - 2);
+    const at = Math.floor(now + 1e-6);
+    const part = Math.max(0, now - at);
+    if (at < 0 || at >= size) return;
+    for (const line of order) {
+      const isOnYear = part < 1e-4 || at + 1 >= size;
+      const seen = isOnYear ? line.dot[at]! : Math.min(1, line.link[at]! / HELD);
+      if (seen < 0.01) continue;
+      const y = yOf(line, isOnYear ? at : now);
+      ctx.globalAlpha = seen;
+      disc(radius, y, mix(5.25, 6, line.main), `rgb(${CURVE_EDGE.map((edge) => Math.round(mix(edge, 255, line.main))).join(',')})`);
+      disc(radius, y, mix(4, 4.25, line.main), colorAt(line.rgb, at, isOnYear ? 0 : part));
+    }
+    ctx.globalAlpha = 1;
+  }, [spacing]);
 
   const draw = useCallback(() => {
     const held = grabbed.current;
@@ -255,25 +270,12 @@ export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKey
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const radius = width / 2;
-    const published = new Set(frames.map((f) => f.year));
-    const shown = curveRef.current ? blended() : 0;
-    const plain = 1 - shown;
-    if (curveRef.current && shown > 0) drawCurve(ctx, curveRef.current, width, height, published, shown);
-    ctx.fillStyle = INK;
-    for (let y = first; y <= last; y++) {
-      const angle = ((y - position.current) * spacing(width)) / radius;
-      if (Math.abs(angle) >= Math.PI / 2) continue;
-      const height = y % 10 === 0 ? 18 : y % 5 === 0 ? 13 : 8;
-      ctx.globalAlpha = Math.cos(angle) * (published.has(y) ? 0.9 : 0.3) * plain;
-      ctx.fillRect(radius + radius * Math.sin(angle) - 0.75, DIAL_ABOVE ? 0 : DIAL_HEIGHT - height, 1.5, height);
-    }
-    ctx.globalAlpha = plain;
-    ctx.fillStyle = NEEDLE;
-    // Longer than the graduations, on the side of the year
-    ctx.fillRect(radius - 1.5, DIAL_ABOVE ? 0 : 2, 3, DIAL_HEIGHT - 2);
-    ctx.globalAlpha = 1;
-    const markY = markYOf(height);
+    const seen = shapeNow();
+    // The year below goes down and up with it
+    const tall = `${Math.round((DIAL_HEIGHT + seen.room) * 100) / 100}px`;
+    if (canvas.parentElement!.style.height !== tall) canvas.parentElement!.style.height = tall;
+    drawShape(ctx, seen, width);
+    const markY = markYOf(seen);
     const { current: chosen } = restingRef;
     const dotted = held ? [...recorder.marks.filter((mark) => mark !== held.from), held.to]
       : chosen && chosen.seconds > 0 && !recorder.marks.includes(chosen.year) ? [...recorder.marks, chosen.year] : recorder.marks;
@@ -289,7 +291,7 @@ export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKey
       if (held?.to === mark) {
         // A finger hides the dot: its graduation shows on either side
         ctx.fillStyle = MARK_COLOR;
-        ctx.fillRect(x - 1, 0, 2, plain === 1 ? DIAL_HEIGHT : height);
+        ctx.fillRect(x - 1, 0, 2, DIAL_HEIGHT + seen.room * seen.shown);
       }
       // The one the dial stands on is larger
       const nearness = held?.to === mark ? 1.6 : Math.max(0, 1 - Math.abs(mark - position.current) * 2);
@@ -309,7 +311,7 @@ export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKey
       ctx.arc(x, y, RING_PX, 0, 2 * Math.PI);
       ctx.stroke();
     }
-  }, [frames, first, last, spacing, placeOf, drawCurve, markYOf]);
+  }, [placeOf, drawShape, markYOf, shapeNow]);
 
   // Turn to the current year, unless a finger holds the dial
   const scrubRef = useRef(onScrub);
@@ -378,19 +380,34 @@ export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKey
 
   useEffect(draw, [resting, draw]);
 
-  // A country is chosen, another one, or none any more
+  // A country more or less, another map: from what is on the screen to what must be
+  const isPlayingRef = useRef(false);
+  isPlayingRef.current = clock !== null;
+  const shapeFor = useRef<Shape>();
+  useLayoutEffect(() => {
+    const before = shapeNow();
+    if (shapeFor.current === target) return;
+    shapeFor.current = target;
+    if (before === target) { draw(); return; }
+    const width = canvasRef.current?.clientWidth ?? 0;
+    const reach = (Math.PI / 2) * (width / 2) / spacing(width);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      sliding.current = null;
+      shape.current = target;
+    } else sliding.current = { since: performance.now(), at: slide(before, target, [Math.max(first, position.current - reach), Math.min(last, position.current + reach)]) };
+    draw();
+  }, [target, draw, shapeNow, spacing, first, last]);
   useEffect(() => {
-    if (!curve && blend.current.to === 0) return;
-    const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    blend.current = { from: Math.min(blended(), curve ? 0.4 : 1), to: curve ? 1 : 0, since: isStill ? -Infinity : performance.now() };
+    if (!sliding.current) return;
     let frame = 0;
     const run = () => {
-      draw();
-      if (performance.now() - blend.current.since < CURVE_FADE_MS) frame = requestAnimationFrame(run);
+      // Playing, the years draw it already
+      if (!isPlayingRef.current) draw();
+      if (sliding.current) frame = requestAnimationFrame(run);
     };
-    run();
+    frame = requestAnimationFrame(run);
     return () => cancelAnimationFrame(frame);
-  }, [curve, draw]);
+  }, [target, draw]);
 
   useEffect(() => {
     if (!isThreatened || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -413,7 +430,7 @@ export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKey
       const width = canvas.clientWidth;
       return [...recorder.marks].sort((a, b) => a - b).map((mark) => {
         const across = (placeOf(mark, width) ?? (mark < position.current ? 0 : width)) - width / 2;
-        const down = markYOf(canvas.clientHeight) - canvas.clientHeight / 2;
+        const down = markYOf(shape.current!) - canvas.clientHeight / 2;
         const [x, y] = quarter === 90 ? [down, -across] : quarter === -90 ? [-down, across] : [across, down];
         return { x: box.left + box.width / 2 + x, y: box.top + box.height / 2 + y };
       });
@@ -598,9 +615,9 @@ export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKey
         {...hold}
         className="pointer-events-auto touch-none cursor-grab active:cursor-grabbing py-2 -my-1 rounded-md"
       >
-        {/* The place of the curve opens and closes; the canvas keeps its size */}
-        <div data-dial={DIAL_HEIGHT} className="overflow-hidden transition-[height] duration-300 motion-reduce:transition-none" style={{ height: `calc(${DIAL_HEIGHT}px + var(--curve, 0px))` }}>
-          <canvas ref={canvasRef} className={cn('block w-full', curveRef.current?.others ? CANVAS_HEIGHT_MANY : CANVAS_HEIGHT)} />
+        {/* Its height is written with the drawing; the canvas keeps its size */}
+        <div data-dial={DIAL_HEIGHT} className="overflow-hidden">
+          <canvas ref={canvasRef} className={cn('block w-full', CANVAS_HEIGHT)} />
         </div>
       </div>
 

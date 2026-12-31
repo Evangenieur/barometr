@@ -22,7 +22,7 @@ import { mapColor } from '@/lib/scoring';
 import { rankScore } from '@/lib/standing';
 import { MapNote } from '@/components/map/MapNote';
 import { MapTimeline, MapYear } from '@/components/map/MapTimeline';
-import { CURVE_ROOM, CURVES_ROOM, NO_CURVE_ROOM, TOP_STRIP } from '@/components/map/YearDial';
+import { CURVE_ROOM, TOP_STRIP } from '@/components/map/YearDial';
 import {
   computeScoreMap,
   computeRawValueMap,
@@ -69,6 +69,8 @@ const InfoPanel = dynamic(() => import('@/components/info/InfoPanel'), { ssr: fa
 const INFO_SHARE = 0.56;
 const MAP_WAIT_MS = 15000;
 /** Among the panels, the others go by their country */
+/** Longer, the years on the dial would pass for those of the new map */
+const HOLD_DIAL_MS = 1200;
 const RANKING = 'ranking';
 const COUNTRY = 'country';
 /** Tailwind's lg */
@@ -353,6 +355,19 @@ function MapAppInner() {
   }, [dialFrames, nav.countryCode, nav.domainId, nav.indicatorId, isRankMap, isNeutralMap, compared]);
   // Its place stays while the years of another map download: the year would jump up, then down again
   const hasCurveRoom = curve !== null || (nav.countryCode !== null && historyStatus === 'loading');
+  const curveRoom = !hasCurveRoom ? 'none' : compared.length > 0 ? 'many' : 'one';
+  // So does the dial itself, for a moment: its graduations and its curves then slide to those of the other map
+  const lastDial = useRef<{ dial: NonNullable<typeof dial>; curve: typeof curve } | null>(null);
+  if (dial) lastDial.current = { dial, curve };
+  const [isHoldOver, setHoldOver] = useState(false);
+  const isLoading = historyStatus === 'loading';
+  useEffect(() => {
+    if (!isLoading) return;
+    const timer = setTimeout(() => setHoldOver(true), HOLD_DIAL_MS);
+    return () => { clearTimeout(timer); setHoldOver(false); };
+  }, [isLoading]);
+  const held = !dial && isLoading && !isHoldOver ? lastDial.current : null;
+  const seenDial = dial ?? (held && { ...held.dial, clock: null });
   const latestFrame = timeline?.frames[timeline.frames.length - 1];
   const pastFrame = timeline && timeline.mapFrame !== latestFrame ? timeline.mapFrame : null;
   // The panels follow the dial without holding back the map: a slow phone skips some of their years.
@@ -744,7 +759,7 @@ function MapAppInner() {
         </div>
 
         {/* Map container */}
-        <div className={cn('flex-1 min-w-0 relative', hasCurveRoom ? (compared.length > 0 ? CURVES_ROOM : CURVE_ROOM) : NO_CURVE_ROOM, quarter === 0 && 'overflow-x-clip')}>
+        <div className={cn('flex-1 min-w-0 relative', CURVE_ROOM[curveRoom], quarter === 0 && 'overflow-x-clip')}>
           <MapLibreMap
             scoreMap={shownScores}
             colorMap={rankMap?.colors ?? shownScores}
@@ -776,10 +791,10 @@ function MapAppInner() {
           <div ref={mapTopRef} data-turns className={cn('map-overlay map-overlay-top low:transition-[left,right] low:duration-[420ms]', rightPanel === 'stats' && yearFilter && 'lg:hidden')}
             // Between the logo and the panel beside the map
             style={isLow ? { [localeInfo(locale).dir === 'rtl' ? 'left' : 'right']: isBeside ? SIDE_SHEET : '0px' } : undefined}>
-            {dial && <MapTimeline timeline={dial} curve={curve} onAmend={replay.amend} onShift={replay.shift} onHalt={replay.halt} onScrub={replay.scrub} isWriting={writingFor !== null} onWriting={(is) => setWritingFor(is ? dialFrame : null)} reducedMotion={reducedMotion} note={basisNote(!dial.isLatest)} locale={locale} />}
-            {!timeline && <div className={TOP_STRIP} />}
+            {seenDial && <MapTimeline timeline={seenDial} curve={held && nav.countryCode !== null ? held.curve : curve} room={curveRoom} isHeld={held !== null} onAmend={replay.amend} onShift={replay.shift} onHalt={replay.halt} onScrub={replay.scrub} isWriting={writingFor !== null} onWriting={(is) => setWritingFor(is ? dialFrame : null)} reducedMotion={reducedMotion} note={basisNote(!seenDial.isLatest)} locale={locale} />}
+            {!seenDial && <div className={TOP_STRIP} />}
             {/* The year never leaves its place, whether or not there are others to turn to */}
-            {!timeline && outlookYear === null && currentYears && <MapYear status={historyStatus} years={currentYears} onRetry={retry} locale={locale} />}
+            {!seenDial && outlookYear === null && currentYears && <MapYear status={historyStatus} years={currentYears} onRetry={retry} locale={locale} />}
             {/* The stats panel has its own */}
             {yearFilter && <div className={cn('pointer-events-auto w-[264px]', rightPanel === 'stats' && !isInfoOpen && 'lg:hidden')}>{yearFilter}</div>}
           </div>
