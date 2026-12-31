@@ -6,7 +6,7 @@ import { DistributionBar } from '@/components/ui/DistributionBar';
 import { ScoreDial } from '@/components/ui/ScoreDial';
 import { Flag } from '@/components/ui/Flag';
 import { CountryRankingList } from '@/components/panels/CountryRankingList';
-import { AGGREGATE_DATA } from '@/lib/aggregate';
+import { AGGREGATE_DATA, isWholeSeries } from '@/lib/aggregate';
 import { getDomain, getDomainForIndicator } from '@/lib/domains/registry';
 import { useFavorites, useFavoritesOpen } from '@/lib/favorites';
 import { cn } from '@/lib/utils/cn';
@@ -53,6 +53,9 @@ interface GlobalStatsPanelProps {
   locale: Locale;
   rankedCountries: RankedCountry[];
   activeCountryCode: string | null;
+  /** From the ranking: follows it there, or stops */
+  onCountryFollow: (geoCode: string) => void;
+  /** Opens its panel */
   onCountrySelect: (geoCode: string) => void;
   activeDomainId: string | null;
   activeIndicatorId: string | null;
@@ -70,6 +73,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
   locale,
   rankedCountries,
   activeCountryCode,
+  onCountryFollow,
   onCountrySelect,
   activeDomainId,
   activeIndicatorId,
@@ -88,6 +92,12 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
       .filter((a) => favoriteCodes.includes(a.geoCode) && !rankedCountries.some((c) => c.geoCode === a.geoCode))
       .map((a) => ({ geoCode: a.geoCode, geoName: a.geoName, score: -1, rank: null })),
   ];
+
+  // The country followed stays in sight, at the end, the years it has no figure
+  const missing = rankedCountries.some((c) => c.geoCode === activeCountryCode) ? undefined
+    : AGGREGATE_DATA.find((a) => a.geoCode === activeCountryCode);
+  const entries = missing ? [...rankedCountries, { geoCode: missing.geoCode, geoName: missing.geoName, score: -1, rank: null }] : rankedCountries;
+  const isWhole = activeIndicatorId !== null && isWholeSeries(activeIndicatorId);
 
   const avgScore = 'worldAvgScore' in stats ? stats.worldAvgScore : stats.avgScore;
   const avgLabel = ui(mode === 'global' ? 'worldAvg' : mode === 'domain' ? 'domainAvg' : 'indicatorAvg', locale);
@@ -185,7 +195,9 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
                       entries={favorites}
                       ranking={rankedCountries}
                       activeCountryCode={activeCountryCode}
-                      onCountrySelect={onCountrySelect}
+                      onCountrySelect={onCountryFollow}
+                      onCountryOpen={onCountrySelect}
+                      isWhole={isWhole}
                       locale={locale}
                     />
                   </div>
@@ -194,9 +206,12 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
             )}
             <CountryRankingList
               isMain
-              entries={rankedCountries}
+              entries={entries}
+              ranking={rankedCountries}
               activeCountryCode={activeCountryCode}
-              onCountrySelect={onCountrySelect}
+              onCountrySelect={onCountryFollow}
+              onCountryOpen={onCountrySelect}
+              isWhole={isWhole}
               locale={locale}
             />
           </div>
