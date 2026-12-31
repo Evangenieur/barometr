@@ -399,8 +399,41 @@ export class Recorder {
     this.tell();
   }
 
+  private isForAllYears = false;
+  /** A country is about to be followed in the ranking, or let go: to see where it comes from, that goes for all the years */
+  chooseForAllYears(): void { this.isForAllYears = !this.clock && this.state !== 'playing'; }
+  /** false: other years have a country of their own, which stays */
+  private putInAllYears(nav: NavState): boolean {
+    this.settle();
+    const { tape, kept } = this;
+    if (!tape) return false;
+    const stacks = kept?.replay.stacks ?? [...tape.stacks.values()];
+    const others = stacks.filter(({ year }, i) => i === 0 || year !== this.year);
+    if (others.some((stack) => stack.nav.countryCode !== others[0]!.nav.countryCode)) return false;
+    const { countryCode, marks, showsValues, ranking = false, scroll = '' } = nav;
+    const all = kept && this.keep({
+      keys: kept.replay.keys,
+      stacks: stacks.map((stack) => ({ ...stack, nav: { ...stack.nav, countryCode, marks, showsValues, ranking, scroll } })),
+    });
+    if (all) this.swap(all);
+    else {
+      this.kept = null;
+      this.tape = this.blank(tape.first, null, nav, performance.now());
+      if (this.tape) this.tape.start = tape.start;
+    }
+    // The map may go to that country
+    if (this.tape) this.tape.hasGesture = true;
+    this.undoing = null;
+    this.settleSoon();
+    this.tell();
+    return true;
+  }
+
   /** The view as it is now; the first call after a change counts */
   follow(now: number, nav: NavState): void {
+    const isForAll = this.isForAllYears;
+    this.isForAllYears = false;
+    if (isForAll && this.isOn && this.putInAllYears(nav)) return;
     const { tape } = this;
     if (!tape || !this.isOn || !this.frame) return;
     const before = this.lastStack(tape).nav;
