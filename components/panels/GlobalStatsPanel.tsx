@@ -2,6 +2,7 @@
 
 import { memo, useState } from 'react';
 import { ChevronDown, Star, X } from 'lucide-react';
+import { Roomy } from '@/components/ui/Roomy';
 import { DistributionBar } from '@/components/ui/DistributionBar';
 import { ScoreDial } from '@/components/ui/ScoreDial';
 import { Flag } from '@/components/ui/Flag';
@@ -63,7 +64,11 @@ interface GlobalStatsPanelProps {
   /** Years behind the figures, when the map shows a past one */
   pastYears?: string | undefined;
   /** What the number of ranked countries covers, for the year shown */
-  rankingNote?: string | undefined;
+  rankingNote: string;
+  /** The longest it gets over the years; '' when there is never one */
+  longestNote: string;
+  /** The years can play */
+  hasPast: boolean;
   /** Unit of the raw values in the ranking (e.g. "ans", "% GDP") */
   rawUnit?: string;
 }
@@ -80,6 +85,8 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
   activeIndicatorId,
   pastYears,
   rankingNote,
+  longestNote,
+  hasPast,
   rawUnit,
 }: GlobalStatsPanelProps) {
   const [showRanking, setShowRanking] = useState(true);
@@ -131,6 +138,18 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
     };
   })();
 
+  const sourceLine = (years: string | null) => (
+    <>
+      {years && ui('dataYears', locale, { years })}
+      {about?.sources.map(([label, url]) => (
+        <span key={url}>
+          {' · '}
+          <a href={url} target="_blank" rel="noopener noreferrer" className="text-accent-blue hover:underline">{label}</a>
+        </span>
+      ))}
+    </>
+  );
+
   return (
     <div className="flex flex-col">
       {about && (
@@ -138,13 +157,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
           <p className="text-pretty">{about.description}</p>
           {(about.dataYear || about.sources.length > 0) && (
             <p className="mt-1.5 text-text-muted">
-              {about.dataYear && ui('dataYears', locale, { years: about.dataYear })}
-              {about.sources.map(([label, url]) => (
-                <span key={url}>
-                  {' · '}
-                  <a href={url} target="_blank" rel="noopener noreferrer" className="text-accent-blue hover:underline">{label}</a>
-                </span>
-              ))}
+              {hasPast && about.dataYear ? <Roomy longest={sourceLine('0000–0000')}>{sourceLine(about.dataYear)}</Roomy> : sourceLine(about.dataYear)}
             </p>
           )}
         </div>
@@ -184,7 +197,11 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
         </h3>
         {showRanking && (
           <div className="py-1">
-            {rankingNote && <p className="px-4 pt-1 pb-0.5 text-2xs text-text-muted first-letter:uppercase">{rankingNote}</p>}
+            {longestNote && (
+              <p className="px-4 pt-1 pb-0.5 text-2xs text-text-muted">
+                <Roomy longest={longestNote}><span className="block first-letter:uppercase">{rankingNote}</span></Roomy>
+              </p>
+            )}
             {favorites.length > 0 && (
               <div className="mb-1 border-b border-border-subtle bg-base" role="group" aria-label={favoritesLabel}>
                 <div className="flex items-stretch">
@@ -231,6 +248,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
                       onCountrySelect={onCountryFollow}
                       onCountryOpen={onCountrySelect}
                       isWhole={isWhole}
+                      view={`${activeDomainId}/${activeIndicatorId}`}
                       locale={locale}
                     />
                   </div>
@@ -245,6 +263,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
               onCountrySelect={onCountryFollow}
               onCountryOpen={onCountrySelect}
               isWhole={isWhole}
+              view={`${activeDomainId}/${activeIndicatorId}`}
               locale={locale}
             />
           </div>

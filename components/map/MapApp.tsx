@@ -358,10 +358,15 @@ function MapAppInner() {
 
   // Said in the ranking, next to the number of countries
   const shownFrame = panelFrame ?? latestFrame;
-  const rankingNote = !shownFrame ? undefined
-    : nav.indicatorId === null ? (panelFrame ? ui('completeOnly', locale) : undefined)
-    : shownFrame.older > 0 ? ui('nOlderFigures', locale, { n: shownFrame.older })
-    : undefined;
+  const noteOf = (isPast: boolean, older: number) => [
+    nav.indicatorId === null ? (isPast ? ui('completeOnly', locale) : undefined)
+      : older > 0 ? ui('nOlderFigures', locale, { n: older })
+      : undefined,
+    settledBy,
+  ].filter(Boolean).join(' · ');
+  const rankingNote = noteOf(panelFrame !== null, shownFrame?.older ?? 0);
+  // The longest one of all the years: its place stays, for the rows not to jump when it comes and goes
+  const longestNote = noteOf(timeline !== null, Math.max(0, ...(timeline?.frames.map(({ older }) => older) ?? [])));
 
   // The past global score rests on fewer domains than today's: said next to the year it changes
   const mixShare = useMemo(() => pastShareOfMix(nav.domainId), [nav.domainId]);
@@ -575,7 +580,9 @@ function MapAppInner() {
           onCountryFollow={followCountry}
           onCountrySelect={handleCountrySelect}
           pastYears={pastYears}
-          rankingNote={[rankingNote, settledBy].filter(Boolean).join(' · ') || undefined}
+          hasPast={timeline !== null}
+          rankingNote={rankingNote}
+          longestNote={longestNote}
           activeDomainId={nav.domainId}
           activeIndicatorId={nav.indicatorId}
           {...(activeIndicator ? { rawUnit: t(activeIndicator.unitLabel, locale) } : {})}
