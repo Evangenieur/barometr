@@ -16,6 +16,7 @@ import { MapLegend } from '@/components/map/MapLegend';
 import { MapSource } from '@/components/map/MapSource';
 import { circlesRank, markOfView } from '@/lib/marks';
 import { mixesGlobal } from '@/lib/mix';
+import { currentScroll, FOLLOW } from '@/lib/panelScroll';
 import { rankScore } from '@/lib/standing';
 import { MapTimeline, MapYear } from '@/components/map/MapTimeline';
 import { TOP_STRIP } from '@/components/map/YearDial';
@@ -160,8 +161,10 @@ function MapAppInner() {
     onScroll: (to: string) => setScrolled({ key: nav.countryCode ?? '', to, isOrder: false }),
     onHand: () => recorder.scroll(),
   }), [scrolled, nav.countryCode]);
-  /** The ranking a replay opens stays, even with another country */
+  /** The ranking stays, even with another country: chosen there, or by a replay */
   const keepRanking = useRef(false);
+  /** The country was chosen in the ranking: it goes with it, its own panel was never asked for */
+  const isFollowing = useRef(false);
   showPanel.current = ({ ranking = false, scroll: to = '', countryCode }) => {
     // Always: the start of a replay has just closed it
     if (!isDesktop) setMobileStatsOpen(ranking);
@@ -171,8 +174,9 @@ function MapAppInner() {
       if (ranking) { setInfoOpen(false); setTucked(false); }
     }
     keepRanking.current = ranking && countryCode !== nav.countryCode;
+    isFollowing.current = ranking && countryCode !== null && to === FOLLOW;
     const key = ranking ? RANKING : countryCode ?? '';
-    if (key !== panelKey || to !== scroll) setScrolled(key === panelKey || to !== '' ? { key, to, isOrder: true } : null);
+    if (key !== panelKey || to !== scroll || (to === FOLLOW && keepRanking.current)) setScrolled(key === panelKey || to !== '' ? { key, to, isOrder: true } : null);
   };
 
   // Switch to country panel when a country is selected
@@ -181,7 +185,7 @@ function MapAppInner() {
     if (nav.countryCode !== null && nav.countryCode !== prevCountryRef.current && !keepRanking.current) {
       setRightPanel('country');
     }
-    if (nav.countryCode === null && prevCountryRef.current !== null) {
+    if (nav.countryCode === null && prevCountryRef.current !== null && !keepRanking.current) {
       setRightPanel('stats');
     }
     keepRanking.current = false;
@@ -379,6 +383,9 @@ function MapAppInner() {
   const handleCountryClick = useCallback((code: string) => {
     setTucked(false);
     setCountry(code);
+    // Followed in the ranking until now, it is no other country
+    setRightPanel('country');
+    isFollowing.current = false;
     setMobileStatsOpen(false);
     setInfoOpen(false);
   }, [setCountry]);
@@ -386,6 +393,8 @@ function MapAppInner() {
   const handleCountrySelect = useCallback((code: string) => {
     setTucked(false);
     setCountry(code);
+    setRightPanel('country');
+    isFollowing.current = false;
     setMobileSidebarOpen(false);
     setMobileStatsOpen(false);
     setInfoOpen(false);
@@ -396,6 +405,32 @@ function MapAppInner() {
     setView(domainId, indicatorId, null);
     setMobileSidebarOpen(false);
   }, [setView]);
+
+  /** From its row in the ranking. Once the panel was scrolled elsewhere, a tap comes back to it; the next one lets it go. */
+  const isFollowedRow = scroll === FOLLOW;
+  const followCountry = useCallback((code: string) => {
+    const isOther = code !== nav.countryCode;
+    const isLeft = !isOther && isFollowedRow;
+    keepRanking.current = isOther || isLeft;
+    isFollowing.current = !isLeft && (isOther || isFollowing.current);
+    setRankingUsed(true);
+    // Let go, the panel stays where it is
+    setScrolled(isLeft ? { key: RANKING, to: currentScroll(), isOrder: false } : { key: RANKING, to: FOLLOW, isOrder: true });
+    if (!isOther && !isLeft) return;
+    recorder.chooseForAllYears();
+    setCountry(isLeft ? null : code);
+  }, [nav.countryCode, isFollowedRow, setCountry]);
+
+  const closeRanking = () => {
+    setMobileStatsOpen(false);
+    if (isDesktop) setRightPanel(null);
+    if (!isFollowing.current) return;
+    isFollowing.current = false;
+    keepRanking.current = true;
+    setCountry(null);
+  };
+  const closeRankingRef = useRef(closeRanking);
+  closeRankingRef.current = closeRanking;
 
   const handleClose = useCallback(() => {
     setCountry(null);
@@ -478,11 +513,11 @@ function MapAppInner() {
         } else if (isInfoOpen) {
           setInfoOpen(false);
         } else if (!isDesktop && isMobileStatsOpen) {
-          setMobileStatsOpen(false);
+          closeRankingRef.current();
         } else if (nav.countryCode !== null && (!isDesktop || rightPanel === 'country')) {
           closeCountryPanel();
         } else if (isDesktop && rightPanel === 'stats') {
-          setRightPanel(null);
+          closeRankingRef.current();
         } else if (nav.domainId !== null) {
           setDomain(null);
         }
@@ -514,6 +549,7 @@ function MapAppInner() {
           locale={locale}
           rankedCountries={rankedCountries}
           activeCountryCode={nav.countryCode}
+          onCountryFollow={followCountry}
           onCountrySelect={handleCountrySelect}
           pastYears={pastYears}
           rankingNote={rankingNote}
@@ -685,7 +721,7 @@ function MapAppInner() {
           )}
           {sheet === 'stats' && (
             <MobileSheet key="stats" {...tuck} tab={<Trophy size={18} aria-hidden="true" />} label={ui('fullRanking', locale)} locale={locale}>
-              {renderStats(() => setMobileStatsOpen(false))}
+              {renderStats(closeRanking)}
             </MobileSheet>
           )}
           {sheet === 'country' && (
@@ -700,7 +736,7 @@ function MapAppInner() {
           <div className={cn('hidden lg:flex flex-col bg-surface', infoPanel && isInfoWide ? 'absolute inset-0 z-[50]' : 'w-[344px] flex-shrink-0 border-s border-border-subtle z-10')}>
             {infoPanel && <PanelSize.Provider value={infoSize}>{infoPanel}</PanelSize.Provider>}
 
-            {!infoPanel && rightPanel === 'stats' && renderStats(() => setRightPanel(null))}
+            {!infoPanel && rightPanel === 'stats' && renderStats(closeRanking)}
 
             {!infoPanel && rightPanel === 'country' && countryPanel}
           </div>

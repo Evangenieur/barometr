@@ -12,7 +12,7 @@ import type { Key } from '@/lib/replay/path';
 export const viewOf = ({ domainId, indicatorId }: NavState): string => `${domainId ?? ''}/${indicatorId ?? ''}`;
 
 /** The same recording on the map now open. The circles that stood for the map before go with it. */
-function onView({ stacks, keys }: Replay, nav: NavState): Replay {
+function onView({ stacks, keys, hasStart }: Replay, nav: NavState): Replay {
   const { domainId, indicatorId, countryCode } = nav;
   return {
     stacks: stacks.map((stack) => {
@@ -21,12 +21,13 @@ function onView({ stacks, keys }: Replay, nav: NavState): Replay {
       return { ...stack, nav: { ...stack.nav, domainId, indicatorId, marks } };
     }),
     keys,
+    hasStart,
   };
 }
 
 /** What was done on the latest year, `from`, goes to `to`; the move there lasts as long, if there is time for it */
-function withEnd({ stacks, keys }: Replay, from: number, to: number): Replay {
-  if (from === to) return { stacks, keys };
+function withEnd({ stacks, keys, hasStart }: Replay, from: number, to: number): Replay {
+  if (from === to) return { stacks, keys, hasStart };
   const i = keys.findIndex(({ year }) => year === from);
   const before = keys.filter(({ year }, k) => k < i && year < to);
   const stood = before[before.length - 1];
@@ -39,11 +40,12 @@ function withEnd({ stacks, keys }: Replay, from: number, to: number): Replay {
   return {
     stacks: last === -1 ? stacks : [...stacks.filter(({ year }, k) => k === 0 || (k < last && year < to)), { ...stacks[last]!, year: to, nav: { ...stacks[last]!.nav, year: to } }],
     keys: moved,
+    hasStart,
   };
 }
 
 /** What it shows of these years. Before its first one the map waits on the start; a place it was leaving for later stays out. */
-function within({ stacks, keys }: Replay, first: number, last: number): Replay {
+function within({ stacks, keys, hasStart }: Replay, first: number, last: number): Replay {
   const start = stacks.findLast(({ year }) => year <= first) ?? stacks[0]!;
   const place = keys.findLast(({ year }) => year <= first) ?? keys[0]!;
   return {
@@ -51,6 +53,7 @@ function within({ stacks, keys }: Replay, first: number, last: number): Replay {
       { ...start, year: first, nav: { ...start.nav, year: null } },
       ...stacks.filter(({ year }) => year > first && year <= last),
     ],
+    hasStart,
     keys: [{ ...place, year: first }, ...keys.filter(({ year }) => year > first && year <= last)],
   };
 }
@@ -84,6 +87,7 @@ export function changed({ whole, end: latest, shown }: Carried, replay: Replay |
   const leaves = Math.max(first, ...keys.map(({ year }) => year).filter((year) => year <= last));
   const wait: Key[] = later.length > 0 && leaves > end.year ? [{ ...end, year: leaves }] : [];
   const all = {
+    hasStart: stacks[0]!.year < first ? whole.hasStart : replay?.hasStart,
     stacks: [...stacks.filter(({ year }) => year < first), ...middle.stacks, ...stacks.filter(({ year }) => year > last && year !== latest)]
       .map((stack, i) => ({ ...stack, nav: { ...stack.nav, year: i === 0 ? null : stack.year } })),
     keys: [...keys.filter(({ year }) => year < first), ...middle.keys, ...wait, ...later],

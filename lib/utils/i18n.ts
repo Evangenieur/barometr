@@ -40,6 +40,7 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   fullRanking:      { fr: 'Classement complet',      en: 'Full ranking',           es: 'Clasificación completa'  },
   mixOf:            { fr: 'Moyenne de {n} chiffres', en: 'Average of {n} figures', es: 'Promedio de {n} cifras' },
   mixAbout:         { fr: 'Moyenne simple des scores choisis, pour les pays qui les ont tous.', en: 'Simple average of the chosen scores, for the countries that have them all.', es: 'Promedio simple de las puntuaciones elegidas, para los países que las tienen todas.' },
+  openCountry:      { fr: 'Ouvrir la fiche : {name}', en: 'Open the country panel: {name}', es: 'Abrir la ficha: {name}' },
   favorite:         { fr: 'Favori',                  en: 'Favourite',              es: 'Favorito'                },
   favorites:        { fr: 'Favoris',                 en: 'Favourites',             es: 'Favoritos'               },
   showMore:         { fr: 'Voir plus',               en: 'Show more',              es: 'Ver más'                 },

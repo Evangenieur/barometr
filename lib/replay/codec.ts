@@ -15,6 +15,8 @@ import type { Key, Pose } from '@/lib/replay/path';
 const VERSION = 1;
 /** The same, and after each view the panel: is the ranking open, how far is it scrolled. Only written when there is something to say. */
 const VERSION_PANEL = 2;
+/** The start is a keyframe; then says whether the panel follows each view */
+const VERSION_START = 3;
 const PARAM = 'r=';
 
 /** Room left to the map by the sheet, the year and the legend, in px */
@@ -27,6 +29,8 @@ export interface Replay {
   /** The first one is the start; each holds the whole view, whatever changed that year */
   stacks: Stack[];
   keys: Key[];
+  /** The visitor chose the start themselves: it is a keyframe like the others */
+  hasStart?: boolean | undefined;
 }
 // ─── Names ───────────────────────────────────────────────────────────────────
 
@@ -178,10 +182,11 @@ const isSameNav = (a: NavState, b: NavState) =>
 
 const EMPTY: NavState = { domainId: null, indicatorId: null, countryCode: null, year: null, marks: [], showsValues: false };
 
-function write({ stacks, keys: placed }: Replay): string {
+function write({ stacks, keys: placed, hasStart }: Replay): string {
   const out = new BitWriter();
   const hasPanel = stacks.some(({ nav }) => !isSamePanel(nav, EMPTY));
-  out.bits(hasPanel ? VERSION_PANEL : VERSION, 3);
+  out.bits(hasStart ? VERSION_START : hasPanel ? VERSION_PANEL : VERSION, 3);
+  if (hasStart) out.flag(hasPanel);
   const { year: first, nav: start } = stacks[0]!;
   out.signed(first - BASE_YEAR, 5);
   // null: from the first year of the dial, whichever it is by then
@@ -235,7 +240,9 @@ export function decodeReplay(hash: string): Replay | null {
   try {
     const input = new BitReader(text.slice(PARAM.length));
     const version = input.bits(3);
-    if (version !== VERSION && version !== VERSION_PANEL) return null;
+    if (version < VERSION || version > VERSION_START) return null;
+    const hasStart = version === VERSION_START;
+    const hasPanel = hasStart ? input.flag() : version === VERSION_PANEL;
     let year = BASE_YEAR + input.signed(5);
     const startYear = input.flag() ? year : null;
     year--;
@@ -258,12 +265,12 @@ export function decodeReplay(hash: string): Replay | null {
       if (input.flag()) {
         const before = nav;
         nav = readNavChange(input, nav, stacks.length === 0 ? startYear : year);
-        if (version === VERSION_PANEL) nav = { ...nav, ...readPanel(input, before) };
+        if (hasPanel) nav = { ...nav, ...readPanel(input, before) };
         if (input.flag()) frame = readFrame(input);
         stacks.push({ year, nav, frame });
       }
     }
-    return keys.length > 0 && stacks.length > 0 ? { stacks, keys } : null;
+    return keys.length > 0 && stacks.length > 0 ? { stacks, keys, hasStart } : null;
   } catch {
     return null;
   }
