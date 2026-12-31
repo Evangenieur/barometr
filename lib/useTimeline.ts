@@ -17,6 +17,9 @@ const JUMP_FADE_MS = 300;
 const PANEL_MS = 240;
 /** The dial settles before the address changes: Safari refuses more than a hundred changes in 30 s */
 const ADDRESS_MS = 300;
+/** Before past years that could not be downloaded are asked for again; twice as long after each failure */
+const RETRY_MS = 3000;
+const RETRY_MAX_MS = 60000;
 
 /**
  * Years pass at a steady pace from this moment, whether or not they have figures. The dial reads it at each
@@ -91,8 +94,8 @@ export function useTimeline(
   address: { year: number | null; setYear: (year: number | null) => void },
   /** Takes the dial up again where the visitor left it, instead of playing from the start */
   left: { view: string; year: number; isPlaying: boolean } | null = null,
-  /** Someone else turns the dial: nothing plays by itself when a view opens */
-  isDriven = false
+  /** `isDriven`: someone else turns the dial, nothing plays by itself when a view opens. `heldYear`: the year to stand on then. */
+  opening: { isDriven: () => boolean; heldYear: () => number | null } = { isDriven: () => false, heldYear: () => null }
 ): TimelineState {
   const view = `${domainId ?? ''}/${indicatorId ?? ''}`;
   const available = hasHistory(domainId, indicatorId);
@@ -106,8 +109,8 @@ export function useTimeline(
   const { year: askedYear, setYear } = address;
   const leftRef = useRef(left);
   const isArrival = useRef(left === null);
-  const drivenRef = useRef(isDriven);
-  drivenRef.current = isDriven;
+  const openingRef = useRef(opening);
+  openingRef.current = opening;
   /** Where the animation stops, before the latest year */
   const [stopAt, setStopAt] = useState<number | null>(null);
   const stopRef = useRef(stopAt);
@@ -123,16 +126,17 @@ export function useTimeline(
         if (stale) return;
         const back = leftRef.current?.view === view ? leftRef.current : null;
         leftRef.current = null;
-        const wanted = back?.year ?? askedRef.current;
+        const wanted = back?.year ?? askedRef.current ?? openingRef.current.heldYear();
         // Not every year has an edition: the one before stands for it, as in the country panel
         const asked = wanted === null ? -1 : frames.findLastIndex((f) => f.year <= wanted);
         const arrives = isArrival.current && asked > 0;
         isArrival.current = false;
-        const autoplay = !drivenRef.current && (back?.isPlaying ?? (asked === -1 || arrives)) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const isDriven = openingRef.current.isDriven();
+        const autoplay = !isDriven && (back?.isPlaying ?? (asked === -1 || arrives)) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         setLoaded({ view, frames });
         const plays = autoplay && arrives;
         setStopAt(plays ? asked : null);
-        setPosition(settled(asked !== -1 && !plays ? asked : autoplay || drivenRef.current ? 0 : frames.length - 1));
+        setPosition(settled(asked !== -1 && !plays ? asked : autoplay || isDriven ? 0 : frames.length - 1));
         setPlaying(autoplay && frames.length > 1);
       },
       () => { if (!stale) setLoaded({ view, frames: null }); }
@@ -144,6 +148,20 @@ export function useTimeline(
       setLoaded({ view: '', frames: null });
     };
   }, [view, available, domainId, indicatorId, attempt]);
+
+  // A lost connection comes back: further and further apart, and as soon as the phone says so
+  const isFailed = available && loaded.view === view && loaded.frames === null;
+  const failures = useRef({ view, count: 0 });
+  useEffect(() => {
+    if (!isFailed) return;
+    if (failures.current.view !== view) failures.current = { view, count: 0 };
+    const timer = setTimeout(retry, Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** failures.current.count++));
+    window.addEventListener('online', retry);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('online', retry);
+    };
+  }, [isFailed, view, retry]);
 
   const frames = loaded.view === view ? loaded.frames : null;
   const last = (frames?.length ?? 0) - 1;
@@ -227,15 +245,20 @@ export function useTimeline(
   // for the link to stay current
   const shownYear = !frames ? null : stopAt !== null ? frames[stopAt]!.year : isPlaying || index >= last ? null : frames[index]!.year;
   const isSettled = !available || frames !== null;
+  const written = useRef<number | null>(null);
   useEffect(() => {
     if (!isSettled) return;
-    const timer = setTimeout(() => setYear(shownYear), ADDRESS_MS);
+    const timer = setTimeout(() => {
+      written.current = shownYear;
+      setYear(shownYear);
+    }, ADDRESS_MS);
     return () => clearTimeout(timer);
   }, [isSettled, shownYear, setYear]);
 
   // Back or Forward to the same view, on another year
   useEffect(() => {
-    if (askedYear === null || !frames || stopRef.current !== null) return;
+    // Its own writing can come back once the dial has gone on
+    if (askedYear === null || askedYear === written.current || !frames || stopRef.current !== null) return;
     const asked = frames.findIndex((f) => f.year === askedYear);
     if (asked !== -1 && asked !== indexRef.current) seek(asked);
   }, [askedYear, frames, seek]);

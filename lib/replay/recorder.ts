@@ -3,11 +3,13 @@
  * Everything is kept by year of the dial, not by time: what is done while the dial is paused belongs
  * to the year it stands on, and the replay goes through it without a stop.
  */
+import { bring, changed, viewOf } from '@/lib/replay/carry';
 import { decodeReplay, encodeReplay } from '@/lib/replay/codec';
 import { isStill, joined, marksOf, toKeyframes, without } from '@/lib/replay/edit';
 import { poseAt } from '@/lib/replay/path';
 import type { NavState } from '@/lib/domains/types';
 import type { Clock } from '@/lib/useTimeline';
+import type { Carried } from '@/lib/replay/carry';
 import type { FrameSize, Replay, Stack } from '@/lib/replay/codec';
 import type { Key, Pose } from '@/lib/replay/path';
 
@@ -226,8 +228,56 @@ export class Recorder {
     }
     this.settle();
   }
-  /** A finished recording, to show again from its start wherever the dial stands */
-  isFinished = (): boolean => this.isOver && this.kept !== null;
+  /** The years were played to their end, with or without a recording: what comes next is not part of the story */
+  isFinished = (): boolean => this.isOver;
+
+  // ─── From one map to another ───────────────────────────────────────────────
+
+  private carried: Carried | null = null;
+  /** Between two maps: the next one with past years takes it up */
+  private isAway = false;
+  /** Past year the visitor had stopped on; null: the years play from the first */
+  heldYear: number | null = null;
+
+  /** Another map opens. `from`: the one that was there. `year`: the past year the dial stood on. */
+  leave(from: NavState, year: number | null): void {
+    if (this.isAway) return;
+    clearTimeout(this.settling);
+    const { isOver } = this;
+    this.save();
+    const { kept, carried } = this;
+    const end = this.years?.[this.years.length - 1] ?? 0;
+    if (carried?.shown) {
+      if ((kept?.hash ?? null) !== carried.shown.hash) {
+        const whole = changed(carried, kept?.replay ?? null, from);
+        this.carried = whole && { whole, view: viewOf(from), end, shown: null };
+      }
+    } else if (kept) {
+      this.carried = { whole: kept.replay, view: viewOf(from), end, shown: null };
+    }
+    this.kept = this.undoing = null;
+    this.isOver = isOver;
+    this.isAway = true;
+    this.heldYear = year;
+    this.tell();
+  }
+  /** Its past years are there. true: the years are to be played, with what is left of the recording. */
+  enter(years: number[], year: number, nav: NavState): boolean {
+    if (!this.isAway) return false;
+    const { carried, heldYear } = this;
+    this.isAway = false;
+    this.heldYear = null;
+    this.years = years;
+    if (!carried) return false;
+    const replay = bring(carried, nav, years);
+    this.kept = this.keep(toKeyframes(replay, years, marksOf(replay)));
+    carried.shown = { hash: this.kept?.hash ?? null, first: years[0]!, last: years[years.length - 1]! };
+    if (heldYear === null && nav.year === null) return true;
+    if (this.kept) this.resume(year, null, null, true);
+    return false;
+  }
+  /** Something recorded on another map is about to be shown on this one */
+  awaits = (): boolean => this.isAway && this.heldYear === null && this.carried !== null;
   /** Something of the recording is still to come after this year, and nothing new was done since */
   goesOn(year: number): boolean {
     return !this.tape?.hasGesture && (this.kept?.marks.some((mark) => mark > year) ?? false);
@@ -402,9 +452,11 @@ export class Recorder {
     this.tell();
   }
 
-  /** Another map from the menu: a new story */
+  /** The page closes */
   forget(): void {
-    this.tape = this.kept = this.undoing = null;
+    this.tape = this.kept = this.undoing = this.carried = null;
+    this.isAway = false;
+    this.heldYear = null;
     this.isOver = false;
     this.state = 'idle';
     this.isByHand = false;

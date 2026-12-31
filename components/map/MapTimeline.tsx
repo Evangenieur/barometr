@@ -16,8 +16,6 @@ const ICON = 'drop-shadow-[0_0_3px_#0B1219]';
 
 interface MapTimelineProps {
   timeline: Timeline;
-  /** What was recorded is on, or paused on its way */
-  isReplaying: boolean;
   /** Erases the keyframe of the year, or puts it back */
   onAmend: (what: 'erase' | 'undo') => void;
   onScrub: (year: number, isStill: boolean) => void;
@@ -61,7 +59,7 @@ export function MapYear({ status, years, onRetry, locale }: MapYearProps) {
 }
 
 /** The year in large type and the dial that turns it, laid over the top of the map without a frame */
-export function MapTimeline({ timeline, isReplaying, onAmend, onScrub, reducedMotion, note, locale }: MapTimelineProps) {
+export function MapTimeline({ timeline, onAmend, onScrub, reducedMotion, note, locale }: MapTimelineProps) {
   const { frames, index, isLatest, isPlaying, fadeMs, clock, seek, toggle } = timeline;
   const isRecording = useSyncExternalStore(recorder.subscribe, recorder.isRecording);
   const keyframes = useSyncExternalStore(recorder.subscribe, recorder.keyframes);
@@ -69,11 +67,9 @@ export function MapTimeline({ timeline, isReplaying, onAmend, onScrub, reducedMo
   const { year } = frames[index]!;
   const isKeyframe = keyframes.includes(year);
   const amendment = isKeyframe ? ui('eraseMoves', locale, { years: year }) : ui('undoErase', locale);
-  const isFinished = useSyncExternalStore(recorder.subscribe, recorder.isFinished);
-  const isAgain = isLatest || (isFinished && !isReplaying);
-  const control = ui(isPlaying ? 'pause' : isAgain ? 'replay' : 'play', locale);
+  const control = ui(isPlaying ? 'pause' : isLatest ? 'replay' : 'play', locale);
   const action = isRecording ? `${control} · ${ui('recording', locale)}` : control;
-  const Icon = isPlaying ? Pause : isAgain ? RotateCcw : Play;
+  const Icon = isPlaying ? Pause : isLatest ? RotateCcw : Play;
 
   return (
     <section className="max-w-[520px] low:max-w-[250px] mx-auto" aria-label={ui('timeline', locale)}>

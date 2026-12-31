@@ -74,6 +74,8 @@
   "Yearly averages, then the latest figure.": "متوسطات سنوية، ثم أحدث رقم.",
   "Ten-year averages.": "متوسطات عشر سنوات.",
   "Current prices, inflation included.": "بالأسعار الجارية، شاملة التضخم.",
+  "Based on {n} of the {all} figures, the others have no history": "استنادًا إلى {n} من أصل {all} أرقام، ولا سجل تاريخي للبقية",
+  "Average of all {n} figures · different basis": "متوسط الأرقام الـ{n} كلها · حساب مختلف",
   "No comparable history": "لا توجد سلسلة تاريخية قابلة للمقارنة",
   "History not loaded": "تعذر تحميل البيانات التاريخية",
   "Latest published figures": "أحدث الأرقام المنشورة",

@@ -74,6 +74,8 @@
   "Yearly averages, then the latest figure.": "वार्षिक औसत, फिर नवीनतम आँकड़ा।",
   "Ten-year averages.": "दस साल के औसत।",
   "Current prices, inflation included.": "वर्तमान कीमतें, मुद्रास्फीति सहित।",
+  "Based on {n} of the {all} figures, the others have no history": "{all} में से {n} संख्याओं पर आधारित, बाकी का इतिहास उपलब्ध नहीं",
+  "Average of all {n} figures · different basis": "सभी {n} संख्याओं का औसत · अलग गणना",
   "No comparable history": "तुलना योग्य इतिहास नहीं",
   "History not loaded": "इतिहास लोड नहीं हुआ",
   "Latest published figures": "नवीनतम प्रकाशित आँकड़े",

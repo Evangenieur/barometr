@@ -13,7 +13,8 @@ import historyIndex from '@/lib/data/history-index.json';
 import { AGGREGATE_DATA, getCountryRank } from '@/lib/aggregate';
 import { computeScore } from '@/lib/scoring';
 import { getAllDomains, getDomain, getDomainForIndicator } from '@/lib/domains/registry';
-import { averageOfAll, getMix, mixesGlobal } from '@/lib/mix';
+import { averageOfAll, getMix } from '@/lib/mix';
+import type { MixMember } from '@/lib/mix';
 import { t } from '@/lib/utils/i18n';
 import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
 
@@ -72,9 +73,21 @@ export function sourceRecord(source: string): Record<string, string> {
 
 export const sourceName = (source: string, locale: Locale): string => t(sourceRecord(source), locale);
 
-/** Indicators that make up the score of the view */
+/** Figures of an average with a past: one without must not take the years away from the others */
+function pastMembers(mix: MixMember[]): MixMember[] {
+  return mix.filter(({ domain, indicator }) => hasHistory(domain?.id ?? null, indicator?.id ?? null));
+}
+/** How many of the averaged figures the past years rest on; null when it is all of them, or not an average */
+export function pastShareOfMix(domainId: string | null): { past: number; all: number } | null {
+  const mix = domainId === null ? undefined : getMix(domainId);
+  const past = mix ? pastMembers(mix).length : 0;
+  return mix && past > 0 && past < mix.length ? { past, all: mix.length } : null;
+}
+
+/** Indicators that make up the score of the view, the past one for an average */
 function scoredIndicators(domainId: string): IndicatorDefinition[] {
-  const mix = getMix(domainId);
+  const all = getMix(domainId);
+  const mix = all && pastMembers(all);
   if (mix) return [...new Set(mix.flatMap(({ domain, indicator }) => (indicator ? [indicator] : domain ? scoredIndicators(domain.id) : [])))];
   return getDomain(domainId)?.definition.indicators.filter((i) => i.weight > 0) ?? [];
 }
@@ -82,6 +95,8 @@ function scoredIndicators(domainId: string): IndicatorDefinition[] {
 export function hasHistory(domainId: string | null, indicatorId: string | null): boolean {
   if (indicatorId !== null) return INDEX[indicatorId] !== undefined;
   if (domainId === null) return true;
+  const mix = getMix(domainId);
+  if (mix) return pastMembers(mix).length > 0;
   const indicators = scoredIndicators(domainId);
   return indicators.length > 0 && indicators.every((i) => INDEX[i.id] !== undefined);
 }
@@ -266,7 +281,11 @@ async function indicatorFrames(id: string): Promise<HistoryFrame[]> {
 }
 
 function domainLastYear(domainId: string): number {
-  return Math.max(...scoredIndicators(domainId).map((i) => INDEX[i.id]!.to));
+  // The latest map is the average of all of them, those without a past too
+  const mix = getMix(domainId);
+  const others = mix && pastShareOfMix(domainId)
+    ? mix.map(({ domain, indicator }) => getCurrentYears(domain?.id ?? null, indicator?.id ?? null)?.to ?? 0) : [];
+  return Math.max(...scoredIndicators(domainId).map((i) => INDEX[i.id]!.to), ...others);
 }
 
 function pastDomainFrame(domainId: string, seriesOf: (id: string) => SeriesFile, year: number): HistoryFrame {
@@ -274,7 +293,7 @@ function pastDomainFrame(domainId: string, seriesOf: (id: string) => SeriesFile,
   const mix = getMix(domainId);
   if (mix) {
     // Past the last edition of a series, its latest figures stand, as for a domain
-    const parts = mix.map(({ domain, indicator }) =>
+    const parts = pastMembers(mix).map(({ domain, indicator }) =>
       !domain ? pastGlobalFrame(seriesOf('global'), year)
       : !indicator ? pastDomainFrame(domain.id, seriesOf, year)
       : year >= INDEX[indicator.id]!.to ? currentIndicatorFrame(indicator.id, year)
@@ -326,7 +345,7 @@ function isWideEnough(frame: HistoryFrame, domainId: string): boolean {
 }
 
 async function domainFrames(domainId: string): Promise<HistoryFrame[]> {
-  const ids = [...scoredIndicators(domainId).map((i) => i.id), ...(mixesGlobal(domainId) ? ['global'] : [])];
+  const ids = [...scoredIndicators(domainId).map((i) => i.id), ...(getMix(domainId)?.some(({ domain }) => domain === null) ? ['global'] : [])];
   const series = new Map(await Promise.all(ids.map(async (id) => [id, await loadSeries(id)] as const)));
   const lastYear = domainLastYear(domainId);
   const years = [...new Set([...series.values()].flatMap((f) => f.years))].filter((y) => y < lastYear).sort((a, b) => a - b);

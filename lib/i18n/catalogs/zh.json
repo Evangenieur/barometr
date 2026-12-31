@@ -74,6 +74,8 @@
   "Yearly averages, then the latest figure.": "年度平均值，最后为最新数据。",
   "Ten-year averages.": "十年平均值。",
   "Current prices, inflation included.": "现价，含通货膨胀。",
+  "Based on {n} of the {all} figures, the others have no history": "基于 {all} 项数据中的 {n} 项，其余没有历史数据",
+  "Average of all {n} figures · different basis": "全部 {n} 项数据的平均值 · 计算方式不同",
   "No comparable history": "无可比历史数据",
   "History not loaded": "历史数据未加载",
   "Latest published figures": "最新公布数据",

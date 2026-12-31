@@ -30,7 +30,7 @@ import {
 import { OutlookYearFilter } from '@/components/ui/OutlookYearFilter';
 import { getDomain } from '@/lib/domains/registry';
 import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
-import { getCurrentYears, getSeriesInfo, GLOBAL_PAST, loadArchive } from '@/lib/history';
+import { getCurrentYears, getSeriesInfo, GLOBAL_PAST, loadArchive, pastShareOfMix } from '@/lib/history';
 import { MotionContext } from '@/lib/motion';
 import { recorder } from '@/lib/replay/recorder';
 import { useRecorder } from '@/lib/replay/useRecorder';
@@ -194,20 +194,36 @@ function MapAppInner() {
     return () => clearTimeout(timer);
   }, [isDetailReady]);
 
+  const [reducedMotion, setReducedMotion] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setReducedMotion(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  const isCovered = isMobileSidebarOpen || !isMapReady || !isDetailReady;
   // Past years: played when a map opens, once it is drawn and the menu no longer covers it
-  const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isMobileSidebarOpen || !isMapReady || !isDetailReady, { year: nav.year, setYear },
+  const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isCovered, { year: nav.year, setYear },
     left && left.year !== null ? { view: `${left.nav.domainId ?? ''}/${left.nav.indicatorId ?? ''}`, year: left.year, isPlaying: left.isPlaying } : null,
-    replay.isOn);
+    { isDriven: () => replay.isOn || (!reducedMotion && recorder.awaits()), heldYear: () => recorder.heldYear });
   replay.live.current = { nav, timeline, status: historyStatus, isReady: isReady && isMapReady };
-  useRecorder(timeline, nav, replay.isOn || replay.isLed);
+  const [isAwaited, setAwaited] = useRecorder(timeline, nav, replay.isOn || replay.isLed);
   const { play: playAgain, leave: leaveMap, isOn: isReplaying } = replay;
-  // The button of the dial plays what was recorded: all over again once it is finished, from the year it stands on after a pause
+  // Recorded on another map, played on this one as the years of a map do when it opens
+  useEffect(() => {
+    if (!isAwaited || !timeline || isCovered) return;
+    setAwaited(false);
+    if (!playAgain(null) && !timeline.isPlaying) timeline.toggle();
+  }, [isAwaited, setAwaited, timeline, isCovered, playAgain]);
+  // The button of the dial plays what was recorded, from the year it stands on; from the start on the latest one
   const dial = useMemo(() => timeline && {
     ...timeline,
     toggle: () => {
       if (isReplaying) { timeline.toggle(); return; }
-      const year = timeline.frames[timeline.index]!.year;
-      if (!timeline.isPlaying && playAgain(timeline.isLatest || recorder.isFinished() ? null : year)) return;
+      // What was just done counts, even if the map has barely come to rest
+      if (!timeline.isPlaying) recorder.settle();
+      if (!timeline.isPlaying && playAgain(timeline.isLatest ? null : timeline.frames[timeline.index]!.year)) return;
       leaveMap();
       timeline.toggle();
     },
@@ -276,6 +292,10 @@ function MapAppInner() {
     : undefined;
 
   // The past global score rests on fewer domains than today's: said next to the year it changes
+  const mixShare = useMemo(() => pastShareOfMix(nav.domainId), [nav.domainId]);
+  const basisNote = (isPast: boolean) => mixShare
+    ? isPast ? ui('mixPast', locale, { n: mixShare.past, all: mixShare.all }) : ui('mixNow', locale, { n: mixShare.all })
+    : globalNote(isPast);
   const globalNote = (isPast: boolean) => (nav.domainId !== null && !mixesGlobal(nav.domainId)) || nav.indicatorId !== null ? null
     : isPast ? ui('globalPast', locale, { n: GLOBAL_PAST.domains, year: GLOBAL_PAST.from })
     : ui('globalNow', locale, { n: GLOBAL_PAST.allDomains });
@@ -301,14 +321,6 @@ function MapAppInner() {
     <OutlookYearFilter year={outlookYear} onChange={changeOutlookYear} locale={locale} />
   );
 
-  const [reducedMotion, setReducedMotion] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const update = () => setReducedMotion(query.matches);
-    update();
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, []);
   const [firstYear, lastYear] = [timeline?.frames[0]?.year ?? null, latestFrame?.year ?? null];
   const dialYears = useMemo(() => [firstYear, lastYear] as const, [firstYear, lastYear]);
   // The figures of a panel turn with the dial
@@ -348,7 +360,7 @@ function MapAppInner() {
   const openFigure = useCallback((domainId: string | null, indicatorId: string | null) => {
     if (domainId === nav.domainId && indicatorId === nav.indicatorId) return;
     keepPanel.current = true;
-    setView(domainId, indicatorId, panelYear ?? new Date().getFullYear());
+    setView(domainId, indicatorId, panelYear ?? recorder.heldYear ?? new Date().getFullYear());
   }, [nav.domainId, nav.indicatorId, panelYear, setView]);
 
   const openDomain = useCallback((domainId: string) => {
@@ -564,7 +576,7 @@ function MapAppInner() {
           <div ref={mapTopRef} data-turns className={cn('map-overlay map-overlay-top low:transition-[left,right] low:duration-[420ms]', rightPanel === 'stats' && yearFilter && 'lg:hidden')}
             // Between the logo and the panel beside the map
             style={isLow ? { [localeInfo(locale).dir === 'rtl' ? 'left' : 'right']: isBeside ? SIDE_SHEET : '0px' } : undefined}>
-            {dial && <MapTimeline timeline={dial} isReplaying={isReplaying} onAmend={replay.amend} onScrub={replay.scrub} reducedMotion={reducedMotion} note={globalNote(!dial.isLatest)} locale={locale} />}
+            {dial && <MapTimeline timeline={dial} onAmend={replay.amend} onScrub={replay.scrub} reducedMotion={reducedMotion} note={basisNote(!dial.isLatest)} locale={locale} />}
             {!timeline && <div className={TOP_STRIP} />}
             {/* The year never leaves its place, whether or not there are others to turn to */}
             {!timeline && outlookYear === null && currentYears && <MapYear status={historyStatus} years={currentYears} onRetry={retry} locale={locale} />}

@@ -74,6 +74,8 @@
   "Yearly averages, then the latest figure.": "Médias anuais e, por fim, o dado mais recente.",
   "Ten-year averages.": "Médias de dez anos.",
   "Current prices, inflation included.": "Preços correntes, inflação incluída.",
+  "Based on {n} of the {all} figures, the others have no history": "Com base em {n} dos {all} números, os outros não têm histórico",
+  "Average of all {n} figures · different basis": "Média dos {n} números · cálculo diferente",
   "No comparable history": "Sem histórico comparável",
   "History not loaded": "Histórico não carregado",
   "Latest published figures": "Últimos dados publicados",
