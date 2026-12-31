@@ -874,7 +874,7 @@ function MapAppInner() {
         {isMobileSidebarOpen && (
           <>
           <div className="md:hidden absolute inset-x-0 top-0 bottom-[calc(-1*var(--map-under))] z-30 bg-black/50" onClick={() => setMobileSidebarOpen(false)} aria-hidden="true" />
-          <nav id={MENU_ID} ref={menuRef} tabIndex={-1} aria-label={ui('domains', locale)} className="md:hidden outline-none absolute top-0 bottom-[calc(-1*var(--map-under))] start-0 z-40 w-[300px] max-w-[85vw] pt-12 pb-[calc(var(--map-under)+max(0px,var(--bottom-clear)))] bg-surface border-e border-border-default animate-slide-in-left rtl:animate-slide-in-right flex flex-col">
+          <nav id={MENU_ID} ref={menuRef} tabIndex={-1} aria-label={ui('domains', locale)} className="md:hidden outline-none absolute top-0 bottom-[calc(-1*var(--map-under))] start-0 z-40 w-[300px] max-w-[85vw] ltr:pl-[var(--side-left)] rtl:pr-[var(--side-right)] pt-12 pb-[calc(var(--map-under)+max(0px,var(--bottom-clear)))] bg-surface border-e border-border-default animate-slide-in-left rtl:animate-slide-in-right flex flex-col">
             <DomainSidebar
               activeDomainId={nav.domainId}
               activeIndicatorId={nav.indicatorId}
