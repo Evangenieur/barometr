@@ -118,7 +118,7 @@ export function MobileSheet({ label, share = SHEET_SHARE, followsDial = true, st
         )}
         style={isBeside ? undefined : {
           height: isFull ? 'calc(100% + var(--map-under))'
-            : size === 'dial' ? `calc(100% - ${DIAL_ROOM}px - var(--map-top) - var(--bottom-clear))`
+            : size === 'dial' ? `calc(100% - ${DIAL_ROOM}px - var(--curve, 0px) - var(--map-top) - var(--bottom-clear))`
             : `${share * 100}%`,
         }}
       >

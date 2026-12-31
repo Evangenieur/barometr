@@ -20,7 +20,7 @@ import { linkRanking, shownRanking } from '@/lib/linkFavorites';
 import { currentScroll, FOLLOW } from '@/lib/panelScroll';
 import { rankScore } from '@/lib/standing';
 import { MapTimeline, MapYear } from '@/components/map/MapTimeline';
-import { TOP_STRIP } from '@/components/map/YearDial';
+import { CURVE_ROOM, NO_CURVE_ROOM, TOP_STRIP } from '@/components/map/YearDial';
 import {
   computeScoreMap,
   computeRawValueMap,
@@ -35,6 +35,7 @@ import { OutlookYearFilter } from '@/components/ui/OutlookYearFilter';
 import { getDomain } from '@/lib/domains/registry';
 import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
 import { getCurrentYears, getSeriesInfo, GLOBAL_PAST, loadArchive, pastShareOfMix } from '@/lib/history';
+import { curveOf } from '@/lib/curve';
 import { MotionContext } from '@/lib/motion';
 import { recorder } from '@/lib/replay/recorder';
 import { useRecorder } from '@/lib/replay/useRecorder';
@@ -300,6 +301,14 @@ function MapAppInner() {
       timeline.toggle();
     },
   }, [timeline, isReplaying, playAgain, leaveMap]);
+  // The figures of the selected country, under the graduations of the dial
+  const dialFrames = timeline?.frames;
+  const curve = useMemo(() => {
+    const isLatestApart = nav.indicatorId === null && (nav.domainId === null || mixesGlobal(nav.domainId) || pastShareOfMix(nav.domainId) !== null);
+    return dialFrames && nav.countryCode !== null ? curveOf(dialFrames, nav.countryCode, isLatestApart) : null;
+  }, [dialFrames, nav.countryCode, nav.domainId, nav.indicatorId]);
+  // Its place stays while the years of another map download: the year would jump up, then down again
+  const hasCurveRoom = curve !== null || (nav.countryCode !== null && historyStatus === 'loading');
   const latestFrame = timeline?.frames[timeline.frames.length - 1];
   const pastFrame = timeline && timeline.mapFrame !== latestFrame ? timeline.mapFrame : null;
   // The panels follow the dial without holding back the map: a slow phone skips some of their years.
@@ -664,7 +673,7 @@ function MapAppInner() {
         </div>
 
         {/* Map container */}
-        <div className={cn('flex-1 min-w-0 relative', quarter === 0 && 'overflow-x-clip')}>
+        <div className={cn('flex-1 min-w-0 relative', hasCurveRoom ? CURVE_ROOM : NO_CURVE_ROOM, quarter === 0 && 'overflow-x-clip')}>
           <MapLibreMap
             scoreMap={shownScores}
             colorMap={rankMap?.colors ?? shownScores}
@@ -695,7 +704,7 @@ function MapAppInner() {
           <div ref={mapTopRef} data-turns className={cn('map-overlay map-overlay-top low:transition-[left,right] low:duration-[420ms]', rightPanel === 'stats' && yearFilter && 'lg:hidden')}
             // Between the logo and the panel beside the map
             style={isLow ? { [localeInfo(locale).dir === 'rtl' ? 'left' : 'right']: isBeside ? SIDE_SHEET : '0px' } : undefined}>
-            {dial && <MapTimeline timeline={dial} onAmend={replay.amend} onShift={replay.shift} onHalt={replay.halt} onScrub={replay.scrub} reducedMotion={reducedMotion} note={basisNote(!dial.isLatest)} locale={locale} />}
+            {dial && <MapTimeline timeline={dial} curve={curve} onAmend={replay.amend} onShift={replay.shift} onHalt={replay.halt} onScrub={replay.scrub} reducedMotion={reducedMotion} note={basisNote(!dial.isLatest)} locale={locale} />}
             {!timeline && <div className={TOP_STRIP} />}
             {/* The year never leaves its place, whether or not there are others to turn to */}
             {!timeline && outlookYear === null && currentYears && <MapYear status={historyStatus} years={currentYears} onRetry={retry} locale={locale} />}

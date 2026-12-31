@@ -324,8 +324,11 @@ export function MapLibreMap({
     const below = hiddenBelow(container, quarter);
     const under = quarter === 0 ? below : 0;
     const head = topRef.current;
-    // Its padding at the bottom only holds the end of the shade
-    const top = head && head.offsetHeight > 0 ? head.offsetHeight - parseFloat(getComputedStyle(head).paddingBottom) + GAP_PX : 0;
+    // Its padding at the bottom only holds the end of the shade. The curve of a country comes and goes without moving the map,
+    // nor changing the view a link opens on.
+    const dial = head?.querySelector<HTMLElement>('[data-dial]');
+    const curve = dial ? dial.offsetHeight - Number(dial.dataset.dial) : 0;
+    const top = head && head.offsetHeight > 0 ? head.offsetHeight - curve - parseFloat(getComputedStyle(head).paddingBottom) + GAP_PX : 0;
 
     let bottom = under;
     const legend = bottomRef.current;

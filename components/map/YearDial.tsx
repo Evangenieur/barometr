@@ -6,13 +6,17 @@ import { dialDots } from '@/lib/shareFlight';
 import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
 import type { HistoryFrame } from '@/lib/history';
+import { valueOn } from '@/lib/curve';
 import { yearAt } from '@/lib/clock';
 import type { Clock } from '@/lib/clock';
+import type { Curve } from '@/lib/curve';
 import type { Locale } from '@/lib/domains/types';
 
 interface YearDialProps {
   frames: HistoryFrame[];
   index: number;
+  /** Figures of the selected country, under the graduations: each year is right below its own */
+  curve: Curve | null;
   onSeek: (index: number) => void;
   /** While a hand turns the dial, with the fraction of the year; `isStill` once it has stopped */
   onScrub: (year: number, isStill: boolean) => void;
@@ -40,6 +44,13 @@ const PLACES = [1000, 100, 10, 1];
 /** The graduations sit above the year; false puts them back below it */
 export const DIAL_ABOVE = true;
 const DIAL_HEIGHT = 30;
+/** Under the dots of the keyframes, and above the year */
+const CURVE_TOP = 38;
+const CURVE_BOTTOM = 5;
+const CURVE_FADE_MS = 300;
+const INK = '#EAF0F6';
+const NEEDLE = '#5CA4F5';
+const SHADE = '#0B1219';
 /** Keyframes, which the link will show again: on the free side of the graduations */
 const MARK_COLOR = '#F0445A';
 const MARK_PX = 3;
@@ -63,6 +74,11 @@ const EDGE_PX_PER_S = 170;
 /** The whole strip at the top of the map, behind the year and the header's buttons: nothing there reaches the countries.
     As wide as the screen on a phone, as the dial on a computer. It ends where the shade starts to fade. */
 export const TOP_STRIP = 'pointer-events-auto touch-none absolute -z-10 top-0 bottom-10 inset-x-0 md:mx-auto md:max-w-[552px]';
+/** On the parent of the dial and of the sheets: the room of the curve, which pushes them down */
+export const CURVE_ROOM = '[--curve:44px] low:[--curve:32px]';
+export const NO_CURVE_ROOM = '[--curve:0px]';
+/** DIAL_HEIGHT and that room */
+const CANVAS_HEIGHT = 'h-[74px] low:h-[62px]';
 /** Height of one digit in the year, in em */
 const DIGIT_EM = 1.15;
 
@@ -77,7 +93,7 @@ function wheelPosition(value: number, place: number): number {
  * A graduated wheel seen from the front, turning under a fixed needle, with the year in rolling digits.
  * One graduation per calendar year; the faint ones have no published figures.
  */
-export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, isThreatened, resting, turnMs, clock, locale, children, side }: YearDialProps) {
+export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKeyframe, isThreatened, resting, turnMs, clock, locale, children, side }: YearDialProps) {
   const first = frames[0]!.year;
   const last = frames[frames.length - 1]!.year;
   const year = frames[index]!.year;
@@ -94,6 +110,10 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
   const restingRef = useRef(resting);
   restingRef.current = resting;
   const shaking = useRef<number | null>(null);
+  /** The last one stays while its place closes */
+  const curveRef = useRef(curve);
+  if (curve) curveRef.current = curve;
+  const curveSince = useRef(-Infinity);
   const grabTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const spacing = useCallback((width: number) => Math.min(22, Math.max(6, width / Math.max(1, last - first))), [first, last]);
@@ -105,6 +125,88 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
     return Math.abs(angle) >= Math.PI / 2 ? null : radius + (radius - MARK_PX) * Math.sin(angle);
   }, [last, spacing]);
 
+  /** The years to come are fainter than those already past */
+  const drawCurve = useCallback((ctx: CanvasRenderingContext2D, { runs, low, high }: Curve, width: number, height: number) => {
+    const radius = width / 2;
+    const xOf = (y: number) => {
+      const angle = ((y - position.current) * spacing(width)) / radius;
+      return radius + radius * Math.sin(Math.max(-Math.PI / 2, Math.min(Math.PI / 2, angle)));
+    };
+    const yOf = (value: number) => height - CURVE_BOTTOM - ((value - low) / (high - low)) * (height - CURVE_BOTTOM - CURVE_TOP);
+    const shown = Math.min(1, (performance.now() - curveSince.current) / CURVE_FADE_MS);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // Growth or decline, surplus or deficit
+    if (low < 0 && high > 0) {
+      ctx.globalAlpha = 0.3 * shown;
+      ctx.fillStyle = INK;
+      ctx.fillRect(0, yOf(0) - 0.5, width, 1);
+    }
+    const dots: Array<[number, number]> = [];
+    const [lines, faint] = [new Path2D(), new Path2D()];
+    for (const run of runs) {
+      run.forEach(({ year: y, value, isHeld }, i) => {
+        const before = run[i - 1];
+        const path = isHeld ? faint : lines;
+        if (!before || isHeld) path.moveTo(xOf(before?.year ?? y), yOf(before?.value ?? value));
+        // Year by year: the wheel is round, a long line across it is not straight
+        for (let k = (before?.year ?? y) + 1; before && k <= y; k++) path.lineTo(xOf(k), yOf(before.value + ((value - before.value) * (k - before.year)) / (y - before.year)));
+        // A figure alone, or far from the others, shows where it is
+        const next = run[i + 1];
+        if (!isHeld && (!before || y - before.year > 1) && (!next || next.isHeld || next.year - y > 1)) dots.push([xOf(y), yOf(value)]);
+      });
+    }
+    const side = (from: number, to: number, alpha: number) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(from, DIAL_HEIGHT, to - from, height - DIAL_HEIGHT);
+      ctx.clip();
+      const stroke = (path: Path2D, strength: number) => {
+        ctx.globalAlpha = strength * 0.6 * shown;
+        ctx.strokeStyle = SHADE;
+        ctx.lineWidth = 5;
+        ctx.stroke(path);
+        ctx.globalAlpha = strength * shown;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.stroke(path);
+      };
+      stroke(faint, alpha * 0.4);
+      stroke(lines, alpha);
+      ctx.fillStyle = INK;
+      for (const [x, y] of dots) {
+        ctx.beginPath();
+        ctx.arc(x, y, 2.5, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+    side(0, radius, 0.95);
+    side(radius, width, 0.45);
+
+    // It goes out of sight as the graduations do
+    const mask = ctx.createLinearGradient(0, 0, width, 0);
+    for (let i = 0; i <= 12; i++) mask.addColorStop(i / 12, `rgba(0, 0, 0, ${Math.sqrt(1 - (i / 6 - 1) ** 2)})`);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.fillStyle = mask;
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalCompositeOperation = 'source-over';
+
+    const value = valueOn({ runs, low, high }, position.current);
+    if (value === null) return;
+    ctx.globalAlpha = shown;
+    ctx.fillStyle = NEEDLE;
+    ctx.strokeStyle = SHADE;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(radius, yOf(value), 4.5, 0, 2 * Math.PI);
+    ctx.stroke();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }, [spacing]);
+
   const draw = useCallback(() => {
     const held = grabbed.current;
     PLACES.forEach((place, i) => {
@@ -115,17 +217,18 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
-    const width = canvas.clientWidth;
+    const { clientWidth: width, clientHeight: height } = canvas;
     const ratio = window.devicePixelRatio || 1;
-    if (canvas.width !== Math.round(width * ratio)) {
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
       canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(DIAL_HEIGHT * ratio);
+      canvas.height = Math.round(height * ratio);
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, width, DIAL_HEIGHT);
+    ctx.clearRect(0, 0, width, height);
+    if (curveRef.current) drawCurve(ctx, curveRef.current, width, height);
     const radius = width / 2;
     const published = new Set(frames.map((f) => f.year));
-    ctx.fillStyle = '#EAF0F6';
+    ctx.fillStyle = INK;
     for (let y = first; y <= last; y++) {
       const angle = ((y - position.current) * spacing(width)) / radius;
       if (Math.abs(angle) >= Math.PI / 2) continue;
@@ -134,7 +237,7 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
       ctx.fillRect(radius + radius * Math.sin(angle) - 0.75, DIAL_ABOVE ? 0 : DIAL_HEIGHT - height, 1.5, height);
     }
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#5CA4F5';
+    ctx.fillStyle = NEEDLE;
     // Longer than the graduations, on the side of the year
     ctx.fillRect(radius - 1.5, DIAL_ABOVE ? 0 : 2, 3, DIAL_HEIGHT - 2);
     const { current: chosen } = restingRef;
@@ -172,7 +275,7 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
       ctx.arc(x, y, RING_PX, 0, 2 * Math.PI);
       ctx.stroke();
     }
-  }, [frames, first, last, spacing, placeOf]);
+  }, [frames, first, last, spacing, placeOf, drawCurve]);
 
   // Turn to the current year, unless a finger holds the dial
   const scrubRef = useRef(onScrub);
@@ -241,6 +344,19 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
 
   useEffect(draw, [resting, draw]);
 
+  // Another country, or the first one
+  useEffect(() => {
+    if (!curve) return;
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) curveSince.current = performance.now();
+    let frame = 0;
+    const run = () => {
+      draw();
+      if (performance.now() - curveSince.current < CURVE_FADE_MS) frame = requestAnimationFrame(run);
+    };
+    run();
+    return () => cancelAnimationFrame(frame);
+  }, [curve, draw]);
+
   useEffect(() => {
     if (!isThreatened || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     shaking.current = performance.now();
@@ -262,7 +378,7 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
       const width = canvas.clientWidth;
       return [...recorder.marks].sort((a, b) => a - b).map((mark) => {
         const across = (placeOf(mark, width) ?? (mark < position.current ? 0 : width)) - width / 2;
-        const down = MARK_Y - DIAL_HEIGHT / 2;
+        const down = MARK_Y - canvas.clientHeight / 2;
         const [x, y] = quarter === 90 ? [down, -across] : quarter === -90 ? [-down, across] : [across, down];
         return { x: box.left + box.width / 2 + x, y: box.top + box.height / 2 + y };
       });
@@ -441,7 +557,10 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
         {...hold}
         className="pointer-events-auto touch-none cursor-grab active:cursor-grabbing py-2 -my-1 rounded-md"
       >
-        <canvas ref={canvasRef} className="block w-full" style={{ height: DIAL_HEIGHT }} />
+        {/* The place of the curve opens and closes; the canvas keeps its size */}
+        <div data-dial={DIAL_HEIGHT} className="overflow-hidden transition-[height] duration-300 motion-reduce:transition-none" style={{ height: `calc(${DIAL_HEIGHT}px + var(--curve, 0px))` }}>
+          <canvas ref={canvasRef} className={cn('block w-full', CANVAS_HEIGHT)} />
+        </div>
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center">
