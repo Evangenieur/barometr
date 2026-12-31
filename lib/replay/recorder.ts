@@ -47,9 +47,8 @@ interface Kept {
   end: number | null;
 }
 
-/** What the page must show once a recording was changed; null: as it is */
-export interface Shown { nav: NavState | null; place: Place | null }
-interface Place { pose: Pose; frame: FrameSize }
+/** A position of the map, and the room the panels left it */
+export interface Place { pose: Pose; frame: FrameSize }
 
 export class Recorder {
   private tape: Tape | null = null;
@@ -158,11 +157,25 @@ export class Recorder {
   // ─── Taking something out ──────────────────────────────────────────────────
 
   private picked: Trace | null = null;
-  private undoing: { kept: Kept; shown: Shown } | null = null;
+  private undoing: Kept | null = null;
   selected = (): Trace | null => this.picked;
   canUndo = (): boolean => this.undoing !== null;
   /** Null for the last year */
   get end(): number | null { return this.kept?.end ?? null; }
+
+  /** The dial is turned by hand: the recording waits, whole. The first gesture that follows replaces what comes after. */
+  hold(year: number): void {
+    if (this.isOn) {
+      this.clock = null;
+      this.year = year;
+      this.state = 'paused';
+    }
+    this.settle();
+  }
+  /** Something of the recording is still to come after this year, and nothing new was done since */
+  goesOn(year: number): boolean {
+    return !this.tape?.hasGesture && (this.kept?.traces.some(({ to }) => to > year) ?? false);
+  }
 
   /** While nothing plays: the traces are then those of the recording as the link holds it */
   settle(): void {
@@ -177,33 +190,26 @@ export class Recorder {
     this.tell();
   }
 
-  /** Takes out what is selected. `nav`: the view on the screen. */
-  erase(nav: NavState): Shown | null {
+  /** Takes out what is selected. Returns what is left to show, null when nothing was selected. */
+  erase(): Replay | null {
     const { picked, kept } = this;
     if (!picked || !kept || this.state === 'playing') return null;
-    const { stacks, keys } = kept.replay;
-    const replay = without(kept.replay, picked);
-    const [was, is] = [stacks[stacks.length - 1]!, replay.stacks[replay.stacks.length - 1]!];
-    const [stood, stands] = [keys[keys.length - 1]!, replay.keys[replay.keys.length - 1]!];
-    const isPlaceOther = stands.x !== stood.x || stands.y !== stood.y || stands.zoom !== stood.zoom || stands.bearing !== stood.bearing;
-    const shown: Shown = {
-      nav: !showsSame(was.nav, is.nav) && showsSame(was.nav, nav) ? is.nav : null,
-      place: isPlaceOther ? { pose: stands, frame: is.frame } : null,
-    };
-    this.undoing = { kept, shown: { nav: shown.nav && nav, place: (shown.nav || shown.place) && this.place } };
-    const years = Math.ceil(stands.year) - replay.stacks[0]!.year;
-    const hash = encodeReplay({ stacks: replay.stacks, positions: Array.from({ length: years + 1 }, (_, i) => poseAt(replay.keys, replay.stacks[0]!.year + i)) });
-    const read = decodeReplay(hash);
-    const traces = read ? tracesOf(read) : [];
-    this.swap(read && traces.length > 0 ? { hash, replay: read, traces, end: kept.end } : null);
-    return shown;
+    this.undoing = kept;
+    const { stacks, keys } = without(kept.replay, picked);
+    const first = stacks[0]!.year;
+    const years = Math.ceil(keys[keys.length - 1]!.year) - first;
+    const hash = encodeReplay({ stacks, positions: Array.from({ length: years + 1 }, (_, i) => poseAt(keys, first + i)) });
+    const replay = decodeReplay(hash);
+    const traces = replay ? tracesOf(replay) : [];
+    this.swap(replay && traces.length > 0 ? { hash, replay, traces, end: kept.end } : null);
+    return { stacks, keys };
   }
-  undo(): Shown | null {
-    if (!this.undoing || this.state === 'playing') return null;
-    const { kept, shown } = this.undoing;
+  undo(): Replay | null {
+    const kept = this.undoing;
+    if (!kept || this.state === 'playing') return null;
     this.undoing = null;
     this.swap(kept);
-    return shown;
+    return kept.replay;
   }
   private swap(kept: Kept | null): void {
     const pausedOn = this.state === 'paused' ? this.year : null;

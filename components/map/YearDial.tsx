@@ -12,6 +12,8 @@ interface YearDialProps {
   frames: HistoryFrame[];
   index: number;
   onSeek: (index: number) => void;
+  /** While a hand turns the dial, with the fraction of the year; `isStill` once it has stopped */
+  onScrub: (year: number, isStill: boolean) => void;
   /** Time to turn to a new year, 0 to jump there */
   turnMs: number;
   /** Set while playing: the dial then turns by itself, without a stop */
@@ -52,7 +54,7 @@ function wheelPosition(value: number, place: number): number {
  * A graduated wheel seen from the front, turning under a fixed needle, with the year in rolling digits.
  * One graduation per calendar year; the faint ones have no published figures.
  */
-export function YearDial({ frames, index, onSeek, turnMs, clock, locale, children, side }: YearDialProps) {
+export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale, children, side }: YearDialProps) {
   const first = frames[0]!.year;
   const last = frames[frames.length - 1]!.year;
   const year = frames[index]!.year;
@@ -128,6 +130,10 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
   }, [frames, first, last, spacing, placeOf]);
 
   // Turn to the current year, unless a finger holds the dial
+  const scrubRef = useRef(onScrub);
+  scrubRef.current = onScrub;
+  /** Turned by hand, not by the page */
+  const isByHand = useRef(false);
   const turnMsRef = useRef(turnMs);
   turnMsRef.current = turnMs;
   const frameRef = useRef(0);
@@ -141,6 +147,8 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
       const t = duration > 0 ? Math.min(1, (now - start) / duration) : 1;
       position.current = t === 1 ? target : from + (target - from) * (1 - (1 - t) ** 3);
       draw();
+      if (isByHand.current) scrubRef.current(position.current, t === 1);
+      if (t === 1) isByHand.current = false;
       if (t < 1) frameRef.current = requestAnimationFrame(step);
     };
     if (duration > 0 && from !== target) frameRef.current = requestAnimationFrame(step);
@@ -155,6 +163,7 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
   useEffect(() => {
     if (!clock) return;
     cancelAnimationFrame(frameRef.current);
+    isByHand.current = false;
     const step = (now: number) => {
       if (now >= clock.startedAt) position.current = Math.min(last, clock.from + (now - clock.startedAt) / clock.yearMs);
       // Starting again: back to the first year during the time it stays
@@ -205,6 +214,8 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
     const moved = shift / spacing(canvasRef.current?.clientWidth ?? 0);
     position.current = Math.min(last, Math.max(first, held.from - moved));
     draw();
+    isByHand.current = true;
+    onScrub(position.current, false);
     const next = nearest(position.current);
     if (next !== held.index) { held.index = next; onSeek(next); }
   };
@@ -243,6 +254,7 @@ export function YearDial({ frames, index, onSeek, turnMs, clock, locale, childre
     }[e.key];
     if (next === undefined) return;
     e.preventDefault();
+    isByHand.current = true;
     onSeek(Math.min(end, Math.max(0, next)));
   };
 

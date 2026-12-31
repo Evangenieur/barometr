@@ -17,6 +17,7 @@ interface MapTimelineProps {
   timeline: Timeline;
   /** Erases what is selected on the dial, or puts it back */
   onAmend: (what: 'erase' | 'undo') => void;
+  onScrub: (year: number, isStill: boolean) => void;
   /** Nothing turns by itself for visitors who asked for reduced motion */
   reducedMotion: boolean;
   /** What the figures of this year rest on, when it is not the same for all */
@@ -57,7 +58,7 @@ export function MapYear({ status, years, onRetry, locale }: MapYearProps) {
 }
 
 /** The year in large type and the dial that turns it, laid over the top of the map without a frame */
-export function MapTimeline({ timeline, onAmend, reducedMotion, note, locale }: MapTimelineProps) {
+export function MapTimeline({ timeline, onAmend, onScrub, reducedMotion, note, locale }: MapTimelineProps) {
   const { frames, index, isLatest, isPlaying, fadeMs, clock, seek, toggle } = timeline;
   const isRecording = useSyncExternalStore(recorder.subscribe, recorder.isRecording);
   const selected = useSyncExternalStore(recorder.subscribe, recorder.selected);
@@ -71,7 +72,7 @@ export function MapTimeline({ timeline, onAmend, reducedMotion, note, locale }: 
 
   return (
     <section className="max-w-[520px] low:max-w-[250px] mx-auto" aria-label={ui('timeline', locale)}>
-      <YearDial frames={frames} index={index} onSeek={seek} turnMs={reducedMotion ? 0 : fadeMs} clock={clock} locale={locale} side={!isPlaying && (selected || canUndo) && (
+      <YearDial frames={frames} index={index} onSeek={seek} onScrub={onScrub} turnMs={reducedMotion ? 0 : fadeMs} clock={clock} locale={locale} side={!isPlaying && (selected || canUndo) && (
         <button
           onClick={() => onAmend(selected ? 'erase' : 'undo')}
           data-amend
