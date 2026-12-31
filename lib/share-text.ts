@@ -64,6 +64,14 @@ function indicShapes(line: string, path: string, size: number): { shapes: string
   return { shapes: `<g transform="scale(${scale} ${-scale})">${glyphs.join('')}</g>`, width: pen * scale };
 }
 
+/** Room a line takes, to draw around it */
+export function textWidth(text: string, { locale, size }: { locale: Locale; size: number }): number {
+  if (needsDrawing(locale)) return drawText(text, { locale, size, bold: true, color: '#fff' })[0]?.width ?? 0;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="${size * 2}"><text y="${size}" font-family="Inter" font-size="${size}" font-weight="700">${escape(text)}</text></svg>`;
+  const box = new Resvg(svg, { font: { loadSystemFonts: false, fontFiles: [join(process.cwd(), 'assets/fonts/inter-700.ttf')], defaultFontFamily: 'Inter' } }).innerBBox();
+  return box ? box.x + box.width : 0;
+}
+
 /** Sharper than the final size, for the resampling */
 const SCALE = 2;
 
