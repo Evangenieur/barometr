@@ -49,7 +49,11 @@ export function MobileSheet({ label, share = SHEET_SHARE, followsDial = true, st
   const dragStart = useRef<number | null>(null);
   const wasDragged = useRef(false);
   const startsAway = useRef(isLow && isTucked);
-  useEffect(() => { if (!startsAway.current) ref.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => {
+    // Opened by the dial, under the keys that turn it: they stay with it
+    const isTurning = document.activeElement?.getAttribute('role') === 'slider';
+    if (!startsAway.current && !isTurning) ref.current?.focus({ preventScroll: true });
+  }, []);
 
   const sizes: SheetSize[] = followsDial ? ['part', 'dial', 'full'] : ['part', 'full'];
   const step = (by: number) => setSize((now) => sizes[Math.max(0, Math.min(sizes.length - 1, sizes.indexOf(now) + by))]!);
