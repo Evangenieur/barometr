@@ -73,11 +73,20 @@ const GAP_PX = 6;
 /** A country this close to the edge is not really in view */
 const IN_VIEW_PX = 40;
 const LAYING_MS = 700;
+const outlineWidth = (px: number) => ['+',
+  ['case', ['any', ['boolean', ['feature-state', 'selected'], false], ['boolean', ['feature-state', 'hover'], false]], px, 0],
+  ['*', BEAT_PX, ['coalesce', ['feature-state', 'beat'], 0]],
+] as unknown as maplibregl.ExpressionSpecification;
 const BEAT_MS = 420;
 /** Around the finger, the nearest first */
 const NEAR_PX = [5, 10];
 /** Added to the outline at its widest */
-const BEAT_PX = 6;
+const BEAT_PX = 4;
+/** Around the countries chosen, the others step back: their colours can still be read */
+const SHADE = 0.38;
+const SHADE_MS = 350;
+const shade = (share: number) => `rgba(11,18,25,${share})`;
+const SHADE_LAYER = 'countries-shade';
 /** Width of the tab of a sheet beside the map */
 const TAB_PX = 34;
 
@@ -305,6 +314,31 @@ export function MapLibreMap({
     };
     step();
   }, []);
+  /** How much of the shade each country is out of, from 0 to 1 */
+  const lit = useRef({ now: new Map<string, number>(), frame: 0 });
+  const light = useCallback((map: maplibregl.Map, chosen: string[], wasShaded: boolean) => {
+    const { now, frame } = lit.current;
+    cancelAnimationFrame(frame);
+    // None left: the shade goes, and they stay out of it until it is gone
+    map.setPaintProperty(SHADE_LAYER, 'fill-color', shade(chosen.length > 0 ? SHADE : 0));
+    if (chosen.length === 0) return;
+    const isAtOnce = !wasShaded || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const from = new Map([...now.keys(), ...chosen].map((id) => [id, now.get(id) ?? 0]));
+    const start = performance.now();
+    const step = () => {
+      if (mapRef.current !== map) return;
+      const t = isAtOnce ? 1 : Math.min(1, (performance.now() - start) / SHADE_MS);
+      for (const [id, was] of from) {
+        const to = chosen.includes(id) ? 1 : 0;
+        const next = was + (to - was) * t;
+        if (next === now.get(id)) continue;
+        map.setFeatureState({ source: 'countries', id }, { lit: next });
+        if (next === 0) now.delete(id); else now.set(id, next);
+      }
+      if (t < 1) lit.current.frame = requestAnimationFrame(step);
+    };
+    step();
+  }, []);
   const applySelection = useCallback(() => {
     const map = mapRef.current;
     if (!map || !geojsonLoaded.current) return;
@@ -314,8 +348,9 @@ export function MapLibreMap({
     // Each in its colour, the same as on the dial and in the panel
     selectedRef.current.forEach((id, tone) => map.setFeatureState({ source: 'countries', id }, { selected: true, tone }));
     const now = selectedRef.current;
+    if (before.join() !== now.join()) light(map, now, before.length > 0);
     if (now.some((id) => before.includes(id))) [...before, ...now].filter((id) => !before.includes(id) || !now.includes(id)).forEach((id) => beat(map, id));
-  }, [selectedCode, compared, beat]);
+  }, [selectedCode, compared, beat, light]);
 
   // The map finishes loading after the first render: it then needs the latest versions
   const applyRef = useRef({ applyScores, applySelection });
@@ -556,6 +591,19 @@ export function MapLibreMap({
       }, firstLabel);
       map.setPaintProperty(UPPER_FILL, 'fill-opacity-transition', { duration: 0 });
 
+      map.addLayer({
+        id: SHADE_LAYER,
+        type: 'fill',
+        source: 'countries',
+        filter: INHABITED,
+        paint: {
+          'fill-color': shade(0),
+          'fill-antialias': false,
+          'fill-opacity': ['-', 1, ['coalesce', ['feature-state', 'lit'], 0]],
+        },
+      }, firstLabel);
+      map.setPaintProperty(SHADE_LAYER, 'fill-color-transition', { duration: SHADE_MS });
+
       // Borders in the ocean colour: a thin gap between countries rather than an outline
       map.addLayer({
         id: 'countries-border',
@@ -576,14 +624,9 @@ export function MapLibreMap({
         layout: { 'line-join': 'round' },
         paint: {
           'line-color': ['match', ['coalesce', ['feature-state', 'tone'], 0], ...COMPARE_COLORS.flatMap((color, tone) => [tone, color]), COMPARE_COLORS[0]] as unknown as maplibregl.ExpressionSpecification,
-          'line-width': ['+',
-            ['case',
-              ['boolean', ['feature-state', 'selected'], false], 2.25,
-              ['boolean', ['feature-state', 'hover'], false], 1.25,
-              0,
-            ],
-            ['*', BEAT_PX, ['coalesce', ['feature-state', 'beat'], 0]],
-          ],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 1, outlineWidth(1.1), 3, outlineWidth(1.35), 7, outlineWidth(2)],
+          // Inside its own country: two neighbours each keep their side of the border
+          'line-offset': ['interpolate', ['linear'], ['zoom'], 1, 0.3, 3, 0.45, 7, 0.9],
         },
       }, firstLabel);
 
@@ -670,6 +713,8 @@ export function MapLibreMap({
       stopWatching();
       stopWritingView();
       cancelAnimationFrame(colours.frame);
+      lit.current = { now: new Map(), frame: 0 };
+      selectedRef.current = [];
       colours.showsAbove = false;
       colours.written = { below: {}, above: {} };
       map.remove();

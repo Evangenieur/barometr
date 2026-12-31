@@ -34,7 +34,7 @@ const show = (value: number, locale: Locale) => (Math.abs(value) < BIG ? formatH
 
 /** Same grid for all the rows: the figures line up. Same height: they slide by whole rows. */
 const COMPARED_PX = 38;
-const ROW = 'grid grid-cols-[minmax(0,1fr)_82px_56px_54px] items-center gap-x-1.5 w-full h-[38px] ps-4 pe-4 text-start';
+const ROW = 'grid grid-cols-[minmax(0,1fr)_64px_56px_54px] items-center gap-x-1.5 w-full h-[38px] ps-4 pe-4 text-start';
 const FIGURE = 'text-end tabular-nums whitespace-nowrap';
 
 function figuresOf(code: string, { domainId, indicatorId, frame }: Pick<ComparedCountriesProps, 'domainId' | 'indicatorId' | 'frame'>) {
@@ -94,6 +94,8 @@ export const ComparedCountries = memo(function ComparedCountries({ codes, main, 
             <>
               <span className="absolute start-0 inset-y-[6px] w-[4px] rounded-e-full" style={{ backgroundColor: tone }} aria-hidden="true" />
               <span className="min-w-0 flex items-center gap-2">
+                {/* As on a podium. Neither good nor bad: in order, no cups. */}
+                {indicator?.neutral !== true && <PlaceIcon place={place} size={17} withLast locale={locale} />}
                 <Flag code={code} />
                 <span className="min-w-0">
                   <span className={cn('block truncate text-sm leading-tight', isMain ? 'font-semibold text-text-primary' : 'text-text-secondary')}>{name}</span>
@@ -102,8 +104,6 @@ export const ComparedCountries = memo(function ComparedCountries({ codes, main, 
                 </span>
               </span>
               <span className={cn(FIGURE, 'relative')}>
-                {/* Neither good nor bad: in order, no cups */}
-                {indicator?.neutral !== true && <PlaceIcon place={place} size={17} withLast className="align-[-3px] me-1.5" locale={locale} />}
                 {value === null && <span className="absolute end-0 text-text-muted">–</span>}
                 <span dir="ltr" className={cn(value === null && 'invisible')}>{isMain ? <Markable id={indicator ? 'value' : 'score'} isTight>{figure}</Markable> : figure}</span>
               </span>
