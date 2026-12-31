@@ -150,6 +150,8 @@
   "Hold the red dot, then slide it to another year.": "长按红点，然后滑动到其他年份。",
   "Add a pause": "添加停顿",
   "Hold the play button: the seconds go up. Let go at the length you want, up to {max} s.": "长按播放键：秒数会递增。到所需时长时松开，最长 {max} 秒。",
+  "Write a few words": "写一句话",
+  "On a keyframe, tap the year in large type and write up to {max} characters. They show at that moment of the animation, signed by the author of the link. Tap them to change them.": "在关键帧上，点按大号年份，最多输入 {max} 个字符。这句话会在动画播放到该处时显示，并注明来自链接作者。点按它即可修改。",
   "Erase": "删除",
   "Tap the bin beside the year. A long press erases all the keyframes. The arrow that takes its place undoes it.": "点按年份旁的垃圾桶。长按会删除所有关键帧。随后出现在原处的箭头可以撤销。",
   "The animation is there on maps that have figures for several years.": "有多个年份数据的地图才有动画。"
