@@ -57,7 +57,12 @@ const JOIN_MS = 60;
 export function useReplay(isAllowed: boolean, hands: Hands) {
   const [replay, setReplay] = useState<Replay | null>(() => (isAllowed ? addressReplay() : null));
   /** The view it ends on */
-  const [ending, setEnding] = useState(() => (replay ? { nav: readNav(window.location.search), isOfLink: true } : null));
+  const [ending, setEnding] = useState(() => {
+    if (!replay) return null;
+    const nav = readNav(window.location.search);
+    // Shared from a past year, the link holds the view of that year: the years go on to the latest one all the same
+    return nav.year === null ? { nav, isOfLink: true } : endingOf(replay);
+  });
   const [state, setState] = useState<'on' | 'done'>('on');
   const isOn = replay !== null && state === 'on';
   const isOnRef = useRef(isOn);
@@ -93,7 +98,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     isOnRef.current = true;
     recorder.start();
     setReplay(replay);
-    setEnding({ nav: { ...stacks[stacks.length - 1]!.nav, year: null }, isOfLink: false });
+    setEnding(endingOf(replay));
     at.current = from ?? start.year;
     holdAddress(true);
     const { now, turns, landing } = pilotOf(replay, at);
@@ -300,15 +305,10 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
       const { clock } = timeline ?? { clock: null };
       if (step === 'playing' && clock) {
         at.current = Math.max(at.current, clock.from + Math.max(0, now - clock.startedAt) / clock.yearMs);
-        // The link ends on a year of the past
-        if (final.year !== null && at.current >= final.year) {
-          at.current = final.year;
-          step = 'over';
-        }
       } else if (step === 'playing' && !timeline?.isPlaying && !isPaused(timeline)) {
         step = 'over';
       }
-      if (step === 'over' && final.year === null) at.current = Infinity;
+      if (step === 'over') at.current = Infinity;
 
       let stack: Stack | undefined;
       while ((stack = stacks[next]) && stack.year <= at.current) {
@@ -329,11 +329,10 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
         return null;
       });
       setState('done');
-      if (timeline) recorder.finish(final.year ?? timeline.frames[timeline.frames.length - 1]!.year);
+      if (timeline) recorder.finish(timeline.frames[timeline.frames.length - 1]!.year);
       holdAddress(false);
-      if (final.year !== null && timeline) timeline.seek(Math.max(0, timeline.frames.findLastIndex((f) => f.year <= final.year!)));
       // The latest year of another map: without one, it would play from its first
-      change(final.year === null && viewOf(final) !== view ? { ...final, year: new Date().getFullYear() } : final);
+      change(viewOf(final) !== view ? { ...final, year: new Date().getFullYear() } : final);
     };
     frame = requestAnimationFrame(run);
     return () => cancelAnimationFrame(frame);
@@ -405,6 +404,9 @@ function blend(from: Place, target: () => Place): () => Place {
     };
   };
 }
+
+/** Without a view of its own to end on: that of the last thing recorded */
+const endingOf = ({ stacks }: Replay) => ({ nav: { ...stacks[stacks.length - 1]!.nav, year: null }, isOfLink: false });
 
 function pilotOf(replay: Replay, at: { current: number }): Pilot {
   return { now: () => placeAt(replay, at.current), turns: turnsOf(replay), landing: null };
