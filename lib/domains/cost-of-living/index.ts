@@ -3,7 +3,7 @@ import type { DomainModule } from '@/lib/domains/types';
 const costOfLivingModule: DomainModule = {
   definition: {
     id: 'cost-of-living',
-    label: { fr: 'Coût de la vie', en: 'Cost of Living', es: 'Coste de vida' },
+    label: { fr: 'Niveau de vie', en: 'Standard of Living', es: 'Nivel de vida' },
     description: {
       fr: 'Pouvoir d\'achat et conditions économiques des ménages — logement, inégalités, revenu disponible et précarité énergétique.',
       en: 'Purchasing power and household economic conditions — housing, inequality, disposable income and energy poverty.',
