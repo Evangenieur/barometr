@@ -1,5 +1,5 @@
 /**
- * Draws the small world map of the link previews from public/geo/world-countries.geojson.
+ * Draws the small world map of the link previews from assets/geo/world-countries.geojson.
  * Run again after a change to that file: node scripts/build-share-map.mjs
  */
 import { execFileSync } from 'node:child_process';
@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const out = join(mkdtempSync(join(tmpdir(), 'share-map-')), 'world.svg');
-execFileSync('npx', ['-y', 'mapshaper@0.8.40', 'public/geo/world-countries.geojson',
+execFileSync('npx', ['-y', 'mapshaper@0.8.40', 'assets/geo/world-countries.geojson',
   '-filter', `this.properties['ISO3166-1-Alpha-2'] !== 'AQ'`,
   '-proj', 'robin',
   '-simplify', '1.5%', 'keep-shapes',

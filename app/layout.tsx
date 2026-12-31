@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import { Providers } from './providers';
+import { COUNTRIES_URL } from '@/lib/countryShapes';
 import './globals.css';
 
 const inter = Inter({
@@ -42,7 +43,7 @@ export default function RootLayout({ children }: { readonly children: React.Reac
       <head>
         <link
           rel="preload"
-          href={`${basePath}/geo/world-countries.geojson`}
+          href={COUNTRIES_URL}
           as="fetch"
           crossOrigin="anonymous"
         />

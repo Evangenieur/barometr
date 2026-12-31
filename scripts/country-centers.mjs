@@ -1,9 +1,9 @@
 // Centre of each country's largest polygon, for the map to bring a chosen country into view.
-// The 14 MB geojson is already on the map, but MapLibre only gives back the tiles on screen.
+// The countries are already on the map, but MapLibre only gives back the tiles on screen.
 // Usage: node scripts/country-centers.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const { features } = JSON.parse(readFileSync('public/geo/world-countries.geojson', 'utf8'));
+const { features } = JSON.parse(readFileSync('assets/geo/world-countries.geojson', 'utf8'));
 const centers = {};
 for (const { properties, geometry } of features) {
   const code = properties['ISO3166-1-Alpha-2'];

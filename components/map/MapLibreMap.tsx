@@ -14,6 +14,7 @@ import { currentView, keepView, stopWritingView } from '@/lib/mapView';
 import { MIN_ZOOM, boundsAround, cameraOf, constrainLat, freeSize, initialZoom, latOfY, lowestZoom, yOfLat } from '@/lib/mapMargins';
 import { OrientationContext, isLowScreen, quarterAt, quarterWhileTurning, restingBearing, toInterface, toScreen } from '@/lib/orientation';
 import { offsetIn, turnWith } from '@/lib/turnTransition';
+import { loadCountryShapes } from '@/lib/countryShapes';
 import { recorder } from '@/lib/replay/recorder';
 import type { Pilot } from '@/lib/replay/useReplay';
 import type { Quarter } from '@/lib/orientation';
@@ -21,9 +22,6 @@ import type { Margins } from '@/lib/mapMargins';
 import type { Camera } from '@/lib/mapMemory';
 import type { Bounds } from '@/lib/mapView';
 import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
-
-const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
-const GEOJSON_URL = `${BASE_PATH}/geo/world-countries.geojson`;
 
 const OCEAN = '#0B1219';
 
@@ -474,11 +472,19 @@ export function MapLibreMap({
       keepView(boundsAround(map.getCenter(), map.getZoom(), sizeOf(map.getContainer(), seen), toInterface(paddingOf(map), seen)), map.getBearing());
     });
 
-    map.on('load', () => {
+    let isRemoved = false;
+    // Without the countries, the page still works through its menus
+    const shapes = loadCountryShapes().catch((error): GeoJSON.FeatureCollection => {
+      console.error(error);
+      return { type: 'FeatureCollection', features: [] };
+    });
+    map.on('load', async () => {
+      const data = await shapes;
+      if (isRemoved) return;
       // Add countries source with promoteId for feature state
       map.addSource('countries', {
         type: 'geojson',
-        data: GEOJSON_URL,
+        data,
         promoteId: 'ISO3166-1-Alpha-2',
       });
 
@@ -594,6 +600,7 @@ export function MapLibreMap({
 
     const colours = fade.current;
     return () => {
+      isRemoved = true;
       stopWritingView();
       cancelAnimationFrame(colours.frame);
       colours.showsAbove = false;
