@@ -3,7 +3,7 @@
  * only answers a real tap on a native switch, not the page. Every gesture shows its effect too.
  */
 const LENGTH_MS = {
-  /** A long press has taken effect */
+  /** A country tapped, a long press that has taken effect */
   done: 20,
   /** A year of the dial goes by, a second is added */
   notch: 7,

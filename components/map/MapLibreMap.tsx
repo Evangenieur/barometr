@@ -8,7 +8,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapTooltip } from '@/components/map/MapTooltip';
 import countryCenters from '@/lib/data/country-centers.json';
 import { COMPARE_COLORS } from '@/lib/compare';
-import { isAdding, watchHold } from '@/lib/hold';
+import { feel } from '@/lib/haptics';
+import { TREMBLE_PX, watchTap } from '@/lib/tap';
 import { BAND_COLORS, MAP_COLOR_STOPS, NEUTRAL_COLOR_STOPS } from '@/lib/scoring';
 import { countryName } from '@/lib/utils/countries';
 import { ui } from '@/lib/utils/i18n';
@@ -73,6 +74,8 @@ const GAP_PX = 6;
 const IN_VIEW_PX = 40;
 const LAYING_MS = 700;
 const BEAT_MS = 420;
+/** Around the finger, the nearest first */
+const NEAR_PX = [5, 10];
 /** Added to the outline at its widest */
 const BEAT_PX = 6;
 /** Width of the tab of a sheet beside the map */
@@ -149,8 +152,6 @@ export interface MapLibreMapProps {
   /** The countries are drawn, in their colours */
   onReady?: () => void;
   onCountryClick?: (geoCode: string) => void;
-  /** A long press puts it beside the selected one, or takes it away */
-  onCountryHold?: (geoCode: string) => void;
   selectedCode: string | null;
   /** Several countries side by side, the selected one included */
   compared: string[];
@@ -189,7 +190,6 @@ export function MapLibreMap({
   rankOf,
   onReady,
   onCountryClick,
-  onCountryHold,
   selectedCode,
   compared,
   topRef,
@@ -243,12 +243,9 @@ export function MapLibreMap({
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   const geojsonLoaded = useRef(false);
 
-  // Ref to keep the click handler up-to-date without re-registering it
+  // Ref to keep the tap handler up-to-date without re-registering it
   const onCountryClickRef = useRef<((geoCode: string) => void) | undefined>(onCountryClick);
   useEffect(() => { onCountryClickRef.current = onCountryClick; }, [onCountryClick]);
-
-  const onCountryHoldRef = useRef(onCountryHold);
-  onCountryHoldRef.current = onCountryHold;
 
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
@@ -293,9 +290,13 @@ export function MapLibreMap({
   // Outline the selected country
   const selectedRef = useRef<string[]>([]);
   /** A country joins the others, or leaves them: its outline swells for a moment */
+  const beats = useRef(new Map<string, number>());
   const beat = useCallback((map: maplibregl.Map, id: string) => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const start = performance.now();
+    // Already swelling: the tap showed it, before the country joined or left
+    if (start - (beats.current.get(id) ?? -BEAT_MS) < BEAT_MS) return;
+    beats.current.set(id, start);
     const step = () => {
       if (mapRef.current !== map) return;
       const t = Math.min(1, (performance.now() - start) / BEAT_MS);
@@ -408,6 +409,8 @@ export function MapLibreMap({
       // Its own way to set north up again; see settle
       bearingSnap: 0,
       dragRotate: false,
+      // Up to there, a finger taps: see watchTap
+      clickTolerance: TREMBLE_PX,
       pitchWithRotate: false,
       touchPitch: false,
       // A base map brings its own credits; without one there is nothing to credit
@@ -596,8 +599,13 @@ export function MapLibreMap({
 
     // Hover
     let hoveredId: string | null = null;
+    // A phone sends the moves of a mouse too after a tap: the card would stay there, over the map
+    let isMouse = false;
+    const noteDevice = (e: PointerEvent) => { isMouse = e.pointerType === 'mouse'; };
+    for (const name of ['pointerdown', 'pointermove'] as const) map.getCanvas().addEventListener(name, noteDevice);
 
     map.on('mousemove', 'countries-fill', (e) => {
+      if (!isMouse) return;
       if (!e.features || e.features.length === 0) return;
       const feature = e.features[0];
       if (!feature) return;
@@ -634,26 +642,26 @@ export function MapLibreMap({
       map.getCanvas().style.cursor = '';
     });
 
-    // Click
-    map.on('click', 'countries-fill', (e) => {
-      if (!e.features || e.features.length === 0) return;
-      const feature = e.features[0];
-      if (!feature) return;
-      const id = feature.id as string | undefined;
-      if (id) {
-        (isAdding(e.originalEvent) ? onCountryHoldRef : onCountryClickRef).current?.(id);
-        setTooltip(null);
-      }
-    });
+    // A tap adds a country or takes it away
     const canvas = map.getCanvas();
-    const stopWatching = watchHold(canvas, (e) => {
-      if (!geojsonLoaded.current) return false;
+    const countryAt = (e: PointerEvent): string | null => {
       const box = canvas.getBoundingClientRect();
-      const id = map.queryRenderedFeatures([e.clientX - box.left, e.clientY - box.top], { layers: ['countries-fill'] })[0]?.id;
-      if (typeof id !== 'string') return false;
-      onCountryHoldRef.current?.(id);
+      const [x, y] = [e.clientX - box.left, e.clientY - box.top];
+      // A finger is wide: just beside a small country, it is still the one meant
+      const around = e.pointerType === 'mouse' ? [] : NEAR_PX.flatMap((r) => Array.from({ length: 8 }, (_, i) => [r * Math.cos(i * Math.PI / 4), r * Math.sin(i * Math.PI / 4)] as const));
+      for (const [dx, dy] of [[0, 0] as const, ...around]) {
+        const id = map.queryRenderedFeatures([x + dx, y + dy], { layers: ['countries-fill'] })[0]?.id;
+        if (typeof id === 'string') return id;
+      }
+      return null;
+    };
+    const stopWatching = watchTap(canvas, (e) => {
+      const id = geojsonLoaded.current ? countryAt(e) : null;
+      if (id === null) return null;
+      feel('done');
+      beat(map, id);
       setTooltip(null);
-      return true;
+      return () => onCountryClickRef.current?.(id);
     });
 
     const colours = fade.current;
@@ -679,6 +687,7 @@ export function MapLibreMap({
   const isBack = useRef(startsAt !== null);
   const movedFor = useRef<string | null>(null);
   const lastCode = useRef<string | null>(null);
+  const lastCompared = useRef<string[]>([]);
   /** Beside a sheet: a country chosen out of sight comes into view, any other leaves the map where it is */
   const reveal = useCallback((map: maplibregl.Map, center: [number, number], padding: Margins, always: boolean) => {
     const pane = map.getContainer().parentElement!;
@@ -712,7 +721,11 @@ export function MapLibreMap({
     const isFirst = movedFor.current === null;
     const isNewCode = selectedCode !== lastCode.current;
     lastCode.current = selectedCode;
+    // One of the countries side by side takes over the panel: the map stays under the finger
+    const isAmong = isNewCode && selectedCode !== null && lastCompared.current.includes(selectedCode);
+    const isSameCover = movedFor.current?.startsWith(`${coveredShare}/`) === true;
     movedFor.current = reason;
+    if (isAmong && isSameCover && !opening.current && !pilotRef.current) return;
     const padding = readMargins();
     if (pilotRef.current) {
       pilotMargins.current = padding;
@@ -741,6 +754,8 @@ export function MapLibreMap({
     }
     wasCovered.current = coveredShare > 0;
   }, [coveredShare, selectedCode, readMargins, quarter, isLow, reveal]);
+  // After the effect above, which reads those of before
+  useEffect(() => { lastCompared.current = compared; }, [compared]);
 
   // The year, the legend and the screen change size: the margins follow
   useEffect(() => {

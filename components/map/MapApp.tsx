@@ -365,7 +365,6 @@ function MapAppInner() {
   const showsStats = isDesktop ? rightPanel === 'stats' : isMobileStatsOpen;
   const showsRanking = useRef(showsStats);
   showsRanking.current = showsStats;
-  const followRef = useRef<(code: string) => void>(() => {});
   // For the link: whether the favourites are there to be seen
   useEffect(() => {
     shownRanking.current = showsStats && !isInfoOpen ? { size: isDesktop ? null : size } : null;
@@ -482,44 +481,11 @@ function MapAppInner() {
     setInfoOpen(false);
   }, [setCountry]);
 
-  /** A long press puts a country beside the one that is open, or takes it away: on the map, in the ranking, in the panel */
-  const holdCountry = useCallback((code: string) => {
-    if (nav.countryCode === null) { handleCountryClick(code); return; }
-    if (code === nav.countryCode && compared.length === 0) return;
-    // Standing still, they are compared over all the years
-    recorder.chooseForAllYears();
-    // The first one taken away, the ranking stays on the screen
-    keepRanking.current = showsRanking.current && code === nav.countryCode;
-    compareCountry(code);
-  }, [nav.countryCode, compared, handleCountryClick, compareCountry]);
-  /** In the ranking, the first country chosen is followed */
-  const holdRow = useCallback((code: string) => {
-    if (nav.countryCode === null) followRef.current(code);
-    else holdCountry(code);
-  }, [nav.countryCode, holdCountry]);
-
   /** From the search */
   const handleViewSelect = useCallback((domainId: string, indicatorId: string | null) => {
     setView(domainId, indicatorId, null);
     setMobileSidebarOpen(false);
   }, [setView]);
-
-  /** From its row in the ranking. Once the panel was scrolled elsewhere, a tap comes back to it; the next one lets it go. */
-  const isFollowedRow = scroll === FOLLOW;
-  const followCountry = useCallback((code: string) => {
-    const isOther = code !== nav.countryCode;
-    const isLeft = !isOther && isFollowedRow;
-    keepRanking.current = isOther || isLeft;
-    isFollowing.current = !isLeft && (isOther || isFollowing.current);
-    setRankingUsed(true);
-    // Let go, the panel stays where it is
-    setScrolled(isLeft ? { key: RANKING, to: currentScroll(), isOrder: false } : { key: RANKING, to: FOLLOW, isOrder: true });
-    if (!isOther && !isLeft) return;
-    recorder.chooseForAllYears();
-    setCountry(isLeft ? null : code);
-  }, [nav.countryCode, isFollowedRow, setCountry]);
-
-  followRef.current = followCountry;
 
   const closeRanking = () => {
     setMobileStatsOpen(false);
@@ -542,6 +508,40 @@ function MapAppInner() {
     handleClose();
     setRightPanel(nav.domainId ? 'stats' : null);
   }, [handleClose, nav.domainId]);
+
+  /** A tap on a country: opens it, puts it beside the ones already there, or takes it away. The last one gone, the panel closes. */
+  const toggleCountry = useCallback((code: string) => {
+    const isOpen = code === nav.countryCode;
+    // The ranking stays on the screen whatever happens to the country followed there
+    const stays = showsRanking.current;
+    if (nav.countryCode === null) { handleCountryClick(code); return; }
+    if (isOpen && compared.length === 0) {
+      isFollowing.current = false;
+      if (!stays) { closeCountryPanel(); return; }
+      keepRanking.current = true;
+      recorder.chooseForAllYears();
+      setScrolled({ key: RANKING, to: currentScroll(), isOrder: false });
+      setCountry(null);
+      return;
+    }
+    // Standing still, they are compared over all the years
+    recorder.chooseForAllYears();
+    keepRanking.current = stays && isOpen;
+    if (keepRanking.current) setScrolled({ key: RANKING, to: currentScroll(), isOrder: false });
+    if (!stays) setInfoOpen(false);
+    compareCountry(code);
+  }, [nav.countryCode, compared, handleCountryClick, closeCountryPanel, compareCountry, setCountry]);
+
+  /** Same from its row in the ranking, which follows the first one from rank to rank */
+  const toggleRow = useCallback((code: string) => {
+    setRankingUsed(true);
+    if (nav.countryCode !== null) { toggleCountry(code); return; }
+    keepRanking.current = true;
+    isFollowing.current = true;
+    setScrolled({ key: RANKING, to: FOLLOW, isOrder: true });
+    recorder.chooseForAllYears();
+    setCountry(code);
+  }, [nav.countryCode, toggleCountry, setCountry]);
 
   /** From a figure of the country panel: its map, for the year of the figure. The panel stays. */
   const panelYear = panelFrame?.year ?? null;
@@ -652,8 +652,7 @@ function MapAppInner() {
           locale={locale}
           rankedCountries={rankedCountries}
           activeCountryCode={nav.countryCode}
-          onCountryFollow={followCountry}
-          onCountryHold={holdRow}
+          onCountryToggle={toggleRow}
           compared={compared}
           onCountrySelect={handleCountrySelect}
           pastYears={pastYears}
@@ -677,7 +676,6 @@ function MapAppInner() {
       compared={compared}
       viewFrame={panelFrame}
       onCountryPick={setCountry}
-      onCountryHold={holdCountry}
       activeDomainId={nav.domainId}
       activeIndicatorId={nav.indicatorId}
       year={latestFrame ? panelFrame?.year ?? latestFrame.year : null}
@@ -762,8 +760,7 @@ function MapAppInner() {
             startBearing={startBearing}
             yearOf={pastFrame ? (code) => pastFrame.valueYears[code] ?? pastFrame.year : undefined}
             onReady={showMap}
-            onCountryClick={handleCountryClick}
-            onCountryHold={holdCountry}
+            onCountryClick={toggleCountry}
             selectedCode={nav.countryCode}
             compared={compared}
             startsAt={left?.camera ?? null}
