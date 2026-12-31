@@ -74,6 +74,8 @@
   "Yearly averages, then the latest figure.": "سالانہ اوسط، پھر تازہ ترین عدد۔",
   "Ten-year averages.": "دس سالہ اوسط۔",
   "Current prices, inflation included.": "موجودہ قیمتیں، مہنگائی سمیت۔",
+  "Based on {n} of the {all} figures, the others have no history": "{all} میں سے {n} اعداد پر مبنی، باقی کا تاریخی ڈیٹا نہیں",
+  "Average of all {n} figures · different basis": "تمام {n} اعداد کی اوسط · مختلف حساب",
   "No comparable history": "قابلِ موازنہ تاریخی ڈیٹا نہیں",
   "History not loaded": "تاریخی ڈیٹا لوڈ نہیں ہوا",
   "Latest published figures": "تازہ ترین شائع شدہ اعداد",

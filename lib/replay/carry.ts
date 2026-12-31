@@ -1,0 +1,92 @@
+/**
+ * A recording that goes from one map to another: same places, same country, same years. What falls outside
+ * the years of the new map is set aside, for the next one that has them. The latest year stands for today's figures,
+ * whichever it is: what was done there goes to the latest year of the new map.
+ */
+import { isRowMark } from '@/lib/marks';
+import { isStill, marksOf } from '@/lib/replay/edit';
+import type { NavState } from '@/lib/domains/types';
+import type { Replay } from '@/lib/replay/codec';
+import type { Key } from '@/lib/replay/path';
+
+export const viewOf = ({ domainId, indicatorId }: NavState): string => `${domainId ?? ''}/${indicatorId ?? ''}`;
+
+/** The same recording on the map now open. The circles that stood for the map before go with it. */
+function onView({ stacks, keys }: Replay, nav: NavState): Replay {
+  const { domainId, indicatorId, countryCode } = nav;
+  return {
+    stacks: stacks.map((stack) => {
+      const own = stack.nav.marks.filter((mark) => !isRowMark(mark) && mark !== 'global');
+      const marks = stack.nav.countryCode === null ? [] : stack.nav.countryCode === countryCode && nav.marks.length > 0 ? nav.marks : own;
+      return { ...stack, nav: { ...stack.nav, domainId, indicatorId, marks } };
+    }),
+    keys,
+  };
+}
+
+/** What was done on the latest year, `from`, goes to `to`; the move there lasts as long, if there is time for it */
+function withEnd({ stacks, keys }: Replay, from: number, to: number): Replay {
+  if (from === to) return { stacks, keys };
+  const i = keys.findIndex(({ year }) => year === from);
+  const before = keys.filter(({ year }, k) => k < i && year < to);
+  const stood = before[before.length - 1];
+  const moved = i > 0 && stood ? [
+    ...before,
+    ...(to - from + keys[i - 1]!.year > stood.year ? [{ ...stood, year: to - from + keys[i - 1]!.year }] : []),
+    { ...keys[i]!, year: to },
+  ] : keys;
+  const last = stacks.findIndex(({ year }, k) => k > 0 && year === from);
+  return {
+    stacks: last === -1 ? stacks : [...stacks.filter(({ year }, k) => k === 0 || (k < last && year < to)), { ...stacks[last]!, year: to, nav: { ...stacks[last]!.nav, year: to } }],
+    keys: moved,
+  };
+}
+
+/** What it shows of these years. Before its first one the map waits on the start; a place it was leaving for later stays out. */
+function within({ stacks, keys }: Replay, first: number, last: number): Replay {
+  const start = stacks.findLast(({ year }) => year <= first) ?? stacks[0]!;
+  const place = keys.findLast(({ year }) => year <= first) ?? keys[0]!;
+  return {
+    stacks: [
+      { ...start, year: first, nav: { ...start.nav, year: null } },
+      ...stacks.filter(({ year }) => year > first && year <= last),
+    ],
+    keys: [{ ...place, year: first }, ...keys.filter(({ year }) => year > first && year <= last)],
+  };
+}
+
+/** Set aside while another map is open */
+export interface Carried {
+  whole: Replay;
+  /** The map it was made on, and its latest year */
+  view: string;
+  end: number;
+  /** What was shown of it on the map open since, to know whether the visitor changed something there */
+  shown: { hash: string | null; first: number; last: number } | null;
+}
+
+export function bring({ whole, view, end }: Carried, nav: NavState, years: number[]): Replay {
+  const last = years[years.length - 1]!;
+  return within(withEnd(view === viewOf(nav) ? whole : onView(whole, nav), end, last), years[0]!, last);
+}
+
+/** With what the visitor changed on the map they are leaving. null: they erased everything. */
+export function changed({ whole, end: latest, shown }: Carried, replay: Replay | null, nav: NavState): Replay | null {
+  const { first, last } = shown!;
+  const { stacks, keys } = onView(whole, nav);
+  const { stacks: [start], keys: [place] } = within({ stacks, keys }, first, last);
+  const middle = replay ?? { stacks: [start!], keys: [place!] };
+  const end = middle.keys[middle.keys.length - 1]!;
+  // What was on the latest year was shown on the one of this map
+  const later = keys.filter(({ year }) => year > last && year !== latest);
+  while (later.length > 0 && isStill(keys[keys.indexOf(later[later.length - 1]!) - 1]!, later[later.length - 1]!)) later.pop();
+  // It leaves for what comes after when it did before
+  const leaves = Math.max(first, ...keys.map(({ year }) => year).filter((year) => year <= last));
+  const wait: Key[] = later.length > 0 && leaves > end.year ? [{ ...end, year: leaves }] : [];
+  const all = {
+    stacks: [...stacks.filter(({ year }) => year < first), ...middle.stacks, ...stacks.filter(({ year }) => year > last && year !== latest)]
+      .map((stack, i) => ({ ...stack, nav: { ...stack.nav, year: i === 0 ? null : stack.year } })),
+    keys: [...keys.filter(({ year }) => year < first), ...middle.keys, ...wait, ...later],
+  };
+  return marksOf(all).length > 0 ? all : null;
+}

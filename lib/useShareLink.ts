@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { decodeReplay } from '@/lib/replay/codec';
 import { recorder } from '@/lib/replay/recorder';
+import { CARD_PARAM } from '@/lib/share-params';
 
 /** Shares the address of the current view: the phone's own share sheet, a copied link elsewhere */
 export function useShareLink() {
@@ -14,6 +16,11 @@ export function useShareLink() {
     // Without one, the address keeps the replay it came with
     address.hash = recorder.hash() ?? address.hash;
     setHasMoves(address.hash !== '');
+    // Social networks never see what follows the # sign: the last country shown on the way is told apart
+    const shown = address.searchParams.has('country') ? undefined
+      : decodeReplay(address.hash)?.stacks.findLast(({ nav }) => nav.countryCode !== null)?.nav.countryCode;
+    if (shown) address.searchParams.set(CARD_PARAM, shown);
+    else address.searchParams.delete(CARD_PARAM);
     const url = address.href;
     if (typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches) {
       try {

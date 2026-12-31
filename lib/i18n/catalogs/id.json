@@ -74,6 +74,8 @@
   "Yearly averages, then the latest figure.": "Rata-rata tahunan, lalu angka terbaru.",
   "Ten-year averages.": "Rata-rata sepuluh tahun.",
   "Current prices, inflation included.": "Harga berlaku, termasuk inflasi.",
+  "Based on {n} of the {all} figures, the others have no history": "Berdasarkan {n} dari {all} angka, sisanya tanpa riwayat",
+  "Average of all {n} figures · different basis": "Rata-rata semua {n} angka · perhitungan berbeda",
   "No comparable history": "Tidak ada riwayat yang sebanding",
   "History not loaded": "Riwayat gagal dimuat",
   "Latest published figures": "Angka terbaru yang dipublikasikan",

@@ -33,8 +33,11 @@ const DIAL_HEIGHT = 30;
 const MARK_COLOR = '#F0445A';
 const MARK_PX = 3;
 const MARK_Y = DIAL_ABOVE ? 24 : 6;
-/** A finger goes to a keyframe this close, and has not moved further to count as a tap */
-const TAP_REACH = 22;
+/** A tap this close to a keyframe is for it: on a long series the years are narrower than a finger */
+const MARK_REACH = 10;
+/** And past the ends of the dial, for its first or latest year */
+const END_REACH = 22;
+/** A finger that moves further turns the dial */
 const TAP_PX = 6;
 /** The whole strip at the top of the map, behind the year and the header's buttons: nothing there reaches the countries.
     As wide as the screen on a phone, as the dial on a computer. It ends where the shade starts to fade. */
@@ -230,7 +233,7 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
     const next = nearest(position.current);
     if (next !== held.index) { held.index = next; onSeek(next); }
   };
-  /** Goes to the keyframe under the finger; false: there is none, or the dial is already there */
+  /** Goes to the year under the finger, or the keyframe next to it; false: there is none, or the dial is already there */
   const tap = (e: React.PointerEvent): boolean => {
     const box = canvasRef.current?.getBoundingClientRect();
     if (!box) return false;
@@ -238,13 +241,17 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
     const width = canvasRef.current!.clientWidth;
     const middle = pointIn(quarter, { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 });
     const x = pointIn(quarter, e).x - middle.x + width / 2;
-    let best: { mark: number; away: number } | null = null;
-    for (const mark of recorder.marks) {
-      const away = Math.abs((placeOf(mark, width) ?? Infinity) - x);
-      if (away <= (best?.away ?? TAP_REACH)) best = { mark, away };
-    }
-    if (!best) return false;
-    const next = nearest(best.mark);
+    const closest = (years: number[], reach: number): number | null => {
+      let best: { year: number; away: number } | null = null;
+      for (const y of years) {
+        const away = Math.abs((placeOf(y, width) ?? Infinity) - x);
+        if (away <= (best?.away ?? reach)) best = { year: y, away };
+      }
+      return best && best.year;
+    };
+    const wanted = closest(recorder.marks, MARK_REACH) ?? closest(frames.map((f) => f.year), Math.max(END_REACH, spacing(width)));
+    if (wanted === null) return false;
+    const next = nearest(wanted);
     isByHand.current = true;
     if (next === index) return false;
     onSeek(next);

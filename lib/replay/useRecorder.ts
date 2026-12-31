@@ -1,31 +1,48 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { hasHistory } from '@/lib/history';
+import { viewOf } from '@/lib/replay/carry';
 import { recorder } from '@/lib/replay/recorder';
 import type { NavState } from '@/lib/domains/types';
 import type { HistoryFrame } from '@/lib/history';
 import type { Clock, Timeline } from '@/lib/useTimeline';
 
-/** Tells the recorder what happens to the dial and to the view; the map tells it its own moves */
-export function useRecorder(timeline: Timeline | null, nav: NavState, isReplaying: boolean): void {
-  const view = `${nav.domainId ?? ''}/${nav.indicatorId ?? ''}`;
-  const seenView = useRef(view);
+/** Tells the recorder what happens to the dial and to the view; the map tells it its own moves. Returns whether what was recorded on another map is to be played on this one. */
+export function useRecorder(timeline: Timeline | null, nav: NavState, isReplaying: boolean): [isAwaited: boolean, setAwaited: (is: boolean) => void] {
+  const [isAwaited, setAwaited] = useState(false);
+  const view = viewOf(nav);
+  const seenNav = useRef(nav);
   const wasReplaying = useRef(isReplaying);
+  /** Past year the visitor left the dial on */
+  const stood = useRef<number | null>(null);
   useEffect(() => {
-    const isOther = seenView.current !== view;
-    seenView.current = view;
+    const before = seenNav.current;
+    const isOther = viewOf(before) !== view;
+    seenNav.current = nav;
     // The end of a replay sets the view it came for
-    const isLed = isReplaying || wasReplaying.current;
+    const isLed = isReplaying || (wasReplaying.current && recorder.isFinished());
     wasReplaying.current = isReplaying;
     if (isLed) return;
-    // The menu opens another map on its first year: a new story. A figure of the panel keeps the year.
-    if (isOther && nav.year === null) recorder.forget();
+    // The menu opens another map: what was recorded goes with it. A figure of the panel does the same once the
+    // years have played; before, going to its map is part of the story, if it has years to tell it with.
+    if (isOther && (nav.year === null || recorder.isFinished() || !hasHistory(nav.domainId, nav.indicatorId))) {
+      setAwaited(false);
+      recorder.leave(before, stood.current);
+    }
     recorder.follow(performance.now(), nav);
   }, [nav, view, isReplaying]);
 
   const allFrames = timeline?.frames;
-  useEffect(() => { if (allFrames) recorder.setYears(allFrames.map((f) => f.year)); }, [allFrames]);
-
   const navRef = useRef(nav);
   navRef.current = nav;
+  const shownYear = useRef(0);
+  shownYear.current = timeline?.frames[timeline.index]?.year ?? 0;
+  useEffect(() => {
+    if (!allFrames) return;
+    const years = allFrames.map((f) => f.year);
+    if (recorder.enter(years, shownYear.current, navRef.current)) setAwaited(true);
+    recorder.setYears(years);
+  }, [allFrames]);
+
   const seen = useRef<{ clock: Clock | null; frames: HistoryFrame[] | null; year: number | null }>({ clock: null, frames: null, year: null });
   const clock = timeline?.clock ?? null;
   const frames = timeline?.frames ?? null;
@@ -48,5 +65,9 @@ export function useRecorder(timeline: Timeline | null, nav: NavState, isReplayin
     if (!clock && !isPlaying) recorder.arm(frames[0]!.year, year, navRef.current);
   }, [clock, frames, year, isLatest, isPlaying, isReplaying]);
 
+  // Once the effects above have run: the view can change before the dial does
+  useEffect(() => { if (timeline) stood.current = isAwaited || timeline.isPlaying || timeline.isLatest ? null : year; }, [timeline, year, isAwaited]);
+
   useEffect(() => () => recorder.forget(), []);
+  return [isAwaited, setAwaited];
 }

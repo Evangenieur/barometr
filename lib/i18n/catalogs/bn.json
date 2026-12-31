@@ -74,6 +74,8 @@
   "Yearly averages, then the latest figure.": "বার্ষিক গড়, তারপর সর্বশেষ তথ্য।",
   "Ten-year averages.": "দশ বছরের গড়।",
   "Current prices, inflation included.": "চলতি মূল্য, মূল্যস্ফীতিসহ।",
+  "Based on {n} of the {all} figures, the others have no history": "{all}টির মধ্যে {n}টি সংখ্যার ভিত্তিতে, বাকিগুলোর অতীত তথ্য নেই",
+  "Average of all {n} figures · different basis": "সব {n}টি সংখ্যার গড় · ভিন্ন হিসাব",
   "No comparable history": "তুলনাযোগ্য অতীত তথ্য নেই",
   "History not loaded": "অতীত তথ্য লোড হয়নি",
   "Latest published figures": "সর্বশেষ প্রকাশিত তথ্য",
