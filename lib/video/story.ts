@@ -1,5 +1,5 @@
 /** What a video shows: the recording of the visitor if there is one, else the years of the map as it stands */
-import { getCountryRank, getRankedCountries } from '@/lib/aggregate';
+import { computeRawValueMap, computeScoreMap, getCountryRank, getRankedCountries } from '@/lib/aggregate';
 import { getDomain } from '@/lib/domains/registry';
 import { hasHistory, loadFrames } from '@/lib/history';
 import { loadCatalog } from '@/lib/i18n/catalog';
@@ -17,6 +17,7 @@ import { t, ui } from '@/lib/utils/i18n';
 import type { IndicatorDefinition, Locale, NavState } from '@/lib/domains/types';
 import type { HistoryFrame } from '@/lib/history';
 import type { Replay } from '@/lib/replay/codec';
+import type { Place } from '@/lib/replay/recorder';
 
 export interface Row { code: string; name: string; rank: number; figure: string; isChosen: boolean }
 export interface Figure { label: string; text: string }
@@ -39,7 +40,12 @@ export interface Story {
   first: number;
   last: number;
   locale: Locale;
+  /** For an image: the only year to draw */
+  still?: number;
 }
+
+/** What the page shows at this moment; the page sets it. The year is the one on the dial, or of the figures of a map without a past. */
+export const onScreen: { current: (() => { nav: NavState; year: number; place: Place | null }) | null } = { current: null };
 
 export const viewKey = ({ domainId, indicatorId }: Pick<NavState, 'domainId' | 'indicatorId'>): string => `${domainId ?? ''}/${indicatorId ?? ''}`;
 
@@ -57,8 +63,27 @@ function recorded(): Replay | null {
   return { ...replay, keys: [...replay.keys.slice(0, -1), { ...last, bearing: restingBearing(last.bearing, true) }] };
 }
 
-export async function readStory(locale: Locale): Promise<Story> {
+/** Today's figures alone, for a map without a past */
+function currentFrame(domainId: string | null, indicatorId: string | null, year: number): HistoryFrame {
+  const scores = computeScoreMap(domainId, indicatorId);
+  return {
+    year, scores, rawValues: indicatorId === null ? {} : computeRawValueMap(indicatorId), valueYears: {},
+    countries: Object.values(scores).filter((score) => score !== -1).length, older: 0,
+  };
+}
+
+/** The view on screen, for an image */
+export async function readScreen(locale: Locale): Promise<Story> {
+  const screen = onScreen.current?.();
+  if (!screen?.place) throw new Error('No map to draw');
+  const { nav, year, place } = screen;
+  const notes = recorder.notes().filter((note) => note.year === year);
   await loadCatalog(locale);
+  return { ...await gather({ stacks: [{ year, nav, frame: place.frame }], keys: [{ ...place.pose, year }], rests: [], notes }, locale, year), still: year };
+}
+
+/** The animation, for a video */
+export async function readStory(locale: Locale): Promise<Story> {
   // Read at once: the page goes on behind
   const nav = readNav(window.location.search);
   const { place } = recorder;
@@ -66,6 +91,13 @@ export async function readStory(locale: Locale): Promise<Story> {
   if (!replay && !place) throw new Error('No map to film');
   replay ??= { stacks: [{ year: 0, nav, frame: place!.frame }], keys: [{ ...place!.pose, year: 0 }], rests: [], notes: [] };
 
+  await loadCatalog(locale);
+  return gather(replay, locale, null);
+}
+
+async function gather(replay: Replay, locale: Locale, still: number | null): Promise<Story> {
+  const framesOf = async (domainId: string | null, indicatorId: string | null) =>
+    (still === null || hasHistory(domainId, indicatorId) ? loadFrames(domainId, indicatorId) : [currentFrame(domainId, indicatorId, still)]);
   const views = new Map<string, View>();
   const others = new Map<string, HistoryFrame[]>();
   for (const { nav: { domainId, indicatorId, countryCode, marks } } of replay.stacks) {
@@ -75,7 +107,7 @@ export async function readStory(locale: Locale): Promise<Story> {
       const domain = getDomain(domainId ?? '')?.definition;
       const indicator = domain?.indicators.find((i) => i.id === indicatorId);
       const title = indicator ? t(indicator.label, locale) : domain ? t(domain.label, locale) : ui('globalScore', locale);
-      views.set(key, { title, indicator, frames: await loadFrames(domainId, indicatorId), domainId, indicatorId });
+      views.set(key, { title, indicator, frames: await framesOf(domainId, indicatorId), domainId, indicatorId });
     }
     if (countryCode === null) continue;
     for (const mark of marks) {
@@ -83,6 +115,16 @@ export async function readStory(locale: Locale): Promise<Story> {
       if (!member || others.has(mark) || mark === markOfView(domainId, indicatorId) || !(isRowMark(mark) || mark === 'global')) continue;
       const ids = [member.domain?.id ?? null, member.indicator?.id ?? null] as const;
       if (hasHistory(...ids)) others.set(mark, await loadFrames(...ids));
+    }
+  }
+  if (still !== null) {
+    // Without a past, a figure of today would pass for one of that year
+    const { frames } = [...views.values()][0]!;
+    const isLatest = still >= frames[frames.length - 1]!.year;
+    for (const mark of replay.stacks[0]!.nav.marks) {
+      const member = markMember(mark);
+      const ids = [member?.domain?.id ?? null, member?.indicator?.id ?? null] as const;
+      if (isLatest && member && !others.has(mark) && !hasHistory(...ids)) others.set(mark, [currentFrame(...ids, still)]);
     }
   }
   const start = views.get(viewKey(replay.stacks[0]!.nav))!.frames;
@@ -138,6 +180,7 @@ export function cardOf(story: Story, view: View, frame: HistoryFrame, nav: NavSt
     const { domain, indicator: other } = member;
     const at = past[indexAt(past, year)]!;
     const label = other ? t(other.label, locale) : domain ? t(domain.label, locale) : ui('globalScore', locale);
+    if (past[0]!.year > year + 0.02) return [{ label, text: noData(locale) }];
     if (!showsValues) {
       const place = getCountryRank(code, domain?.id ?? null, other?.id ?? null, pastOf(past, at));
       return [{ label, text: place ? `${place.rank}${ordinalSuffix(place.rank, locale)} / ${place.total}` : noData(locale) }];

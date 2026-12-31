@@ -5,7 +5,7 @@ import { recordingIn, writeLinkRanking } from '@/lib/linkFavorites';
 import { decodeReplay } from '@/lib/replay/codec';
 import { recorder } from '@/lib/replay/recorder';
 import { flyToShare } from '@/lib/shareFlight';
-import { offersVideo, openShareMenu } from '@/lib/video/menu';
+import { offersMenu, openShareMenu } from '@/lib/video/menu';
 import { CARD_PARAM, writeCard } from '@/lib/share-params';
 
 const LABEL_MS = 1600;
@@ -66,7 +66,7 @@ export function useShareLink() {
   }, []);
 
   const share = useCallback(async (button: Element) => {
-    if (offersVideo()) openShareMenu(() => { void shareLink(button); });
+    if (offersMenu()) openShareMenu(() => { void shareLink(button); });
     else await shareLink(button);
   }, [shareLink]);
 

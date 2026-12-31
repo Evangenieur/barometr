@@ -41,6 +41,7 @@ import { recorder } from '@/lib/replay/recorder';
 import { useRecorder } from '@/lib/replay/useRecorder';
 import { useReplay } from '@/lib/replay/useReplay';
 import { useInstalledApp } from '@/lib/useInstalledApp';
+import { onScreen } from '@/lib/video/story';
 import { useShareMenu } from '@/lib/video/menu';
 import { useTimeline } from '@/lib/useTimeline';
 import type { HistoryFrame } from '@/lib/history';
@@ -416,6 +417,13 @@ function MapAppInner() {
   );
   const seriesInfo = timeline ? getSeriesInfo(nav.indicatorId) : undefined;
   const currentYears = useMemo(() => getCurrentYears(nav.domainId, nav.indicatorId), [nav.domainId, nav.indicatorId]);
+  // For an image of the screen. While a replay leads the map, the recorder does not follow it.
+  const { pilot } = replay;
+  const shownYear = timeline ? timeline.frames[timeline.index]!.year : outlookYear !== null ? Number(outlookYear) : currentYears?.to ?? new Date().getFullYear();
+  useEffect(() => {
+    onScreen.current = () => ({ nav: seenNav, year: shownYear, place: pilot ? pilot.now() : recorder.place });
+    return () => { onScreen.current = null; };
+  }, [seenNav, shownYear, pilot]);
 
   const handleCountryClick = useCallback((code: string) => {
     setTucked(false);

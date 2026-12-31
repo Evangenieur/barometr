@@ -12,6 +12,8 @@ interface ToastProps {
   type?: 'success' | 'info' | 'error';
   duration?: number;
   onDismiss: () => void;
+  /** Something more to do, which goes with the message */
+  action?: { label: string; run: () => void } | undefined;
 }
 
 const typeConfig = {
@@ -20,7 +22,7 @@ const typeConfig = {
   error:   { bg: 'bg-surface border-score-critical/40',  icon: '✕', color: BAND_COLORS.critical },
 };
 
-export function Toast({ message, type = 'success', duration = 2000, onDismiss }: ToastProps) {
+export function Toast({ message, type = 'success', duration = 2000, onDismiss, action }: ToastProps) {
   const { locale } = useNavigation();
   useEffect(() => {
     const timer = setTimeout(onDismiss, duration);
@@ -44,6 +46,11 @@ export function Toast({ message, type = 'success', duration = 2000, onDismiss }:
         {config.icon}
       </span>
       <span className="text-sm text-text-primary whitespace-nowrap">{message}</span>
+      {action && (
+        <button onClick={() => { action.run(); onDismiss(); }} data-keeps-replay className="ps-3 border-s border-border-default text-sm font-medium text-text-primary underline underline-offset-4 whitespace-nowrap">
+          {action.label}
+        </button>
+      )}
       <button
         onClick={onDismiss}
         className="text-text-muted hover:text-text-secondary transition-colors ms-1"

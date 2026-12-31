@@ -18,8 +18,11 @@ export const openShareMenu = (onLink: () => void): void => set(onLink);
 export const closeShareMenu = (): void => set(null);
 export const useShareMenu = (): (() => void) | null => useSyncExternalStore(subscribe, () => open, () => null);
 
-/** Phones and tablets that can make a video and hand it to another app, on a map that has past years */
-export function offersVideo(): boolean {
-  if (!window.matchMedia('(pointer: coarse)').matches || !('VideoEncoder' in window) || typeof navigator.canShare !== 'function') return false;
-  return navigator.canShare({ files: [new File([''], 'barometr.mp4', { type: 'video/mp4' })] }) && canFilm();
-}
+const canSend = (name: string, type: string) => navigator.canShare({ files: [new File([''], name, { type })] });
+
+/** Phones and tablets that can hand an image to another app */
+export const offersMenu = (): boolean =>
+  window.matchMedia('(pointer: coarse)').matches && typeof navigator.canShare === 'function' && canSend('barometr.png', 'image/png');
+
+/** And make a video, on a map that has past years */
+export const offersVideo = (): boolean => 'VideoEncoder' in window && canSend('barometr.mp4', 'video/mp4') && canFilm();

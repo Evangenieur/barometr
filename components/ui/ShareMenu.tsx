@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Film, Link2, Share, X } from 'lucide-react';
-import { closeShareMenu } from '@/lib/video/menu';
+import { Film, Image as ImageIcon, Link2, Share, X } from 'lucide-react';
+import { closeShareMenu, offersVideo } from '@/lib/video/menu';
+import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
 import type { Made } from '@/lib/video/make';
 
-type Step = { is: 'choice' } | { is: 'making'; share: number } | { is: 'ready'; made: Made; url: string } | { is: 'failed'; reason: string };
+type Step = { is: 'choice' } | { is: 'making'; share: number } | { is: 'ready'; made: Made; url: string } | { is: 'drawing' } | { is: 'image'; file: File; url: string } | { is: 'failed'; reason: string; isImage: boolean };
 
 const ROW = 'w-full min-h-[56px] flex items-center gap-3 px-4 py-2 rounded-lg bg-elevated text-start text-text-primary active:bg-white/15 transition-colors';
 const MAIN = 'w-full h-[50px] flex items-center justify-center gap-2 rounded-lg bg-text-primary text-void text-md font-semibold active:opacity-80';
@@ -18,6 +19,7 @@ const MAIN = 'w-full h-[50px] flex items-center justify-center gap-2 rounded-lg 
  */
 export function ShareMenu({ onLink, locale }: { onLink: () => void; locale: Locale }) {
   const [step, setStep] = useState<Step>({ is: 'choice' });
+  const [hasVideo] = useState(offersVideo);
   const making = useRef<AbortController | null>(null);
   const screen = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -31,7 +33,7 @@ export function ShareMenu({ onLink, locale }: { onLink: () => void; locale: Loca
       if (before instanceof HTMLElement) before.focus({ preventScroll: true });
     };
   }, []);
-  const url = step.is === 'ready' ? step.url : null;
+  const url = step.is === 'ready' || step.is === 'image' ? step.url : null;
   useEffect(() => (url === null ? undefined : () => URL.revokeObjectURL(url)), [url]);
 
   const make = useCallback(async () => {
@@ -48,7 +50,22 @@ export function ShareMenu({ onLink, locale }: { onLink: () => void; locale: Loca
     } catch (error) {
       if (signal.aborted) return;
       console.error(error);
-      setStep({ is: 'failed', reason: error instanceof Error ? error.message : String(error) });
+      setStep({ is: 'failed', reason: error instanceof Error ? error.message : String(error), isImage: false });
+    }
+  }, [locale]);
+
+  const draw = useCallback(async () => {
+    making.current?.abort();
+    const { signal } = (making.current = new AbortController());
+    setStep({ is: 'drawing' });
+    try {
+      const { makeImage } = await import('@/lib/video/make');
+      const file = await makeImage(locale);
+      if (!signal.aborted) setStep({ is: 'image', file, url: URL.createObjectURL(file) });
+    } catch (error) {
+      if (signal.aborted) return;
+      console.error(error);
+      setStep({ is: 'failed', reason: error instanceof Error ? error.message : String(error), isImage: true });
     }
   }, [locale]);
 
@@ -58,10 +75,13 @@ export function ShareMenu({ onLink, locale }: { onLink: () => void; locale: Loca
       await navigator.share({ files: [file] });
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
-      setStep({ is: 'failed', reason: error instanceof Error ? error.message : String(error) });
+      setStep({ is: 'failed', reason: error instanceof Error ? error.message : String(error), isImage: file.type === 'image/png' });
     }
   };
 
+  const title = step.is === 'ready' ? 'videoReady' : step.is === 'making' ? 'shareVideo'
+    : step.is === 'image' ? 'imageReady' : step.is === 'drawing' ? 'shareImage'
+    : step.is === 'failed' ? (step.isImage ? 'imageFailed' : 'videoFailed') : 'share';
   const format = (value: number) => value.toLocaleString(locale, { maximumFractionDigits: 1 });
 
   return (
@@ -81,7 +101,7 @@ export function ShareMenu({ onLink, locale }: { onLink: () => void; locale: Loca
       >
         <div className="flex items-center justify-between mb-2">
           <h2 className="text-md font-semibold text-text-primary" aria-live="polite">
-            {ui(step.is === 'ready' ? 'videoReady' : step.is === 'failed' ? 'videoFailed' : step.is === 'making' ? 'shareVideo' : 'share', locale)}
+            {ui(title, locale)}
           </h2>
           <button onClick={closeShareMenu} aria-label={ui('close', locale)} className="w-[44px] h-[44px] -me-2 flex items-center justify-center text-text-secondary">
             <X size={20} aria-hidden="true" />
@@ -94,21 +114,30 @@ export function ShareMenu({ onLink, locale }: { onLink: () => void; locale: Loca
               <Link2 size={20} className="flex-shrink-0" aria-hidden="true" />
               <span className="text-md">{ui('shareLink', locale)}</span>
             </button>
-            <button className={ROW} onClick={() => { void make(); }}>
+            <button className={ROW} onClick={() => { void draw(); }}>
+              <ImageIcon size={20} className="flex-shrink-0" aria-hidden="true" />
+              <span>
+                <span className="block text-md">{ui('shareImage', locale)}</span>
+                <span className="block text-xs text-text-secondary">{ui('shareImageHint', locale)}</span>
+              </span>
+            </button>
+            {hasVideo && <button className={ROW} onClick={() => { void make(); }}>
               <Film size={20} className="flex-shrink-0" aria-hidden="true" />
               <span>
                 <span className="block text-md">{ui('shareVideo', locale)}</span>
                 <span className="block text-xs text-text-secondary">{ui('shareVideoHint', locale)}</span>
               </span>
-            </button>
+            </button>}
           </div>
         )}
 
-        {(isMaking || step.is === 'ready') && (
-          <div className="mx-auto mb-3 h-[min(50vh,440px)] low:h-[45vh] aspect-[4/5] rounded-lg overflow-hidden bg-void">
+        {(isMaking || step.is === 'ready' || step.is === 'drawing' || step.is === 'image') && (
+          <div className={cn('mx-auto mb-3 h-[min(50vh,440px)] low:h-[45vh] rounded-lg overflow-hidden bg-void', step.is === 'drawing' || step.is === 'image' ? 'aspect-[3/4]' : 'aspect-[4/5]')}>
             {isMaking
               ? <div ref={screen} className="w-full h-full" aria-hidden="true" />
-              : <video src={step.url} className="w-full h-full" autoPlay loop muted playsInline />}
+              : step.is === 'ready' ? <video src={step.url} className="w-full h-full" autoPlay loop muted playsInline />
+              // eslint-disable-next-line @next/next/no-img-element
+              : step.is === 'image' && <img src={step.url} alt="" className="w-full h-full" />}
           </div>
         )}
 
@@ -119,6 +148,13 @@ export function ShareMenu({ onLink, locale }: { onLink: () => void; locale: Loca
               <div className="h-full bg-text-primary" style={{ width: `${step.share * 100}%` }} />
             </div>
           </>
+        )}
+
+        {step.is === 'image' && (
+          <button className={MAIN} onClick={() => { void send(step.file); }}>
+            <Share size={18} aria-hidden="true" />
+            {ui('imageSend', locale)}
+          </button>
         )}
 
         {step.is === 'ready' && (
@@ -136,7 +172,7 @@ export function ShareMenu({ onLink, locale }: { onLink: () => void; locale: Loca
         {step.is === 'failed' && (
           <>
             <p className="mb-3 text-sm text-text-secondary break-words">{step.reason}</p>
-            <button className={MAIN} onClick={() => { void make(); }}>{ui('retry', locale)}</button>
+            <button className={MAIN} onClick={() => { void (step.isImage ? draw() : make()); }}>{ui('retry', locale)}</button>
           </>
         )}
       </div>

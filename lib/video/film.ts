@@ -12,16 +12,19 @@ import { noteAt } from '@/lib/notes';
 import { poseAt, worldPx } from '@/lib/replay/path';
 import { BAND_COLORS, MAP_COLOR_STOPS, NEUTRAL_COLOR_STOPS } from '@/lib/scoring';
 import { t, ui } from '@/lib/utils/i18n';
+import { SITE } from '@/lib/video/qr';
 import { cardOf, indexAt, isRankMap, rowsOf, scoresOf, viewKey } from '@/lib/video/story';
 import type { HistoryFrame } from '@/lib/history';
 import type { Note } from '@/lib/notes';
+import type { Code } from '@/lib/video/qr';
 import type { Card, Row, Story, View } from '@/lib/video/story';
 
 /** Sizes below are in points; a point is SCALE pixels */
 const SCALE = 2.5;
 const WIDTH = 432;
-const HEIGHT = 540;
-export const FILM_SIZE = { width: WIDTH * SCALE, height: HEIGHT * SCALE };
+const FILM_HEIGHT = 540;
+/** An image is a little higher, for its QR code */
+const IMAGE_HEIGHT = 576;
 export const FPS = 30;
 
 const OCEAN = '#0B1219';
@@ -30,7 +33,6 @@ const INK = '#EAF0F6';
 const FAINT = '#A9B5C2';
 /** As in tailwind.config.ts */
 const PEN = '#FF3344';
-const SITE = 'barometr.vercel.app';
 
 /** The pace of the site: see useTimeline */
 const DURATION_MS = 8000;
@@ -43,7 +45,10 @@ const EASE_MS = 125;
 
 const PAD = 16;
 const HEAD = 104;
-const FOOT = 52;
+const FILM_FOOT = 52;
+const IMAGE_FOOT = 116;
+/** The QR code: whole pixels, for its squares to stay sharp, and the margin its reading needs */
+const QR = { room: 104, margin: 4 };
 const ROWS = 7;
 const ROW = 21;
 const LAID_BEARING = 60;
@@ -132,10 +137,11 @@ export interface Film {
   draw: (image: number) => void;
 }
 
-export async function prepareFilm(story: Story): Promise<Film> {
-  const { replay: { stacks, keys, rests, notes }, views, first, last, locale } = story;
+export async function prepareFilm(story: Story, code: Code | null = null): Promise<Film> {
+  const { replay: { stacks, keys, rests, notes }, views, first, last, locale, still } = story;
   const canvas = document.createElement('canvas');
-  Object.assign(canvas, FILM_SIZE);
+  const [HEIGHT, FOOT] = still === undefined || !code ? [FILM_HEIGHT, FILM_FOOT] : [IMAGE_HEIGHT, IMAGE_FOOT];
+  Object.assign(canvas, { width: WIDTH * SCALE, height: HEIGHT * SCALE });
   // Opaque: nothing shows through a video
   const ctx = canvas.getContext('2d', { alpha: false })!;
   const family = getComputedStyle(document.body).fontFamily;
@@ -146,12 +152,13 @@ export async function prepareFilm(story: Story): Promise<Film> {
   const overAt = dueAt(clock, last);
   /** Stays to the end, which waits for it to be read */
   const lastNote = noteAt(notes, clock, overAt);
-  const length = Math.round((Math.max(overAt + END_MS, lastNote?.until ?? 0) * FPS) / 1000);
+  const length = still !== undefined ? 1 : Math.round((Math.max(overAt + END_MS, lastNote?.until ?? 0) * FPS) / 1000);
   const noteOf = (image: number): Note | null => {
+    if (still !== undefined) return notes[0] ?? null;
     const ms = (image * 1000) / FPS;
     return ms >= overAt ? lastNote : noteAt(notes, clock, ms);
   };
-  const yearOf = (image: number) => yearAt(clock, (image * 1000) / FPS);
+  const yearOf = (image: number) => still ?? yearAt(clock, (image * 1000) / FPS);
 
   /** Once the years are over, what was done after them too */
   const stackAt = (year: number) => stacks.findLast((stack) => stack.year <= (year >= last ? Infinity : year)) ?? stacks[0]!;
@@ -264,7 +271,8 @@ export async function prepareFilm(story: Story): Promise<Film> {
           ctx.save();
           ctx.translate(turn * UNIT - center.x, -center.y);
           ctx.strokeStyle = '#FFFFFF';
-          ctx.lineWidth = 2.25 / scale;
+          // Further out, it would hide a small country
+          ctx.lineWidth = Math.max(1.1, Math.min(2.25, 1 + zoom * 0.45)) / scale;
           ctx.stroke(path);
           ctx.restore();
         }];
@@ -290,6 +298,7 @@ export async function prepareFilm(story: Story): Promise<Film> {
     write(fitted(title, WIDTH - 2 * PAD), WIDTH / 2, 28, INK, 'center');
     font(50, 800);
     write(String(Math.min(last, Math.floor(year + 0.02))), WIDTH / 2, 78, INK, 'center');
+    if (first === last) return;
     const [from, room] = [WIDTH / 2 - 110, 220];
     ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
     ctx.beginPath(); ctx.roundRect(from, 92, room, 3, 1.5); ctx.fill();
@@ -331,6 +340,21 @@ export async function prepareFilm(story: Story): Promise<Film> {
     ctx.restore();
   };
 
+  const drawCode = ({ size, isDark }: Code, top: number) => {
+    const side = size + 2 * QR.margin;
+    const px = Math.floor((QR.room * SCALE) / side);
+    const [x, y] = [WIDTH * SCALE - PAD * SCALE - side * px, Math.round((top + (IMAGE_FOOT - (side * px) / SCALE) / 2) * SCALE)];
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.roundRect(x, y, side * px, side * px, 2 * px); ctx.fill();
+    ctx.fillStyle = OCEAN;
+    for (let row = 0; row < size; row++) for (let column = 0; column < size; column++) {
+      if (isDark(row, column)) ctx.fillRect(x + (column + QR.margin) * px, y + (row + QR.margin) * px, px, px);
+    }
+    ctx.restore();
+  };
+
   const drawFoot = (view: View, frame: HistoryFrame, byRank: boolean) => {
     const top = HEIGHT - FOOT;
     ctx.fillStyle = OCEAN;
@@ -347,7 +371,12 @@ export async function prepareFilm(story: Story): Promise<Film> {
       write(label, PAD + (width * at) / 100, top + 40, FAINT, at === 0 ? 'left' : at === 100 ? 'right' : 'center');
     }
     font(12, 600);
-    write(SITE, WIDTH - PAD, top + 28, INK, 'right');
+    if (!code) { write(SITE, WIDTH - PAD, top + 28, INK, 'right'); return; }
+    font(17, 600);
+    write('Barometr', PAD, top + 76, INK);
+    font(13);
+    write(SITE, PAD, top + 95, FAINT);
+    drawCode(code, top);
   };
 
   const OTHER = 20;
@@ -427,7 +456,7 @@ export async function prepareFilm(story: Story): Promise<Film> {
     const note = noteOf(image);
     if (!note) noted = null;
     else if (noted?.note.year !== note.year) noted = { note, from: image };
-    const opacity = noted ? Math.min(1, ((image - noted.from + 1) * 1000) / FPS / NOTE_FADE_MS) : 0;
+    const opacity = still !== undefined ? 1 : noted ? Math.min(1, ((image - noted.from + 1) * 1000) / FPS / NOTE_FADE_MS) : 0;
 
     // The start, the pauses and the end stand still
     const state = `${year}/${height.toFixed(2)}/${note?.year ?? ''}/${opacity}`;

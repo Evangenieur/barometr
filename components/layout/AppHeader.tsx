@@ -100,8 +100,9 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
         <Toast
           message={ui(message, locale)}
           type="success"
-          duration={2000}
+          duration={6000}
           onDismiss={dismiss}
+          action={{ label: ui('imageDownload', locale), run: () => { void import('@/lib/video/make').then(({ saveImage }) => saveImage(locale)).catch(console.error); } }}
         />
       )}
     </>

@@ -1,7 +1,7 @@
-/** Turns a story into an MP4 file, on the phone itself. Loaded only when a video is asked for. */
-import { BufferTarget, CanvasSource, Mp4OutputFormat, Output } from 'mediabunny';
+/** Turns a story into an MP4 file, or what is on screen into an image, on the device itself. Loaded only when asked for. */
 import { FPS, prepareFilm } from '@/lib/video/film';
-import { readStory } from '@/lib/video/story';
+import { viewCode } from '@/lib/video/qr';
+import { readScreen, readStory } from '@/lib/video/story';
 import type { Locale } from '@/lib/domains/types';
 
 const BITRATE = 5_000_000;
@@ -18,6 +18,7 @@ export async function makeVideo(locale: Locale, signal: AbortSignal, onStart: (c
   signal.throwIfAborted();
   onStart(film.canvas);
 
+  const { BufferTarget, CanvasSource, Mp4OutputFormat, Output } = await import('mediabunny');
   const target = new BufferTarget();
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
   const source = new CanvasSource(film.canvas, { codec: 'avc', bitrate: BITRATE, keyFrameInterval: KEY_SECONDS });
@@ -41,4 +42,22 @@ export async function makeVideo(locale: Locale, signal: AbortSignal, onStart: (c
   }
   signal.throwIfAborted();
   return { file: new File([target.buffer!], 'barometr.mp4', { type: 'video/mp4' }), seconds: (performance.now() - startedAt) / 1000 };
+}
+
+export async function makeImage(locale: Locale): Promise<File> {
+  const story = await readScreen(locale);
+  const { canvas, draw } = await prepareFilm(story, viewCode(story.still! < story.last ? story.still! : null));
+  draw(0);
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
+  if (!blob) throw new Error('No image');
+  return new File([blob], 'barometr.png', { type: 'image/png' });
+}
+
+/** On a computer: straight to the downloads */
+export async function saveImage(locale: Locale): Promise<void> {
+  const url = URL.createObjectURL(await makeImage(locale));
+  const link = document.createElement('a');
+  Object.assign(link, { href: url, download: 'barometr.png' });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
