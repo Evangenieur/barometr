@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
+import { copyText } from '@/lib/copy';
 import { isOwnWork, recordingIn } from '@/lib/address';
 import { writeLinkRanking } from '@/lib/linkFavorites';
 import { decodeReplay } from '@/lib/replay/codec';
@@ -12,7 +13,9 @@ const LABEL_MS = 1600;
 
 /** Shares the address of the current view: the phone's own share sheet, a copied link elsewhere */
 export function useShareLink() {
-  const [isCopied, setIsCopied] = useState(false);
+  /** Says what became of the link */
+  const [isShown, setIsShown] = useState(false);
+  const [isFailed, setFailed] = useState(false);
   /** What the link shows besides the view: what the visitor did while the years played, their favourites */
   const [message, setMessage] = useState('linkCopied');
 
@@ -57,14 +60,15 @@ export function useShareLink() {
         if (error instanceof DOMException && error.name === 'AbortError') return;
       }
     }
-    try {
-      await navigator.clipboard.writeText(url);
-      setIsCopied(true);
-    } catch {
-      // Clipboard blocked: the address bar still holds the link
+    const isDone = await copyText(url);
+    if (!isDone) {
+      setSending(false);
+      setMessage('linkNotCopied');
     }
+    setFailed(!isDone);
+    setIsShown(true);
   }, []);
 
-  const dismiss = useCallback(() => setIsCopied(false), []);
-  return { share, isCopied, message, isSending, dismiss };
+  const dismiss = useCallback(() => setIsShown(false), []);
+  return { share, isShown, isFailed, message, isSending, dismiss };
 }
