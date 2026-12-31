@@ -1,5 +1,5 @@
 /**
- * Languages of the site: the ten with the most speakers, native or not (Ethnologue 2026).
+ * Languages of the site: the ten with the most speakers, native or not (Ethnologue 2026), and Japanese.
  * To add one: list it here, then write lib/i18n/catalogs/<id>.json (see scripts/check-translations.mts).
  */
 import type { Locale } from '@/lib/domains/types';
@@ -32,6 +32,7 @@ export const LOCALES: readonly LocaleInfo[] = [
   { id: 'bn', name: 'বাংলা',             tag: 'bn-u-nu-latn',  og: 'bn_BD', ...LATIN, stop: '। ' },
   { id: 'ar', name: 'العربية',           tag: 'ar-u-nu-latn',  og: 'ar_AR', dir: 'rtl', colon: ': ', comma: '، ', stop: '. ' },
   { id: 'ur', name: 'اردو',              tag: 'ur-u-nu-latn',  og: 'ur_PK', dir: 'rtl', colon: ': ', comma: '، ', stop: '۔ ' },
+  { id: 'ja', name: '日本語',            tag: 'ja',            og: 'ja_JP', dir: 'ltr', colon: '：', comma: '、', stop: '。' },
 ];
 
 const BY_ID = Object.fromEntries(LOCALES.map((l) => [l.id, l])) as Record<Locale, LocaleInfo>;

@@ -3,7 +3,7 @@
     npx tsx scripts/list-share-letters.mts > /tmp/letters.json
     pip install fonttools && python3 scripts/build-share-fonts.py /tmp/letters.json <folder of the .ttf files>
 
-The .ttf files come from github.com/google/fonts (ofl/notosanssc, notosansdevanagari, notosansbengali,
+The .ttf files come from github.com/google/fonts (ofl/notosanssc, notosansjp, notosansdevanagari, notosansbengali,
 notosansarabic, inter), all under the SIL Open Font License.
 """
 import json, sys, unicodedata
@@ -17,6 +17,7 @@ source = Path(sys.argv[2])
 target = Path(__file__).parent.parent / 'assets/fonts'
 FILES = {
     'noto-sc': ('NotoSansSC*', 'zh'),
+    'noto-jp': ('NotoSansJP*', 'ja'),
     'noto-devanagari': ('NotoSansDevanagari*', 'hi'),
     'noto-bengali': ('NotoSansBengali*', 'bn'),
     'noto-arabic': ('NotoSansArabic*', 'ar ur'),

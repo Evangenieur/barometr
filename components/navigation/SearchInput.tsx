@@ -40,12 +40,13 @@ type Result = { key: string; country: Country } | { key: string; view: Searchabl
 const MAX_COUNTRIES = 6;
 const MAX_VIEWS = 20;
 
-/** Without accents, nor the Arabic letters that people type one for the other. CO₂ reads CO2, and phones type ’ for '. */
+/** Without accents, nor the Arabic letters that people type one for the other. CO₂ reads CO2, and phones type ’ for '. Hiragana finds katakana. */
 function normalize(str: string): string {
   return str
     .toLowerCase()
     .normalize('NFKD')
-    .replace(/[\u0300-\u036f\u064b-\u0655]/g, '')
+    .replace(/[\u0300-\u036f\u064b-\u0655\u3099\u309a]/g, '')
+    .replace(/[\u3041-\u3096]/g, (kana) => String.fromCharCode(kana.charCodeAt(0) + 0x60))
     .replace(/[\u0649\u06cc]/g, '\u064a')
     .replace(/\u06a9/g, '\u0643')
     .replace(/[\u06c1\u0629]/g, '\u0647')
@@ -107,7 +108,8 @@ export function SearchInput({ countries, views, onSelect, onViewSelect }: Search
   }, [onSelect, onViewSelect]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!open || results.length === 0) return;
+    // Enter and the arrows first serve to choose the characters, in Japanese or Chinese
+    if (!open || results.length === 0 || e.nativeEvent.isComposing) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setActiveIndex((i) => Math.min(i + 1, results.length - 1));

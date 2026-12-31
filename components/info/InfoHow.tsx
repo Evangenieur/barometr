@@ -14,7 +14,7 @@ import type { ReactNode } from 'react';
 import type { CountryAggregate, DomainModule, IndicatorDefinition, Locale } from '@/lib/domains/types';
 
 /** A country the reader is likely to know, when none is open */
-const HOME: Record<Locale, string> = { fr: 'FR', en: 'US', es: 'ES', pt: 'BR', id: 'ID', zh: 'CN', hi: 'IN', bn: 'BD', ar: 'EG', ur: 'PK' };
+const HOME: Record<Locale, string> = { fr: 'FR', en: 'US', es: 'ES', pt: 'BR', id: 'ID', zh: 'CN', hi: 'IN', bn: 'BD', ar: 'EG', ur: 'PK', ja: 'JP' };
 
 interface Example { country: CountryAggregate; mod: DomainModule; indicator: IndicatorDefinition }
 

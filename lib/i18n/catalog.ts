@@ -15,6 +15,7 @@ const LOADERS: Record<Exclude<Locale, SourceLocale>, () => Promise<{ default: Ca
   bn: () => import('./catalogs/bn.json'),
   ar: () => import('./catalogs/ar.json'),
   ur: () => import('./catalogs/ur.json'),
+  ja: () => import('./catalogs/ja.json'),
 };
 
 /** Texts of the information panel, downloaded when it opens */
@@ -26,6 +27,7 @@ const INFO_LOADERS: typeof LOADERS = {
   bn: () => import('../info/catalogs/bn.json'),
   ar: () => import('../info/catalogs/ar.json'),
   ur: () => import('../info/catalogs/ur.json'),
+  ja: () => import('../info/catalogs/ja.json'),
 };
 
 const loaded: Partial<Record<Locale, Catalog>> = {};
