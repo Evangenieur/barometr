@@ -446,5 +446,7 @@
   "Simple average of the chosen scores, for the countries that have them all.": "متوسط بسيط للدرجات المختارة، للبلدان التي تتوفر لديها جميعًا.",
   "Erase the moves of {years}": "مسح حركات {years}",
   "Hold: erase everything": "ضغطة مطولة: مسح الكل",
-  "Undo erase": "التراجع عن المسح"
+  "Undo erase": "التراجع عن المسح",
+  "Undo move": "التراجع عن النقل",
+  "Hold a dot to move it to another year": "اضغط مطولاً على نقطة لنقلها إلى سنة أخرى"
 }

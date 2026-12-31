@@ -21,6 +21,8 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   eraseMoves:       { fr: 'Effacer les gestes de {years}', en: 'Erase the moves of {years}', es: 'Borrar los gestos de {years}' },
   holdToEraseAll:   { fr: 'Appui long : tout effacer', en: 'Hold: erase everything', es: 'Mantener pulsado: borrar todo' },
   undoErase:        { fr: 'Annuler l’effacement',    en: 'Undo erase',             es: 'Deshacer el borrado'     },
+  undoMove:         { fr: 'Annuler le déplacement',  en: 'Undo move',              es: 'Deshacer el movimiento'  },
+  holdToMove:       { fr: 'Appui long sur un point : le déplacer', en: 'Hold a dot to move it to another year', es: 'Mantener pulsado un punto: moverlo' },
   linkCopiedMoves:  { fr: 'Lien copié, avec vos gestes', en: 'Link copied, with your moves', es: 'Enlace copiado, con tus gestos' },
   about:            { fr: 'À propos',                en: 'About',                  es: 'Acerca de'               },
   close:            { fr: 'Fermer',                  en: 'Close',                  es: 'Cerrar'                  },

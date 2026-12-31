@@ -446,5 +446,7 @@
   "Simple average of the chosen scores, for the countries that have them all.": "所选得分的简单平均值，仅包含数据齐全的国家。",
   "Erase the moves of {years}": "删除 {years} 的操作",
   "Hold: erase everything": "长按：全部删除",
-  "Undo erase": "撤销删除"
+  "Undo erase": "撤销删除",
+  "Undo move": "撤销移动",
+  "Hold a dot to move it to another year": "长按圆点可将其移到其他年份"
 }

@@ -399,6 +399,14 @@ export function MapLibreMap({
     else if (coveredShare > 0) map.jumpTo({ center: START_CENTER, zoom: ZOOM_UNDER_SHEET });
     else map.jumpTo(homeView(map.getContainer(), readMargins(), quarterRef.current));
     record(map, quarterRef.current);
+    recorder.home = () => {
+      const [container, margins] = [map.getContainer(), readMargins()];
+      const { center: [lng, lat], zoom } = homeView(container, margins, quarterRef.current);
+      return {
+        pose: { x: lng / 360 + 0.5, y: yOfLat(lat), zoom, bearing: 0 },
+        frame: freeSize(sizeOf(container, quarterRef.current), toInterface(margins, quarterRef.current)),
+      };
+    };
     map.on('move', () => {
       if (!pilotRef.current) record(map, quarterRef.current);
       const { lng, lat } = map.getCenter();

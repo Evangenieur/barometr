@@ -252,6 +252,24 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     leaveSoon();
   }, [lead, leave, leaveSoon, showStack, takeOver]);
 
+  /** The keyframe of a year goes to another one, and the dial with it. false: it stays where it was. */
+  const shift = useCallback((from: number, to: number): boolean => {
+    const { timeline } = live.current;
+    if (!timeline) return false;
+    const left = recorder.shift(from, to);
+    if (!left) return false;
+    const replay = restful(left);
+    const index = timeline.frames.findIndex((f) => f.year === to);
+    const moment = index === timeline.frames.length - 1 ? Infinity : to;
+    scrubbed.current = null;
+    timeline.seek(index);
+    showStack(stackAt(replay, moment), to, true);
+    const place = placeAt(replay, moment);
+    lead(() => place, turnsOf(replay));
+    leaveSoon();
+    return true;
+  }, [lead, leaveSoon, showStack]);
+
   useEffect(() => {
     if (!replay || !ending || state !== 'on') return;
     const { stacks } = replay;
@@ -391,7 +409,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     };
   }, []);
 
-  return { replay, isOn, pilot, isLed, live, play, amend, scrub, leave };
+  return { replay, isOn, pilot, isLed, live, play, amend, shift, scrub, leave };
 }
 
 /** What the address does not say */

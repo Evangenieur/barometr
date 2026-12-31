@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { EraseButton } from '@/components/map/EraseButton';
 import { DIAL_ABOVE, YearDial } from '@/components/map/YearDial';
@@ -13,10 +13,14 @@ const BUTTON = 'pointer-events-auto relative z-10 w-[44px] h-[44px] flex-shrink-
 const RECORDING = 'recording bg-[#E5334B] hover:bg-[#F0445A] active:bg-[#F0445A]';
 const ICON = 'drop-shadow-[0_0_3px_#0B1219]';
 
+const HINT_MS = 3500;
+
 interface MapTimelineProps {
   timeline: Timeline;
   /** Erases the keyframe of the year or all of them, or puts them back */
   onAmend: (what: 'erase' | 'eraseAll' | 'undo') => void;
+  /** Moves a keyframe from a year to another; false: it cannot go there */
+  onShift: (from: number, to: number) => boolean;
   onScrub: (year: number, isStill: boolean) => void;
   /** Nothing turns by itself for visitors who asked for reduced motion */
   reducedMotion: boolean;
@@ -58,22 +62,33 @@ export function MapYear({ status, years, onRetry, locale }: MapYearProps) {
 }
 
 /** The year in large type and the dial that turns it, laid over the top of the map without a frame */
-export function MapTimeline({ timeline, onAmend, onScrub, reducedMotion, note, locale }: MapTimelineProps) {
+export function MapTimeline({ timeline, onAmend, onShift, onScrub, reducedMotion, note, locale }: MapTimelineProps) {
   const { frames, index, isLatest, isPlaying, fadeMs, clock, seek, toggle } = timeline;
   const isRecording = useSyncExternalStore(recorder.subscribe, recorder.isRecording);
   const keyframes = useSyncExternalStore(recorder.subscribe, recorder.keyframes);
-  const canUndo = useSyncExternalStore(recorder.subscribe, recorder.canUndo);
+  const undoes = useSyncExternalStore(recorder.subscribe, recorder.undoes);
   const { year } = frames[index]!;
-  const erasing = keyframes.includes(year) ? 'erase' : canUndo ? 'undo' : keyframes.length > 0 ? 'all' : null;
+  // Just moved, a keyframe is under the needle: to put it back comes first
+  const erasing = undoes === 'move' ? 'undo' : keyframes.includes(year) ? 'erase' : undoes ? 'undo' : keyframes.length > 0 ? 'all' : null;
   const [hint, setHint] = useState<string | null>(null);
+  // Said once, when it can be of use
+  const isHinted = useRef(false);
+  const hintTimer = useRef<ReturnType<typeof setTimeout>>();
+  const hintMove = useCallback(() => {
+    if (isHinted.current) return;
+    isHinted.current = true;
+    setHint(ui('holdToMove', locale));
+    hintTimer.current = setTimeout(() => setHint(null), HINT_MS);
+  }, [locale]);
+  useEffect(() => () => clearTimeout(hintTimer.current), []);
   const control = ui(isPlaying ? 'pause' : isLatest ? 'replay' : 'play', locale);
   const action = isRecording ? `${control} · ${ui('recording', locale)}` : control;
   const Icon = isPlaying ? Pause : isLatest ? RotateCcw : Play;
 
   return (
     <section className="max-w-[520px] low:max-w-[250px] mx-auto" aria-label={ui('timeline', locale)}>
-      <YearDial frames={frames} index={index} onSeek={seek} onScrub={onScrub} turnMs={reducedMotion ? 0 : fadeMs} clock={clock} locale={locale} side={!isPlaying && erasing && (
-        <EraseButton year={year} mode={erasing} onAmend={onAmend} onHint={setHint} locale={locale} />
+      <YearDial frames={frames} index={index} onSeek={seek} onScrub={onScrub} onShift={onShift} onKeyframe={hintMove} turnMs={reducedMotion ? 0 : fadeMs} clock={clock} locale={locale} side={!isPlaying && erasing && (
+        <EraseButton year={year} mode={erasing} undoes={undoes} onAmend={onAmend} onHint={setHint} locale={locale} />
       )}>
         <button
           onClick={toggle}

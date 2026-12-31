@@ -446,5 +446,7 @@
   "Simple average of the chosen scores, for the countries that have them all.": "Média simples das pontuações escolhidas, para os países que têm todas.",
   "Erase the moves of {years}": "Apagar os gestos de {years}",
   "Hold: erase everything": "Toque longo: apagar tudo",
-  "Undo erase": "Desfazer a exclusão"
+  "Undo erase": "Desfazer a exclusão",
+  "Undo move": "Desfazer a movimentação",
+  "Hold a dot to move it to another year": "Mantenha um ponto pressionado para movê-lo para outro ano"
 }

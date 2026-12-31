@@ -5,7 +5,7 @@
  */
 import { bring, changed, viewOf } from '@/lib/replay/carry';
 import { decodeReplay, encodeReplay } from '@/lib/replay/codec';
-import { isStill, joined, marksOf, showsSame, toKeyframes, without } from '@/lib/replay/edit';
+import { isStill, joined, marksOf, moved, showsSame, toKeyframes, without } from '@/lib/replay/edit';
 import { poseAt } from '@/lib/replay/path';
 import type { NavState } from '@/lib/domains/types';
 import type { Clock } from '@/lib/useTimeline';
@@ -216,7 +216,9 @@ export class Recorder {
   private undoing: Kept | null = null;
   /** All of it was erased: with what was set aside for other maps */
   private undoingCarried: Carried | null = null;
-  canUndo = (): boolean => this.undoing !== null;
+  /** A keyframe was moved, not taken out */
+  private isUndoingMove = false;
+  undoes = (): 'erase' | 'move' | null => (!this.undoing ? null : this.isUndoingMove ? 'move' : 'erase');
 
   /** The years the dial stops on */
   private years: number[] | null = null;
@@ -339,10 +341,28 @@ export class Recorder {
     const { kept } = this;
     if (!kept?.marks.includes(year) || this.state === 'playing') return null;
     this.undoing = kept;
+    this.isUndoingMove = false;
     this.undoingCarried = null;
     const left = without(kept.replay, year);
     this.swap(this.keep(left), undefined, left);
     return left;
+  }
+  /** The map as it opens, with the interface as it is now: the map sets it */
+  home: (() => Place) | null = null;
+  /** The keyframe of a year goes to another one, without any. Returns what there is to show then, null when it cannot go there. */
+  shift(from: number, to: number): Replay | null {
+    const { kept, tape } = this;
+    const home = this.home?.();
+    if (!kept?.marks.includes(from) || kept.marks.includes(to) || this.state === 'playing' || !home) return null;
+    const next = this.keep(moved(kept.replay, from, to, { home, lasts: Math.ceil(PAUSED_MOVE_MS / (tape?.yearMs ?? YEAR_MS)) }));
+    // It would change nothing there, as closing a panel before it opens
+    if (!next?.marks.includes(to)) return null;
+    this.undoing = kept;
+    this.isUndoingMove = true;
+    this.undoingCarried = null;
+    this.year = to;
+    this.swap(next);
+    return next.replay;
   }
   /** Takes out all of them, those of other maps too: the view as it is becomes the one to start from. false: there was nothing. */
   clear(nav: NavState): boolean {
@@ -354,6 +374,7 @@ export class Recorder {
     this.tape = this.blank(this.tape?.first ?? kept.replay.stacks[0]!.year, null, nav, performance.now());
     this.state = this.tape ? 'paused' : 'idle';
     this.undoing = kept;
+    this.isUndoingMove = false;
     this.undoingCarried = carried;
     this.tell();
     return true;

@@ -13,6 +13,10 @@ interface YearDialProps {
   onSeek: (index: number) => void;
   /** While a hand turns the dial, with the fraction of the year; `isStill` once it has stopped */
   onScrub: (year: number, isStill: boolean) => void;
+  /** Moves a keyframe from a year to another; false: it cannot go there */
+  onShift: (from: number, to: number) => boolean;
+  /** A tap went to a keyframe */
+  onKeyframe: () => void;
   /** Time to turn to a new year, 0 to jump there */
   turnMs: number;
   /** Set while playing: the dial then turns by itself, without a stop */
@@ -39,6 +43,12 @@ const MARK_REACH = 10;
 const END_REACH = 22;
 /** A finger that moves further turns the dial */
 const TAP_PX = 6;
+/** A press that long on a keyframe takes hold of it */
+const GRAB_MS = 350;
+const GRAB_REACH = 16;
+/** Held this close to the end of the dial, it turns the dial */
+const EDGE_PX = 40;
+const EDGE_PX_PER_S = 170;
 /** The whole strip at the top of the map, behind the year and the header's buttons: nothing there reaches the countries.
     As wide as the screen on a phone, as the dial on a computer. It ends where the shade starts to fade. */
 export const TOP_STRIP = 'pointer-events-auto touch-none absolute -z-10 top-0 bottom-10 inset-x-0 md:mx-auto md:max-w-[552px]';
@@ -56,7 +66,7 @@ function wheelPosition(value: number, place: number): number {
  * A graduated wheel seen from the front, turning under a fixed needle, with the year in rolling digits.
  * One graduation per calendar year; the faint ones have no published figures.
  */
-export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale, children, side }: YearDialProps) {
+export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, turnMs, clock, locale, children, side }: YearDialProps) {
   const first = frames[0]!.year;
   const last = frames[frames.length - 1]!.year;
   const year = frames[index]!.year;
@@ -68,6 +78,10 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
   const position = useRef(year);
   const drag = useRef<{ x: number; from: number; index: number; heading: number; isTap: boolean } | null>(null);
 
+  /** The keyframe in hand: the year it comes from, the one it would go to, and where the finger is across the dial */
+  const grabbed = useRef<{ from: number; to: number; x: number } | null>(null);
+  const grabTimer = useRef<ReturnType<typeof setTimeout>>();
+
   const spacing = useCallback((width: number) => Math.min(22, Math.max(6, width / Math.max(1, last - first))), [first, last]);
 
   /** Across the dial, null when turned out of sight */
@@ -78,9 +92,10 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
   }, [last, spacing]);
 
   const draw = useCallback(() => {
+    const held = grabbed.current;
     PLACES.forEach((place, i) => {
       const wheel = wheelsRef.current[i];
-      if (wheel) wheel.style.transform = `translateY(${-wheelPosition(position.current, place) * DIGIT_EM}em)`;
+      if (wheel) wheel.style.transform = `translateY(${-wheelPosition(held?.to ?? position.current, place) * DIGIT_EM}em)`;
     });
 
     const canvas = canvasRef.current;
@@ -108,11 +123,17 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
     ctx.fillStyle = '#5CA4F5';
     // Longer than the graduations, on the side of the year
     ctx.fillRect(radius - 1.5, DIAL_ABOVE ? 0 : 2, 3, DIAL_HEIGHT - 2);
-    for (const mark of recorder.marks) {
+    const dotted = held ? [...recorder.marks.filter((mark) => mark !== held.from), held.to] : recorder.marks;
+    for (const mark of dotted) {
       const x = placeOf(mark, width);
       if (x === null) continue;
+      if (held?.to === mark) {
+        // A finger hides the dot: its graduation shows on either side
+        ctx.fillStyle = MARK_COLOR;
+        ctx.fillRect(x - 1, 0, 2, DIAL_HEIGHT);
+      }
       // The one the dial stands on is larger
-      const nearness = Math.max(0, 1 - Math.abs(mark - position.current) * 2);
+      const nearness = held?.to === mark ? 1.6 : Math.max(0, 1 - Math.abs(mark - position.current) * 2);
       const dot = (color: string, size: number) => {
         ctx.fillStyle = color;
         ctx.beginPath();
@@ -189,6 +210,57 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
     };
   }, [draw]);
 
+  /** Across the dial, from the left */
+  const acrossOf = (e: { clientX: number; clientY: number }): number => {
+    const canvas = canvasRef.current!;
+    const box = canvas.getBoundingClientRect();
+    const middle = pointIn(quarter, { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 });
+    return pointIn(quarter, e).x - middle.x + canvas.clientWidth / 2;
+  };
+  const closest = (years: number[], x: number, reach: number): number | null => {
+    let best: { year: number; away: number } | null = null;
+    for (const y of years) {
+      const away = Math.abs((placeOf(y, canvasRef.current!.clientWidth) ?? Infinity) - x);
+      if (away <= (best?.away ?? reach)) best = { year: y, away };
+    }
+    return best && best.year;
+  };
+
+  const grab = (x: number) => {
+    // What was just done becomes a keyframe too
+    recorder.settle();
+    const from = closest(recorder.keyframes(), x, GRAB_REACH);
+    if (from === null || !drag.current) return;
+    grabbed.current = { from, to: from, x };
+    navigator.vibrate?.(12);
+    const taken = new Set(recorder.keyframes().filter((mark) => mark !== from));
+    const free = frames.map((f) => f.year).filter((y) => !taken.has(y));
+    let before = performance.now();
+    const step = (now: number) => {
+      const held = grabbed.current;
+      const width = canvasRef.current?.clientWidth;
+      if (!held || !width) return;
+      const past = held.x < EDGE_PX ? held.x - EDGE_PX : Math.max(0, held.x - width + EDGE_PX);
+      const push = Math.max(-1, Math.min(1, past / EDGE_PX));
+      position.current = Math.min(last, Math.max(first, position.current + (push * EDGE_PX_PER_S * (now - before)) / 1000 / spacing(width)));
+      before = now;
+      // A year without figures, or that has its own keyframe, is passed over
+      held.to = closest(free, held.x, Infinity) ?? held.to;
+      draw();
+      frameRef.current = requestAnimationFrame(step);
+    };
+    cancelAnimationFrame(frameRef.current);
+    frameRef.current = requestAnimationFrame(step);
+  };
+  const dropGrab = () => {
+    clearTimeout(grabTimer.current);
+    cancelAnimationFrame(frameRef.current);
+    const held = grabbed.current;
+    grabbed.current = null;
+    return held;
+  };
+  useEffect(() => () => clearTimeout(grabTimer.current), []);
+
   const nearest = (target: number) =>
     frames.reduce((best, f, i) => (Math.abs(f.year - target) < Math.abs(frames[best]!.year - target) ? i : best), 0);
 
@@ -198,6 +270,7 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
     const held = drag.current;
     if (!held) return;
     drag.current = null;
+    dropGrab();
     const { heading } = held;
     const ahead = heading > 0 ? frames.findIndex((f) => f.year >= position.current)
       : heading < 0 ? frames.findLastIndex((f) => f.year <= position.current) : -1;
@@ -215,10 +288,16 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
     cancelAnimationFrame(frameRef.current);
     drag.current = { x: pointIn(quarter, e).x, from: position.current, index, heading: 0, isTap: !clock };
     onSeek(nearest(position.current));
+    clearTimeout(grabTimer.current);
+    if (e.currentTarget.getAttribute('role') === 'slider') {
+      const x = acrossOf(e);
+      grabTimer.current = setTimeout(() => { if (drag.current?.isTap) grab(x); }, GRAB_MS);
+    }
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const held = drag.current;
     if (!held) return;
+    if (grabbed.current) { grabbed.current.x = acrossOf(e); return; }
     const shift = pointIn(quarter, e).x - held.x;
     if (Math.abs(shift) > TAP_PX) held.isTap = false;
     // A finger that trembles still taps
@@ -235,21 +314,13 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
   };
   /** Goes to the year under the finger, or the keyframe next to it; false: there is none, or the dial is already there */
   const tap = (e: React.PointerEvent): boolean => {
-    const box = canvasRef.current?.getBoundingClientRect();
-    if (!box) return false;
+    if (!canvasRef.current) return false;
     recorder.settle();
-    const width = canvasRef.current!.clientWidth;
-    const middle = pointIn(quarter, { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 });
-    const x = pointIn(quarter, e).x - middle.x + width / 2;
-    const closest = (years: number[], reach: number): number | null => {
-      let best: { year: number; away: number } | null = null;
-      for (const y of years) {
-        const away = Math.abs((placeOf(y, width) ?? Infinity) - x);
-        if (away <= (best?.away ?? reach)) best = { year: y, away };
-      }
-      return best && best.year;
-    };
-    const wanted = closest(recorder.marks, MARK_REACH) ?? closest(frames.map((f) => f.year), Math.max(END_REACH, spacing(width)));
+    const width = canvasRef.current.clientWidth;
+    const x = acrossOf(e);
+    const mark = closest(recorder.marks, x, MARK_REACH);
+    if (mark !== null) onKeyframe();
+    const wanted = mark ?? closest(frames.map((f) => f.year), x, Math.max(END_REACH, spacing(width)));
     if (wanted === null) return false;
     const next = nearest(wanted);
     isByHand.current = true;
@@ -261,6 +332,12 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
     if (!drag.current) return;
     const { isTap } = drag.current;
     drag.current = null;
+    const held = dropGrab();
+    if (held && held.to !== held.from) {
+      const isMoved = e.type === 'pointerup' && onShift(held.from, held.to);
+      turnTo(isMoved ? held.to : frames[nearest(position.current)]!.year);
+      return;
+    }
     if (isTap && e.type === 'pointerup' && e.currentTarget.getAttribute('role') === 'slider' && tap(e)) return;
     turnTo(frames[nearest(position.current)]!.year);
   };
@@ -270,6 +347,15 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const end = frames.length - 1;
+    if (e.shiftKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      e.preventDefault();
+      recorder.settle();
+      const marks = recorder.keyframes();
+      const isFree = (f: HistoryFrame) => !marks.includes(f.year);
+      const to = e.key === 'ArrowRight' ? frames.find((f) => f.year > year && isFree(f)) : frames.findLast((f) => f.year < year && isFree(f));
+      if (to && marks.includes(year)) onShift(year, to.year);
+      return;
+    }
     const next = {
       ArrowRight: index + 1, ArrowUp: index + 1, ArrowLeft: index - 1, ArrowDown: index - 1,
       PageUp: index + 10, PageDown: index - 10, Home: 0, End: end,

@@ -446,5 +446,7 @@
   "Simple average of the chosen scores, for the countries that have them all.": "منتخب اسکورز کی سادہ اوسط، ان ممالک کے لیے جن کے پاس یہ سب موجود ہیں۔",
   "Erase the moves of {years}": "{years} کی حرکات مٹائیں",
   "Hold: erase everything": "دیر تک دبائیں: سب مٹائیں",
-  "Undo erase": "مٹانا واپس لیں"
+  "Undo erase": "مٹانا واپس لیں",
+  "Undo move": "منتقلی واپس لیں",
+  "Hold a dot to move it to another year": "نقطے کو دوسرے سال پر لے جانے کے لیے دبائے رکھیں"
 }

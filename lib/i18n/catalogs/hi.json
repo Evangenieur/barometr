@@ -446,5 +446,7 @@
   "Simple average of the chosen scores, for the countries that have them all.": "चुने गए स्कोर का सरल औसत, उन देशों के लिए जिनके पास ये सभी हैं।",
   "Erase the moves of {years}": "{years} की हरकतें मिटाएँ",
   "Hold: erase everything": "देर तक दबाएँ: सब मिटाएँ",
-  "Undo erase": "मिटाना वापस लें"
+  "Undo erase": "मिटाना वापस लें",
+  "Undo move": "स्थानांतरण वापस लें",
+  "Hold a dot to move it to another year": "बिंदु को दूसरे वर्ष पर ले जाने के लिए दबाए रखें"
 }

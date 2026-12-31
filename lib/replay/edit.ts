@@ -5,7 +5,7 @@
  */
 import { poseAt, STEP, worldPx } from '@/lib/replay/path';
 import type { NavState } from '@/lib/domains/types';
-import type { Replay, Stack } from '@/lib/replay/codec';
+import type { FrameSize, Replay, Stack } from '@/lib/replay/codec';
 import type { Key, Pose } from '@/lib/replay/path';
 
 /** Too little to be written: keys differ by a whole step or not at all */
@@ -149,4 +149,72 @@ export function without({ stacks, keys, hasStart }: Replay, year: number): Repla
       ...keys.slice(next),
     ],
   };
+}
+
+/** `home`: what is left on the first year when its view goes elsewhere. `lasts`: the years that view then takes to come. */
+export interface Leaving { home: { pose: Pose; frame: FrameSize }; lasts: number }
+
+/**
+ * The keyframe of a year goes to another one, which has none, past others if need be. What was done there goes
+ * with it: the choice, the place, and the time the map takes to get there. The others stay on their year.
+ */
+export function moved({ stacks, keys, hasStart }: Replay, from: number, to: number, { home, lasts }: Leaving): Replay {
+  const first = stacks[0]!.year;
+  let [start, place, starts] = [stacks[0]!, keys[0]!, hasStart];
+  // The others only changed the room left to the map
+  const others = stacks.slice(1).map((stack, i) => ({ stack, isChoice: !showsSame(stack.nav, stacks[i]!.nav) }));
+  let arrivals: Arrival[] = keys.slice(1).map((key, i) => ({ year: key.year, leaves: keys[i]!.year, pose: key }))
+    .filter(({ pose }, i) => !isStill(keys[i]!, pose));
+
+  let choice: Stack | undefined;
+  let trip: { pose: Pose; lasts: number } | undefined;
+  /** With a choice go the changes of room that follow it */
+  const takeRooms = (i: number, own: Stack): Stack => {
+    let end = i;
+    while (others[end] && !others[end]!.isChoice) end++;
+    const rooms = others.splice(i, end - i);
+    return { ...own, frame: rooms[rooms.length - 1]?.stack.frame ?? own.frame };
+  };
+  if (from === first) {
+    choice = takeRooms(0, start);
+    trip = { pose: place, lasts };
+    start = { ...start, frame: home.frame, nav: { ...start.nav, countryCode: null, marks: [], ranking: false, scroll: '' } };
+    place = { ...home.pose, x: home.pose.x + Math.round(place.x - home.pose.x), year: first };
+    starts = undefined;
+  } else {
+    const at = others.findIndex(({ stack, isChoice }) => isChoice && stack.year === from);
+    if (at !== -1) choice = takeRooms(at, others.splice(at, 1)[0]!.stack);
+    const arrival = arrivals.find(({ year }) => year === from);
+    if (arrival) {
+      trip = { pose: arrival.pose, lasts: from - arrival.leaves };
+      // Without a stay there, the map goes straight from the place before to the next
+      arrivals = arrivals.filter((other) => other !== arrival)
+        .map((other) => (other.leaves === from ? { ...other, leaves: arrival.leaves } : other));
+    }
+  }
+
+  if (to === first) {
+    if (choice) start = { ...choice, year: first, nav: { ...choice.nav, year: start.nav.year } };
+    if (trip) place = { ...trip.pose, year: first };
+    starts = true;
+  } else {
+    if (choice) {
+      const same = others.findIndex(({ stack }) => stack.year === to);
+      if (same !== -1) others.splice(same, 1);
+      others.push({ stack: { ...choice, year: to }, isChoice: true });
+    }
+    if (trip) arrivals.push({ year: to, leaves: to - trip.lasts, pose: trip.pose });
+  }
+
+  const all = [start];
+  for (const { stack, isChoice } of others.sort((a, b) => a.stack.year - b.stack.year)) {
+    all.push({ ...stack, nav: { ...(isChoice ? stack : all[all.length - 1]!).nav, year: stack.year } });
+  }
+  const placed: Key[] = [place];
+  for (const { year, leaves, pose } of arrivals.sort((a, b) => a.year - b.year)) {
+    const before = placed[placed.length - 1]!;
+    if (leaves > before.year) placed.push({ ...before, year: leaves });
+    placed.push({ ...pose, year });
+  }
+  return { stacks: all, keys: placed, hasStart: starts };
 }

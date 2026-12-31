@@ -16,6 +16,7 @@ interface EraseButtonProps {
   year: number;
   /** erase: the year has a keyframe. all: only other years do. undo: something was just taken out. */
   mode: 'erase' | 'all' | 'undo';
+  undoes: 'erase' | 'move' | null;
   onAmend: (what: 'erase' | 'eraseAll' | 'undo') => void;
   /** Says how to erase everything, null to stop saying it */
   onHint: (hint: string | null) => void;
@@ -23,7 +24,7 @@ interface EraseButtonProps {
 }
 
 /** A tap erases the keyframe of the year, a long press all of them */
-export function EraseButton({ year, mode, onAmend, onHint, locale }: EraseButtonProps) {
+export function EraseButton({ year, mode, undoes, onAmend, onHint, locale }: EraseButtonProps) {
   const [isHeld, setHeld] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const hintTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -63,7 +64,7 @@ export function EraseButton({ year, mode, onAmend, onHint, locale }: EraseButton
   };
 
   const all = ui('holdToEraseAll', locale);
-  const label = mode === 'undo' ? ui('undoErase', locale) : mode === 'all' ? all : `${ui('eraseMoves', locale, { years: year })} · ${all}`;
+  const label = mode === 'undo' ? ui(undoes === 'move' ? 'undoMove' : 'undoErase', locale) : mode === 'all' ? all : `${ui('eraseMoves', locale, { years: year })} · ${all}`;
   const isKey = (e: React.KeyboardEvent) => e.key === 'Enter' || e.key === ' ';
   return (
     <button
