@@ -5,10 +5,11 @@
 import type { Position } from '@/lib/standing';
 import { computeScore } from '@/lib/scoring';
 import { OUTLOOK_MODULES } from '@/lib/outlook-domains';
-import { DOMAIN_REGISTRY, getDomainForIndicator } from '@/lib/domains/registry';
+import { DOMAIN_REGISTRY, getDomain, getDomainForIndicator } from '@/lib/domains/registry';
 import type {
   CountryAggregate,
   GlobalStats,
+  IndicatorDefinition,
   DomainStats,
   IndicatorStats,
   ScoreDistribution,
@@ -287,6 +288,7 @@ export function computeRawValueMap(indicatorId: string): Record<string, number> 
 /** Figures of one year for a view; -1 or absent: no data. Without it, the helpers below use the latest figures. */
 export interface YearFigures {
   scores: Record<string, number>;
+  /** Of the indicator shown, or of the only one behind the domain shown; empty otherwise */
   rawValues: Record<string, number>;
 }
 
@@ -391,29 +393,38 @@ export function computeIndicatorStats(indicatorId: string, past?: YearFigures): 
   };
 }
 
+/**
+ * The indicator that makes the whole score of a domain, when there is only one. Scores stop at 100, which
+ * thirty-nine countries reach on political freedom: its published figure tells them apart.
+ */
+export function getSoleIndicator(domainId: string | null): IndicatorDefinition | undefined {
+  const scored = domainId === null ? [] : getDomain(domainId)?.definition.indicators.filter((i) => i.weight > 0) ?? [];
+  return scored.length === 1 ? scored[0] : undefined;
+}
+
 /** All countries sorted by score (descending) for the current view */
 export function getRankedCountries(
   domainId: string | null,
   indicatorId: string | null,
   past?: YearFigures
 ): Array<{ geoCode: string; geoName: string; score: number; rank: number; rawValue?: number }> {
-  // Determine indicator direction for tiebreaking by rawValue
-  const indicatorDirection =
-    indicatorId === null
-      ? undefined
-      : getDomainForIndicator(indicatorId)?.definition.indicators.find((i) => i.id === indicatorId)?.direction;
+  // The figure that settles equal scores, and its direction
+  const decider = indicatorId === null
+    ? getSoleIndicator(domainId)
+    : getDomainForIndicator(indicatorId)?.definition.indicators.find((i) => i.id === indicatorId);
 
   const scored = AGGREGATE_DATA.map((agg) => {
     let score: number;
     let rawValue: number | undefined;
     if (past) {
       score = past.scores[agg.geoCode] ?? -1;
-      if (indicatorId !== null) rawValue = past.rawValues[agg.geoCode];
+      if (decider) rawValue = past.rawValues[agg.geoCode];
     } else if (indicatorId !== null) {
       score = agg.indicatorScores[indicatorId] ?? -1;
       rawValue = agg.rawValues[indicatorId];
     } else if (domainId !== null) {
       score = agg.domainScores[domainId] ?? -1;
+      if (decider) rawValue = agg.rawValues[decider.id];
     } else {
       score = agg.globalScore;
     }
@@ -424,7 +435,7 @@ export function getRankedCountries(
     if (a.score !== b.score) return b.score - a.score;
     // Same rounded score: sort by rawValue using indicator direction
     if (a.rawValue !== undefined && b.rawValue !== undefined) {
-      if (indicatorDirection === 'lower_is_better') {
+      if (decider?.direction === 'lower_is_better') {
         return a.rawValue - b.rawValue; // lower raw = better = higher rank
       }
       return b.rawValue - a.rawValue; // higher raw = better = higher rank
@@ -435,14 +446,15 @@ export function getRankedCountries(
   return withData.map((e, i) => {
     // Equal figures share the same rank
     const before = withData[i - 1];
-    if (!before || (indicatorId !== null ? before.rawValue !== e.rawValue : before.score !== e.score)) rank = i + 1;
+    if (!before || before.score !== e.score || before.rawValue !== e.rawValue) rank = i + 1;
     const entry: { geoCode: string; geoName: string; score: number; rank: number; rawValue?: number } = {
       geoCode: e.geoCode,
       geoName: e.geoName,
       score: e.score,
       rank,
     };
-    if (e.rawValue !== undefined) entry.rawValue = e.rawValue;
+    // A domain shows its score
+    if (indicatorId !== null && e.rawValue !== undefined) entry.rawValue = e.rawValue;
     return entry;
   });
 }

@@ -94,6 +94,8 @@
   "including {n} on an earlier figure": "इनमें {n} देशों का आँकड़ा पहले का है",
   "{rank} of {total} countries": "{total} देशों में {rank} स्थान",
   "{rank} of {total} countries ranked": "रैंकिंग के {total} देशों में {rank} स्थान",
+  "equal scores settled by: {name}": "बराबर स्कोर पर क्रम इससे तय: {name}",
+  "tied": "बराबरी",
   "of {total} countries": "/ {total} देश",
   "Data {years}": "डेटा {years}",
   "no figure in {year}": "{year} का आँकड़ा नहीं",

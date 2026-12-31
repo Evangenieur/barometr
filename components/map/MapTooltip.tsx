@@ -18,6 +18,7 @@ interface MapTooltipProps {
   score: number;
   rank: number;
   totalRanked: number;
+  isTied: boolean;
   rawValue?: number | undefined;
   /** Year of the figure, when the map shows a past one */
   year?: number | undefined;
@@ -28,7 +29,7 @@ interface MapTooltipProps {
 const OFFSET = 14;
 const MARGIN = 8;
 
-export function MapTooltip({ x, y, countryName, countryCode, score, rank, totalRanked, rawValue, year, indicator, locale }: MapTooltipProps) {
+export function MapTooltip({ x, y, countryName, countryCode, score, rank, totalRanked, isTied, rawValue, year, indicator, locale }: MapTooltipProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x + OFFSET, top: y + OFFSET });
 
@@ -75,7 +76,7 @@ export function MapTooltip({ x, y, countryName, countryCode, score, rank, totalR
           {year !== undefined && <p className="text-xs text-text-muted tabular-nums mt-0.5">{year}</p>}
           {rank > 0 && (
             <p className="text-xs text-text-muted tabular-nums mt-0.5">
-              <RankText rank={rank} total={totalRanked} locale={locale} />
+              <RankText rank={rank} total={totalRanked} locale={locale} />{isTied && ` · ${ui('tied', locale)}`}
             </p>
           )}
         </>

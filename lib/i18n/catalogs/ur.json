@@ -94,6 +94,8 @@
   "including {n} on an earlier figure": "ان میں {n} ممالک کے اعداد پہلے کے ہیں",
   "{rank} of {total} countries": "{total} ممالک میں درجہ {rank}",
   "{rank} of {total} countries ranked": "درجہ بندی کے {total} ممالک میں درجہ {rank}",
+  "equal scores settled by: {name}": "برابر اسکور پر درجہ بندی کا معیار: {name}",
+  "tied": "مشترکہ",
   "of {total} countries": "/ {total} ممالک",
   "Data {years}": "ڈیٹا {years}",
   "no figure in {year}": "{year} کا عدد دستیاب نہیں",

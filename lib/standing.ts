@@ -7,6 +7,9 @@ export interface Position {
   ties: number;
 }
 
+/** Other countries share its rank */
+export const isTied = (position: Position | null): boolean => position !== null && position.ties > 1;
+
 export type Place = 1 | 2 | 3 | 'last';
 
 /** Being first of six countries, or with forty others, is nothing to point out */

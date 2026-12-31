@@ -21,6 +21,8 @@ import type { Quarter } from '@/lib/orientation';
 import type { Margins } from '@/lib/mapMargins';
 import type { Camera } from '@/lib/mapMemory';
 import type { Bounds } from '@/lib/mapView';
+import { isTied } from '@/lib/standing';
+import type { Position } from '@/lib/standing';
 import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
 
 const OCEAN = '#0B1219';
@@ -133,7 +135,7 @@ export interface MapLibreMapProps {
   colorMap: Record<string, number>;
   /** How long the colours take to reach a new scoreMap, in ms */
   fadeMs?: number;
-  rankOf: (geoCode: string) => { rank: number; total: number } | null;
+  rankOf: (geoCode: string) => Position | null;
   /** The countries are drawn, in their colours */
   onReady?: () => void;
   onCountryClick?: (geoCode: string) => void;
@@ -834,7 +836,7 @@ export function MapLibreMap({
     turnRef.current.onTurn(0);
   }, [canTurn]);
 
-  const tooltipRank = tooltip && rankOf(tooltip.countryCode);
+  const tooltipRank = tooltip ? rankOf(tooltip.countryCode) : null;
 
   return (
     <>
@@ -851,6 +853,7 @@ export function MapLibreMap({
           score={scoreMap[tooltip.countryCode] ?? -1}
           rank={tooltipRank?.rank ?? 0}
           totalRanked={tooltipRank?.total ?? 0}
+          isTied={isTied(tooltipRank)}
           rawValue={rawValueMap?.[tooltip.countryCode]}
           year={yearOf?.(tooltip.countryCode)}
           indicator={indicator}

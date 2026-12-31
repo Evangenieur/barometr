@@ -24,7 +24,7 @@ import { domainMark, indicatorMark, isRowMark, markOfView, marksOfCountry } from
 import { SCROLLER, usePanelScroll } from '@/lib/panelScroll';
 import { markMember, mixId } from '@/lib/mix';
 import { MotionContext } from '@/lib/motion';
-import { placeOf, rankColor } from '@/lib/standing';
+import { isTied, placeOf, rankColor } from '@/lib/standing';
 import { getScoreColor } from '@/lib/scoring';
 import { localeInfo } from '@/lib/i18n/locales';
 import { t, ui } from '@/lib/utils/i18n';
@@ -74,6 +74,17 @@ function Rank({ position, locale }: RankProps) {
       <span className="inline-block w-[26px] text-start text-2xs font-normal text-text-secondary">
         <span aria-hidden="true">/</span><span className="sr-only"> {ui('of', locale)} </span><Rolling value={position?.total ?? null} format={wholeNumber} />
       </span>
+    </span>
+  );
+}
+
+/** Cup of a line that says a rank, and whether other countries share it. Neither moves anything around it. */
+function CupAndTie({ position, size, className, locale }: RankProps & { size: number; className: string }) {
+  const place = placeOf(position);
+  return (
+    <span className={cn('relative inline-block', className)}>
+      <PlaceIcon place={place} size={size} className="align-top" locale={locale} />
+      <span className={cn('absolute top-1/2 -translate-y-[calc(50%+3px)] whitespace-nowrap text-xs text-text-muted', isCup(place) ? 'start-full ps-1.5' : '-start-2', whenShown(isTied(position)))}>{ui('tied', locale)}</span>
     </span>
   );
 }
@@ -429,7 +440,7 @@ export const CountryPanel = memo(function CountryPanel({
                         locale={locale}
                       />
                       </Markable>
-                      <PlaceIcon place={placeOf(activeView.position)} size={20} className="ms-4 align-[-4px]" locale={locale} />
+                      <CupAndTie position={activeView.position} size={20} className="ms-4 align-[-4px]" locale={locale} />
                     </p>
                   )}
                   {/* The change from the year before means nothing at this pace: it comes back once the dial stops */}
@@ -468,11 +479,12 @@ export const CountryPanel = memo(function CountryPanel({
                 </span>
               </button>
               {/* Past scores rest on fewer domains than today's */}
-              {hasDial && (
-                <p className="mt-0.5 text-2xs text-text-muted">
-                  {pastYear !== null
+              {(hasDial || isTied(globalPosition)) && (
+                <p className="mt-0.5 flex justify-between gap-3 text-2xs text-text-muted">
+                  <span>{hasDial && (pastYear !== null
                     ? ui('globalPast', locale, { n: GLOBAL_PAST.domains, year: GLOBAL_PAST.from })
-                    : ui('globalNow', locale, { n: GLOBAL_PAST.allDomains })}
+                    : ui('globalNow', locale, { n: GLOBAL_PAST.allDomains }))}</span>
+                  <span className={cn('flex-shrink-0', whenShown(isTied(globalPosition)))}>{ui('tied', locale)}</span>
                 </p>
               )}
             </div>
@@ -498,7 +510,7 @@ export const CountryPanel = memo(function CountryPanel({
                       locale={locale}
                     />
                       </Markable>
-                    <span className="absolute top-0 start-full ps-4 h-full flex items-center"><PlaceIcon place={placeOf(globalPosition)} size={18} locale={locale} /></span>
+                    <span className="absolute top-0 start-full ps-4 h-full flex items-center"><CupAndTie position={globalPosition} size={18} className="h-[18px]" locale={locale} /></span>
                   </span>
                 </p>
               )}
@@ -587,6 +599,9 @@ export const CountryPanel = memo(function CountryPanel({
                           {/* A cup says it all: it takes the place of the bar */}
                           <span className={cn('relative flex items-center', display === 'rank' ? 'w-[28px]' : 'w-[48px]')}>
                             <ScoreBar score={domainScore ?? 0} className={cn('w-full', whenShown(domainScore !== undefined && !isCup(domainPlace)))} />
+                            {display === 'rank' && (
+                              <span className={cn('absolute top-full end-0 pt-[3px] whitespace-nowrap text-[9px] leading-none font-normal text-text-muted', whenShown(isTied(domainPosition)))}>{ui('tied', locale)}</span>
+                            )}
                           </span>
                           <span className={cn('text-end font-semibold text-text-primary tabular-nums', display === 'rank' ? 'w-[62px]' : 'w-[24px]', whenShown(domainScore !== undefined))}>
                             <Markable id={domainMark(definition.id)} isRow>
@@ -667,6 +682,7 @@ export const CountryPanel = memo(function CountryPanel({
                                     )}
                                     </Markable>
                                     <span className="block -ms-7 text-2xs text-text-muted">
+                                      {display === 'rank' && isTied(indPosition) && <>{ui('tied', locale)} · </>}
                                       {display === 'rank' && <>{value} {t(ind.unitLabel, locale)} · </>}
                                       {playing
                                         ? <Rolling value={rawYear ?? null} format={wholeYear} />

@@ -94,6 +94,8 @@
   "including {n} on an earlier figure": "termasuk {n} dengan angka tahun sebelumnya",
   "{rank} of {total} countries": "Peringkat {rank} dari {total} negara",
   "{rank} of {total} countries ranked": "Peringkat {rank} dari {total} negara yang diperingkat",
+  "equal scores settled by: {name}": "skor yang sama dibedakan dengan: {name}",
+  "tied": "seri",
   "of {total} countries": "dari {total} negara",
   "Data {years}": "Data {years}",
   "no figure in {year}": "tidak ada angka untuk {year}",
