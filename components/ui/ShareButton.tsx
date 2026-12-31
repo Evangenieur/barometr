@@ -1,6 +1,6 @@
 'use client';
 
-import { Share2 } from 'lucide-react';
+import { ShareIcon } from '@/components/ui/ShareIcon';
 import { Toast } from '@/components/ui/Toast';
 import { useShareLink } from '@/lib/useShareLink';
 import { cn } from '@/lib/utils/cn';
@@ -9,18 +9,18 @@ import type { Locale } from '@/lib/domains/types';
 
 /** For the panels that cover the header, and its own share button, on small screens */
 export function ShareButton({ locale, className }: { locale: Locale; className?: string }) {
-  const { share, isCopied, hasMoves, dismiss } = useShareLink();
+  const { share, isCopied, message, isSending, dismiss } = useShareLink();
   return (
     <>
       <button
-        onClick={share}
+        onClick={(e) => { void share(e.currentTarget); }}
         data-keeps-replay
         className={cn('w-[28px] h-[28px] flex items-center justify-center rounded-md text-text-muted hover:text-text-primary hover:bg-elevated transition-colors flex-shrink-0', className)}
         aria-label={ui('share', locale)}
       >
-        <Share2 size={17} aria-hidden="true" />
+        <ShareIcon size={17} isSending={isSending} locale={locale} />
       </button>
-      {isCopied && <Toast message={ui(hasMoves ? 'linkCopiedMoves' : 'linkCopied', locale)} type="success" onDismiss={dismiss} />}
+      {isCopied && <Toast message={ui(message, locale)} type="success" onDismiss={dismiss} />}
     </>
   );
 }

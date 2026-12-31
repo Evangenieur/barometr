@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadArchive } from '@/lib/history';
+import { rankingIn } from '@/lib/linkFavorites';
 import { readNav } from '@/lib/mapMemory';
 import { restingBearing } from '@/lib/orientation';
 import { currentAngle, openingView } from '@/lib/mapView';
@@ -401,7 +402,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
 
   // The same address with another replay, pasted over this one: the browser does not load the page again
   useEffect(() => {
-    const open = () => { if (addressReplay()) window.location.reload(); };
+    const open = () => { if (addressReplay() || rankingIn(window.location.hash)) window.location.reload(); };
     window.addEventListener('hashchange', open);
     return () => {
       window.removeEventListener('hashchange', open);
@@ -413,7 +414,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
 }
 
 /** What the address does not say */
-const panelOf = ({ ranking = false, scroll = '' }: NavState) => ({ ranking, scroll });
+const panelOf = ({ ranking = false, scroll = '', size = 'part' }: NavState) => ({ ranking, scroll, size });
 const stackAt = ({ stacks }: Replay, year: number): Stack => stacks.findLast((stack) => stack.year <= year) ?? stacks[0]!;
 const placeAt = (replay: Replay, year: number): Place => ({ pose: poseAt(replay.keys, year), frame: stackAt(replay, year).frame });
 const turnsOf = ({ keys }: Replay): boolean => keys.some(({ bearing }) => Math.abs(bearing) >= LAID_BEARING);

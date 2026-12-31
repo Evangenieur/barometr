@@ -452,5 +452,11 @@
   "Hold: erase everything": "長押し：すべて消去",
   "Undo erase": "消去を取り消す",
   "Undo move": "移動を取り消す",
-  "Hold a dot to move it to another year": "点を長押しすると別の年へ移動できます"
+  "Hold a dot to move it to another year": "点を長押しすると別の年へ移動できます",
+  "Link copied, with your favourites": "お気に入りを含むリンクをコピーしました",
+  "Link copied, with your moves and favourites": "操作とお気に入りを含むリンクをコピーしました",
+  "Favourites from the link": "リンクのお気に入り",
+  "Keep these": "追加する",
+  "Back to my favourites": "自分のお気に入りに戻る",
+  "Animation included": "アニメーション付き"
 }

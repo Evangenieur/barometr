@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { OrientationContext, pointIn } from '@/lib/orientation';
 import { recorder } from '@/lib/replay/recorder';
+import { dialDots } from '@/lib/shareFlight';
 import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
 import type { HistoryFrame } from '@/lib/history';
@@ -17,6 +18,8 @@ interface YearDialProps {
   onShift: (from: number, to: number) => boolean;
   /** A tap went to a keyframe */
   onKeyframe: () => void;
+  /** All the keyframes are about to be erased: they tremble */
+  isThreatened: boolean;
   /** Time to turn to a new year, 0 to jump there */
   turnMs: number;
   /** Set while playing: the dial then turns by itself, without a stop */
@@ -37,6 +40,8 @@ const DIAL_HEIGHT = 30;
 const MARK_COLOR = '#F0445A';
 const MARK_PX = 3;
 const MARK_Y = DIAL_ABOVE ? 24 : 6;
+const SHAKE_PX = 2.6;
+const SHAKE_GROWS_MS = 600;
 /** A tap this close to a keyframe is for it: on a long series the years are narrower than a finger */
 const MARK_REACH = 10;
 /** And past the ends of the dial, for its first or latest year */
@@ -66,7 +71,7 @@ function wheelPosition(value: number, place: number): number {
  * A graduated wheel seen from the front, turning under a fixed needle, with the year in rolling digits.
  * One graduation per calendar year; the faint ones have no published figures.
  */
-export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, turnMs, clock, locale, children, side }: YearDialProps) {
+export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, isThreatened, turnMs, clock, locale, children, side }: YearDialProps) {
   const first = frames[0]!.year;
   const last = frames[frames.length - 1]!.year;
   const year = frames[index]!.year;
@@ -80,6 +85,7 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
 
   /** The keyframe in hand: the year it comes from, the one it would go to, and where the finger is across the dial */
   const grabbed = useRef<{ from: number; to: number; x: number } | null>(null);
+  const shaking = useRef<number | null>(null);
   const grabTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const spacing = useCallback((width: number) => Math.min(22, Math.max(6, width / Math.max(1, last - first))), [first, last]);
@@ -124,9 +130,13 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
     // Longer than the graduations, on the side of the year
     ctx.fillRect(radius - 1.5, DIAL_ABOVE ? 0 : 2, 3, DIAL_HEIGHT - 2);
     const dotted = held ? [...recorder.marks.filter((mark) => mark !== held.from), held.to] : recorder.marks;
+    const fear = shaking.current === null ? 0 : Math.min(1, (performance.now() - shaking.current) / SHAKE_GROWS_MS) * SHAKE_PX;
     for (const mark of dotted) {
-      const x = placeOf(mark, width);
-      if (x === null) continue;
+      const place = placeOf(mark, width);
+      if (place === null) continue;
+      // Each on its own beat
+      const x = place + fear * Math.sin(performance.now() / 14 + mark * 2.3);
+      const y = MARK_Y + (fear / 2) * Math.sin(performance.now() / 11 + mark * 1.7);
       if (held?.to === mark) {
         // A finger hides the dot: its graduation shows on either side
         ctx.fillStyle = MARK_COLOR;
@@ -137,7 +147,7 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
       const dot = (color: string, size: number) => {
         ctx.fillStyle = color;
         ctx.beginPath();
-        ctx.arc(x, MARK_Y, size, 0, 2 * Math.PI);
+        ctx.arc(x, y, size, 0, 2 * Math.PI);
         ctx.fill();
       };
       dot(nearness > 0.9 ? '#FFFFFF' : '#0B1219', MARK_PX + 1.2 + nearness * 1.3);
@@ -209,6 +219,35 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
       cancelAnimationFrame(frameRef.current);
     };
   }, [draw]);
+
+  useEffect(() => {
+    if (!isThreatened || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    shaking.current = performance.now();
+    let frame = 0;
+    const run = () => { draw(); frame = requestAnimationFrame(run); };
+    run();
+    return () => {
+      cancelAnimationFrame(frame);
+      shaking.current = null;
+      draw();
+    };
+  }, [isThreatened, draw]);
+
+  useEffect(() => {
+    dialDots.current = () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return [];
+      const box = canvas.getBoundingClientRect();
+      const width = canvas.clientWidth;
+      return [...recorder.marks].sort((a, b) => a - b).map((mark) => {
+        const across = (placeOf(mark, width) ?? (mark < position.current ? 0 : width)) - width / 2;
+        const down = MARK_Y - DIAL_HEIGHT / 2;
+        const [x, y] = quarter === 90 ? [down, -across] : quarter === -90 ? [-down, across] : [across, down];
+        return { x: box.left + box.width / 2 + x, y: box.top + box.height / 2 + y };
+      });
+    };
+    return () => { dialDots.current = null; };
+  }, [placeOf, quarter]);
 
   /** Across the dial, from the left */
   const acrossOf = (e: { clientX: number; clientY: number }): number => {

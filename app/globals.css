@@ -393,3 +393,27 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .recording::before { animation: none; }
 }
+
+/* ─── The link holds an animation ───────────────────────────────────────────── */
+.share-dot { animation: share-dot 420ms cubic-bezier(0.3, 0.7, 0.3, 1) backwards; }
+@keyframes share-dot {
+  from { transform: scale(0.4); }
+  45%  { transform: scale(1.9); }
+  to   { transform: none; }
+}
+.share-label { animation: share-label 1600ms ease-out both; }
+@keyframes share-label {
+  from { opacity: 0; }
+  12%  { opacity: 1; }
+  80%  { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+/* ─── The bin starts to fill, twice, then empties: what a long press does ───── */
+.bin-tried { clip-path: inset(100% 0 0 0); animation: bin-tried 1100ms 200ms ease-in-out 2 both; }
+@keyframes bin-tried {
+  from { clip-path: inset(100% 0 0 0); }
+  60%  { clip-path: inset(15% 0 0 0); }
+  to   { clip-path: inset(100% 0 0 0); }
+}
+@media (prefers-reduced-motion: reduce) { .bin-tried { clip-path: inset(45% 0 0 0); animation: none; } }

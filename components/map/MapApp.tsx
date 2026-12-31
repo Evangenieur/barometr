@@ -16,6 +16,7 @@ import { MapLegend } from '@/components/map/MapLegend';
 import { MapSource } from '@/components/map/MapSource';
 import { circlesRank, markOfView } from '@/lib/marks';
 import { mixesGlobal } from '@/lib/mix';
+import { linkRanking, shownRanking } from '@/lib/linkFavorites';
 import { currentScroll, FOLLOW } from '@/lib/panelScroll';
 import { rankScore } from '@/lib/standing';
 import { MapTimeline, MapYear } from '@/components/map/MapTimeline';
@@ -51,8 +52,8 @@ import { currentAngle, openingView } from '@/lib/mapView';
 import { OrientationContext, isUpright, restingBearing, useOrientation } from '@/lib/orientation';
 import { localeInfo } from '@/lib/i18n/locales';
 import { t, ui } from '@/lib/utils/i18n';
-import type { NavState } from '@/lib/domains/types';
-import type { Camera, SheetSize } from '@/lib/mapMemory';
+import type { NavState, SheetSize } from '@/lib/domains/types';
+import type { Camera } from '@/lib/mapMemory';
 
 // Its texts are long and few visitors need them at once
 const InfoPanel = dynamic(() => import('@/components/info/InfoPanel'), { ssr: false });
@@ -61,6 +62,7 @@ const INFO_SHARE = 0.56;
 const MAP_WAIT_MS = 15000;
 /** Among the panels, the others go by their country */
 const RANKING = 'ranking';
+const COUNTRY = 'country';
 /** Tailwind's lg */
 const DESKTOP = '(min-width: 1024px) and (min-height: 500px)';
 
@@ -107,7 +109,7 @@ function MapAppInner() {
   const [isMobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const menuRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const [isMobileStatsOpen, setMobileStatsOpen] = useState(left?.isStatsOpen ?? false);
+  const [isMobileStatsOpen, setMobileStatsOpen] = useState(() => left?.isStatsOpen ?? (!replay.replay && (linkRanking()?.opensAt ?? null) !== null));
   /** Takes the place of the other panel, which comes back once it is closed */
   const [isInfoOpen, setInfoOpen] = useState(!!left?.info);
   const infoMemory = useRef(left?.info ?? freshInfo());
@@ -151,7 +153,16 @@ function MapAppInner() {
   // A panel opens at its top
   if (scrolled && scrolled.key !== panelKey) setScrolled(null);
   const scroll = scrolled?.key === panelKey ? scrolled.to : '';
-  const seenNav = useMemo(() => ({ ...nav, ranking: isRankingOpen, scroll }), [nav, isRankingOpen, scroll]);
+  /** How high the sheet of a phone is; kept beside the map too, for what a replay says of it not to pass for the visitor's doing */
+  const panelKind = isRankingOpen ? RANKING : nav.countryCode !== null ? COUNTRY : '';
+  const [sized, setSized] = useState<{ kind: string; size: SheetSize } | null>(() => (
+    !left && !replay.replay && linkRanking()?.opensAt ? { kind: RANKING, size: linkRanking()!.opensAt! } : null
+  ));
+  // A sheet opens over part of the map
+  if (sized && sized.kind !== panelKind) setSized(null);
+  const size = sized?.kind === panelKind ? sized.size : 'part';
+  const sheetSize = useMemo(() => ({ size, setSize: (next: SheetSize) => setSized({ kind: panelKind, size: next }) }), [size, panelKind]);
+  const seenNav = useMemo(() => ({ ...nav, ranking: isRankingOpen, scroll, size }), [nav, isRankingOpen, scroll, size]);
   const rankingScroll = useMemo(() => ({
     order: scrolled?.isOrder && scrolled.key === RANKING ? scrolled : null,
     onScroll: (to: string) => { setRankingUsed(true); setScrolled({ key: RANKING, to, isOrder: false }); },
@@ -166,7 +177,7 @@ function MapAppInner() {
   const keepRanking = useRef(false);
   /** The country was chosen in the ranking: it goes with it, its own panel was never asked for */
   const isFollowing = useRef(false);
-  showPanel.current = ({ ranking = false, scroll: to = '', countryCode }) => {
+  showPanel.current = ({ ranking = false, scroll: to = '', size: height = 'part', countryCode }) => {
     // Always: the start of a replay has just closed it
     if (!isDesktop) setMobileStatsOpen(ranking);
     if (ranking !== isRankingOpen) {
@@ -174,6 +185,8 @@ function MapAppInner() {
       if (isDesktop) setRightPanel(ranking ? 'stats' : countryCode ? 'country' : null);
       if (ranking) { setInfoOpen(false); setTucked(false); }
     }
+    const kind = ranking ? RANKING : countryCode !== null ? COUNTRY : '';
+    if (kind !== panelKind || height !== size) setSized({ kind, size: height });
     keepRanking.current = ranking && countryCode !== nav.countryCode;
     isFollowing.current = ranking && countryCode !== null && to === FOLLOW;
     const key = ranking ? RANKING : countryCode ?? '';
@@ -297,6 +310,11 @@ function MapAppInner() {
 
   /** Nothing is worked out for a ranking that is not on screen */
   const showsStats = isDesktop ? rightPanel === 'stats' : isMobileStatsOpen;
+  // For the link: whether the favourites are there to be seen
+  useEffect(() => {
+    shownRanking.current = showsStats && !isInfoOpen ? { size: isDesktop ? null : size } : null;
+    return () => { shownRanking.current = null; };
+  }, [showsStats, isInfoOpen, isDesktop, size]);
 
   // Stats for the sidebar panel
   const stats = useMemo(() => {
@@ -732,12 +750,12 @@ function MapAppInner() {
             </MobileSheet>
           )}
           {sheet === 'stats' && (
-            <MobileSheet key="stats" {...tuck} tab={<Trophy size={18} aria-hidden="true" />} label={ui('fullRanking', locale)} locale={locale}>
+            <MobileSheet key="stats" {...tuck} tab={<Trophy size={18} aria-hidden="true" />} label={ui('fullRanking', locale)} held={sheetSize} locale={locale}>
               {renderStats(closeRanking)}
             </MobileSheet>
           )}
           {sheet === 'country' && (
-            <MobileSheet key="country" {...tuck} tab={<Flag code={nav.countryCode ?? ''} />} label={countryName(nav.countryCode ?? '', '', locale)} locale={locale}>
+            <MobileSheet key="country" {...tuck} tab={<Flag code={nav.countryCode ?? ''} />} label={countryName(nav.countryCode ?? '', '', locale)} held={sheetSize} locale={locale}>
               {countryPanel}
             </MobileSheet>
           )}

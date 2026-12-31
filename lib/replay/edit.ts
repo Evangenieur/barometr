@@ -17,9 +17,10 @@ export const isStill = (a: Pose, b: Pose) =>
   Math.hypot(a.x - b.x, a.y - b.y) * worldPx(b.zoom) <= SAME.px
   && Math.abs(a.zoom - b.zoom) <= SAME.zoom && Math.abs(a.bearing - b.bearing) <= SAME.bearing;
 
-/** The same panel open, scrolled to the same place */
+/** The same panel open, as high, scrolled to the same place */
 export const isSamePanel = (a: NavState, b: NavState): boolean =>
-  (a.ranking ?? false) === (b.ranking ?? false) && (a.scroll ?? '') === (b.scroll ?? '');
+  (a.ranking ?? false) === (b.ranking ?? false) && (a.scroll ?? '') === (b.scroll ?? '')
+  && (a.size ?? 'part') === (b.size ?? 'part');
 /** The same thing on the screen, whatever the year */
 export const showsSame = (a: NavState, b: NavState): boolean => isSameChoice(a, b) && isSamePanel(a, b);
 const isSameChoice = (a: NavState, b: NavState): boolean =>
@@ -126,7 +127,7 @@ export function without({ stacks, keys, hasStart }: Replay, year: number): Repla
   const [start, ...others] = stacks;
   // The map has to start somewhere: the place stays, what was chosen there goes
   if (hasStart && year === start!.year) {
-    return { stacks: [{ ...start!, nav: { ...start!.nav, countryCode: null, marks: [], ranking: false, scroll: '' } }, ...others], keys };
+    return { stacks: [{ ...start!, nav: { ...start!.nav, countryCode: null, marks: [], ranking: false, scroll: '', size: 'part' } }, ...others], keys };
   }
   const at = stacks.findIndex((stack, i) => i > 0 && stack.year === year);
   let after = at;
@@ -178,7 +179,7 @@ export function moved({ stacks, keys, hasStart }: Replay, from: number, to: numb
   if (from === first) {
     choice = takeRooms(0, start);
     trip = { pose: place, lasts };
-    start = { ...start, frame: home.frame, nav: { ...start.nav, countryCode: null, marks: [], ranking: false, scroll: '' } };
+    start = { ...start, frame: home.frame, nav: { ...start.nav, countryCode: null, marks: [], ranking: false, scroll: '', size: 'part' } };
     place = { ...home.pose, x: home.pose.x + Math.round(place.x - home.pose.x), year: first };
     starts = undefined;
   } else {

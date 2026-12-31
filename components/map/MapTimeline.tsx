@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
-import { EraseButton } from '@/components/map/EraseButton';
+import { Bin, EraseButton } from '@/components/map/EraseButton';
 import { DIAL_ABOVE, YearDial } from '@/components/map/YearDial';
 import { recorder } from '@/lib/replay/recorder';
 import { cn } from '@/lib/utils/cn';
@@ -70,15 +70,17 @@ export function MapTimeline({ timeline, onAmend, onShift, onScrub, reducedMotion
   const { year } = frames[index]!;
   // Just moved, a keyframe is under the needle: to put it back comes first
   const erasing = undoes === 'move' ? 'undo' : keyframes.includes(year) ? 'erase' : undoes ? 'undo' : keyframes.length > 0 ? 'all' : null;
-  const [hint, setHint] = useState<string | null>(null);
+  const [hint, setHint] = useState<{ text: string; isErase: boolean } | null>(null);
+  const hintErase = useCallback((text: string | null) => setHint(text === null ? null : { text, isErase: true }), []);
+  const [isThreatened, setThreatened] = useState(false);
   // Said once, when it can be of use
   const isHinted = useRef(false);
   const hintTimer = useRef<ReturnType<typeof setTimeout>>();
   const hintMove = useCallback(() => {
     if (isHinted.current) return;
     isHinted.current = true;
-    setHint(ui('holdToMove', locale));
-    hintTimer.current = setTimeout(() => setHint(null), HINT_MS);
+    setHint({ text: ui('holdToMove', locale), isErase: false });
+    hintTimer.current = setTimeout(() => setHint((now) => (now?.isErase ? now : null)), HINT_MS);
   }, [locale]);
   useEffect(() => () => clearTimeout(hintTimer.current), []);
   const control = ui(isPlaying ? 'pause' : isLatest ? 'replay' : 'play', locale);
@@ -87,8 +89,8 @@ export function MapTimeline({ timeline, onAmend, onShift, onScrub, reducedMotion
 
   return (
     <section className="max-w-[520px] low:max-w-[250px] mx-auto" aria-label={ui('timeline', locale)}>
-      <YearDial frames={frames} index={index} onSeek={seek} onScrub={onScrub} onShift={onShift} onKeyframe={hintMove} turnMs={reducedMotion ? 0 : fadeMs} clock={clock} locale={locale} side={!isPlaying && erasing && (
-        <EraseButton year={year} mode={erasing} undoes={undoes} onAmend={onAmend} onHint={setHint} locale={locale} />
+      <YearDial frames={frames} index={index} onSeek={seek} onScrub={onScrub} onShift={onShift} onKeyframe={hintMove} isThreatened={isThreatened} turnMs={reducedMotion ? 0 : fadeMs} clock={clock} locale={locale} side={!isPlaying && erasing && (
+        <EraseButton year={year} mode={erasing} undoes={undoes} count={keyframes.length} onAmend={onAmend} onHint={hintErase} onThreat={setThreatened} locale={locale} />
       )}>
         <button
           onClick={toggle}
@@ -101,7 +103,12 @@ export function MapTimeline({ timeline, onAmend, onShift, onScrub, reducedMotion
           <Icon size={20} className={ICON} aria-hidden="true" />
         </button>
       </YearDial>
-      {(hint ?? note) && <p className="pt-0.5 low:-mx-12 text-2xs text-text-secondary text-center tabular-nums">{hint ?? note}</p>}
+      {(hint ?? note) && (
+        <p className="pt-0.5 low:-mx-12 text-2xs text-text-secondary text-center tabular-nums">
+          {hint?.isErase && <span className="inline-block align-[-3px] me-1.5 text-text-primary"><Bin size={15} fill="tried" /></span>}
+          {hint?.text ?? note}
+        </p>
+      )}
     </section>
   );
 }
