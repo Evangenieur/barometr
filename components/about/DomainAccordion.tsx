@@ -83,7 +83,7 @@ export function DomainAccordion({ mod, locale = 'fr', inPanel = false }: DomainA
                   <span className="min-w-0">
                     <span className="block text-text-primary">{t(ind.label, locale)}</span>
                     <span className="block text-xs text-text-muted">
-                      {t(ind.unitLabel, locale)} · {ui(ind.direction === 'higher_is_better' ? 'higherBetter' : 'lowerBetter', locale)}
+                      {t(ind.unitLabel, locale)} · {ui(ind.neutral ? 'neitherBetter' : ind.direction === 'higher_is_better' ? 'higherBetter' : 'lowerBetter', locale)}
                     </span>
                   </span>
                   <span className="flex-shrink-0 text-text-muted tabular-nums">
@@ -124,7 +124,7 @@ export function DomainAccordion({ mod, locale = 'fr', inPanel = false }: DomainA
                         </td>
                         <td className="px-3 py-2">
                           <span className="whitespace-nowrap text-text-secondary">
-                            {ind.direction === 'higher_is_better' ? ui('higherBetter', locale) : ui('lowerBetter', locale)}
+                            {ui(ind.neutral ? 'neitherBetter' : ind.direction === 'higher_is_better' ? 'higherBetter' : 'lowerBetter', locale)}
                           </span>
                         </td>
                         <td className="px-3 py-2 text-end">

@@ -194,6 +194,7 @@ const SERIES = {
   median_income: OW('Banque mondiale', 'daily-median-income', 'median__ppp_version_2021__welfare_type_income_or_consumption__period_day__table_income_or_consumption_consolidated__survey_comparability_no_spells'),
   public_debt_gdp: IMF('GGXWDG_NGDP'),
   budget_balance_gdp: IMF('GGXCNL_NGDP'),
+  public_expenditure_gdp: ['FMI', 'https://www.imf.org/external/datamapper/G_X_G01_GDP_PT@FM', imf('G_X_G01_GDP_PT')],
   tax_burden_gdp: ['OCDE', 'https://www.oecd.org/en/data/datasets/global-revenue-statistics-database.html',
     oecd('OECD.CTP.TPS,DSD_REV_COMP_GLOBAL@DF_RSGLOBAL,/.TAX_REV.S13._T._T.PT_B1GQ.A?dimensionAtObservation=AllDimensions',
       (r) => Number(r.OBS_VALUE) > 0)],

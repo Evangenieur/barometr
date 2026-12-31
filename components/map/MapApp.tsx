@@ -282,7 +282,7 @@ function MapAppInner() {
     left && left.year !== null ? { view: `${left.nav.domainId ?? ''}/${left.nav.indicatorId ?? ''}`, year: left.year, isPlaying: left.isPlaying } : null,
     { isDriven: () => replay.isOn || (!reducedMotion && recorder.awaits()), heldYear: () => recorder.opensOn, rests: recorder.rests });
   replay.live.current = { nav: seenNav, timeline, status: historyStatus, isReady: isReady && isMapReady };
-  const [isAwaited, setAwaited] = useRecorder(timeline, seenNav, replay.isOn || replay.isLed);
+  const [isAwaited, setAwaited] = useRecorder(timeline, seenNav, replay);
   const { play: playAgain, leave: leaveMap, isOn: isReplaying } = replay;
   // Recorded on another map, played on this one as the years of a map do when it opens
   useEffect(() => {

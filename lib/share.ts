@@ -12,7 +12,7 @@ import {
   getCountryRank,
   getRankedCountries,
 } from '@/lib/aggregate';
-import { getDomain } from '@/lib/domains/registry';
+import { getDomain, isNeutral } from '@/lib/domains/registry';
 import { GLOBAL_PAST, buildGlobalSeries, loadFrames, setSeriesReader } from '@/lib/history';
 import type { HistoryFrame } from '@/lib/history';
 import { MARK_SEPARATOR, markOfView, readMarks } from '@/lib/marks';
@@ -52,6 +52,10 @@ export interface ShareView {
   scores: Record<string, number>;
   /** World average score */
   average: number;
+  /** With its unit: out of 100, or in the unit of a figure that is neither good nor bad */
+  averageText: string;
+  /** The view shows such a figure: blue scale, no score */
+  isNeutral: boolean;
   /** Countries that have a figure */
   total: number;
   /** What the figures rest on: their years, or the domains behind a past global score */
@@ -59,7 +63,7 @@ export interface ShareView {
   country: {
     code: string;
     name: string;
-    /** null: too few figures for a score */
+    /** null: too few figures for a score, or a figure that is neither good nor bad */
     score: number | null;
     rank: number | null;
     /** Other countries share this rank */
@@ -138,6 +142,8 @@ const periodsOf = (agg: CountryAggregate, ids: string[] | null): string[] =>
     return period === undefined ? [] : [String(period)];
   });
 
+const oneDecimal = (value: number) => Math.round(value * 10) / 10;
+
 const withUnit = (value: number, indicator: IndicatorDefinition, locale: Locale) =>
   `${formatValue(value, locale)} ${t(indicator.unitLabel, locale)}`;
 
@@ -166,6 +172,13 @@ export async function readShareView(params: ShareParams): Promise<ShareView> {
     : domain
     ? computeDomainStats(domain.id)?.avgScore
     : computeGlobalStats().worldAvgScore;
+
+  // Without a score, the average is the one of the figures
+  const neutral = isNeutral(indicatorId);
+  const figures = ranked.flatMap((c) => c.rawValue ?? []);
+  const averageText = neutral && indicator
+    ? withUnit(oneDecimal(figures.reduce((sum, value) => sum + value, 0) / figures.length), indicator, locale)
+    : `${average ?? 0}/100`;
 
   const card = readCard(get(CARD_PARAM));
   // The card speaks for the view that has no country
@@ -208,13 +221,15 @@ export async function readShareView(params: ShareParams): Promise<ShareView> {
     year: past?.year ?? null,
     scores: past?.scores ?? computeScoreMap(domainId, indicatorId),
     average: average ?? 0,
+    averageText,
+    isNeutral: neutral,
     total: ranked.length,
     basis,
     country: aggregate
       ? {
           code: aggregate.geoCode,
           name: countryName(aggregate.geoCode, aggregate.geoName, locale),
-          score: past ? (pastScore === -1 ? null : pastScore) : scoreOf(aggregate, domain, indicator),
+          score: neutral ? null : past ? (pastScore === -1 ? null : pastScore) : scoreOf(aggregate, domain, indicator),
           rank: position?.rank ?? null,
           isTied: isTied(position),
           value: rawValue !== undefined && indicator ? withUnit(rawValue, indicator, locale) : null,
@@ -244,7 +259,7 @@ export function missingLabel({ country, locale }: ShareView): string {
 }
 
 export function describeShareView(view: ShareView): { title: string; description: string } {
-  const { locale, label, country, total, basis, average, top } = view;
+  const { locale, label, country, total, basis, averageText, top } = view;
   const colon = localeInfo(locale).colon;
   const observatory = `Barometr, ${ui('observatory', locale).toLowerCase()}`;
   const tie = (isShared: boolean) => (isShared ? ` (${ui('tied', locale)})` : '');
@@ -275,7 +290,7 @@ export function describeShareView(view: ShareView): { title: string; description
     title: `${label}${colon}${ui('nCountriesRanked', locale, { n: total })}`,
     description: [
       ...(leaders ? [leaders] : []),
-      `${ui('worldAvg', locale)} ${average}/100`,
+      `${ui('worldAvg', locale)} ${averageText}`,
       ...data,
       observatory,
     ].join(' · '),

@@ -7,7 +7,7 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapTooltip } from '@/components/map/MapTooltip';
 import countryCenters from '@/lib/data/country-centers.json';
-import { BAND_COLORS, MAP_COLOR_STOPS } from '@/lib/scoring';
+import { BAND_COLORS, MAP_COLOR_STOPS, NEUTRAL_COLOR_STOPS } from '@/lib/scoring';
 import { countryName } from '@/lib/utils/countries';
 import { ui } from '@/lib/utils/i18n';
 import { currentView, keepView, stopWritingView } from '@/lib/mapView';
@@ -37,10 +37,15 @@ const MAP_STYLE: string | maplibregl.StyleSpecification = process.env.NEXT_PUBLI
   layers: [{ id: 'ocean', type: 'background', paint: { 'background-color': OCEAN } }],
 };
 
+/** Added to the scores of a figure that is neither good nor bad: they take the other scale, and one can fade into the other */
+const NEUTRAL_SHIFT = 200;
+
 const fillColor = (state: 'below' | 'above') => [
   'case',
   ['<', ['coalesce', ['feature-state', state], -1], 0],
   BAND_COLORS.nodata,
+  ['>=', ['coalesce', ['feature-state', state], 0], NEUTRAL_SHIFT],
+  ['interpolate', ['linear'], ['coalesce', ['feature-state', state], 0], ...NEUTRAL_COLOR_STOPS.flatMap(([at, color]) => [at + NEUTRAL_SHIFT, color])],
   ['interpolate', ['linear'], ['coalesce', ['feature-state', state], 0], ...MAP_COLOR_STOPS.flat()],
 ] as unknown as maplibregl.ExpressionSpecification;
 
@@ -238,6 +243,7 @@ export function MapLibreMap({
   const fade = useRef({ showsAbove: false, frame: 0, written: { below: {}, above: {} } as Record<'below' | 'above', Record<string, number>> });
   const fadeMsRef = useRef(fadeMs);
   fadeMsRef.current = fadeMs;
+  const isNeutral = indicator?.neutral === true;
   const applyScores = useCallback(() => {
     const map = mapRef.current;
     if (!map || !geojsonLoaded.current) return;
@@ -250,7 +256,8 @@ export function MapLibreMap({
 
     const target = state.showsAbove ? 'below' : 'above';
     const written = state.written[target];
-    for (const [geoCode, score] of Object.entries(colorMap)) {
+    for (const [geoCode, plain] of Object.entries(colorMap)) {
+      const score = isNeutral && plain >= 0 ? plain + NEUTRAL_SHIFT : plain;
       if (written[geoCode] === score) continue;
       written[geoCode] = score;
       map.setFeatureState({ source: 'countries', id: geoCode }, { [target]: score });
@@ -267,7 +274,7 @@ export function MapLibreMap({
     };
     if (duration > 0) state.frame = requestAnimationFrame(step);
     else step(0);
-  }, [colorMap]);
+  }, [colorMap, isNeutral]);
 
   // Outline the selected country
   const selectedRef = useRef<string | null>(null);

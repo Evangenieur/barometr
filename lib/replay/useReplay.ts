@@ -55,6 +55,8 @@ const LAID_BEARING = 60;
 const GLIDE_MS = 600;
 const JOIN_MS = 60;
 
+const isSameView = (a: NavState, b: NavState): boolean => a.domainId === b.domainId && a.indicatorId === b.indicatorId;
+
 /**
  * Plays again what a shared link recorded. The year on the dial sets the pace: the map and the panels
  * follow it, and wait with it when a view takes time to load. The visitor takes over as soon as they touch the map, the dial or a button.
@@ -185,12 +187,15 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
   }, [leave]);
   useEffect(() => () => clearTimeout(leadTimer.current), []);
 
+  const asked = useRef<NavState | null>(null);
+  const isAsked = useCallback((nav: NavState) => asked.current !== null && isSameView(asked.current, nav), []);
   /** The selection recorded for that moment. Another map waits for the dial to stop: it would take the dial away. */
   const showStack = useCallback(({ nav: next }: Stack, year: number, isStill: boolean) => {
     const { nav } = live.current;
-    if (showsSame(next, nav)) return;
-    const isOther = next.domainId !== nav.domainId || next.indicatorId !== nav.indicatorId;
+    const isOther = !isSameView(next, nav);
     if (isOther && !isStill) return;
+    asked.current = next;
+    if (showsSame(next, nav)) return;
     handsRef.current.onNav(next);
     handsRef.current.onPanel(next);
     // Without a year, another map would play from its first
@@ -424,7 +429,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     };
   }, []);
 
-  return { replay, isOn, pilot, isLed, live, play, amend, shift, scrub, halt, leave };
+  return { replay, isOn, pilot, isLed, live, play, amend, shift, scrub, halt, leave, isAsked };
 }
 
 /** What the address does not say */
