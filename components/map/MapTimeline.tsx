@@ -96,6 +96,8 @@ export function MapTimeline({ timeline, onAmend, onShift, onScrub, onHalt, isWri
     if (key) say(ui(key, locale));
   }, [say, locale]);
   useEffect(() => () => clearTimeout(hintTimer.current), []);
+  // What it says is done
+  useEffect(() => { if (isWriting) setHint(null); }, [isWriting]);
   // A keyframe, or how the story ends
   const canWrite = !isPlaying && (keyframes.includes(year) || (isLatest && keyframes.length > 0) || isWriting);
   const seenKeyframes = useRef(new Set<number>());
