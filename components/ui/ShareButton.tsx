@@ -9,7 +9,7 @@ import type { Locale } from '@/lib/domains/types';
 
 /** For the panels that cover the header, and its own share button, on small screens */
 export function ShareButton({ locale, className }: { locale: Locale; className?: string }) {
-  const { share, isCopied, hasMoves, dismiss } = useShareLink();
+  const { share, isCopied, message, dismiss } = useShareLink();
   return (
     <>
       <button
@@ -20,7 +20,7 @@ export function ShareButton({ locale, className }: { locale: Locale; className?:
       >
         <Share2 size={17} aria-hidden="true" />
       </button>
-      {isCopied && <Toast message={ui(hasMoves ? 'linkCopiedMoves' : 'linkCopied', locale)} type="success" onDismiss={dismiss} />}
+      {isCopied && <Toast message={ui(message, locale)} type="success" onDismiss={dismiss} />}
     </>
   );
 }

@@ -5,11 +5,12 @@
  */
 import { getAllDomains } from '@/lib/domains/registry';
 import { MARK_SEPARATOR } from '@/lib/marks';
+import { recordingIn } from '@/lib/linkFavorites';
 import { SCROLL_HEAD, SCROLL_PARTS } from '@/lib/panelScroll';
 import { isSamePanel } from '@/lib/replay/edit';
 import { BitReader, BitWriter } from '@/lib/replay/bits';
 import { rounded, STEP, worldPx } from '@/lib/replay/path';
-import type { NavState } from '@/lib/domains/types';
+import type { NavState, SheetSize } from '@/lib/domains/types';
 import type { Key, Pose } from '@/lib/replay/path';
 
 const VERSION = 1;
@@ -17,6 +18,10 @@ const VERSION = 1;
 const VERSION_PANEL = 2;
 /** The start is a keyframe; then says whether the panel follows each view */
 const VERSION_START = 3;
+/** The panel always follows, with the height of its sheet; the start says whether it is a keyframe */
+const VERSION_SIZE = 4;
+const SIZES: SheetSize[] = ['part', 'dial', 'full'];
+const SIZE_BITS = 2;
 const PARAM = 'r=';
 
 /** Room left to the map by the sheet, the year and the legend, in px */
@@ -155,9 +160,10 @@ function readNavChange(input: BitReader, before: NavState, year: number | null):
 }
 
 /** Its row by number in the ranking, by name in the country panel */
-function writePanel(out: BitWriter, nav: NavState, before: NavState): void {
+function writePanel(out: BitWriter, nav: NavState, before: NavState, hasSize: boolean): void {
   out.flag(!isSamePanel(nav, before));
   if (isSamePanel(nav, before)) return;
+  if (hasSize) out.bits(SIZES.indexOf(nav.size ?? 'part'), SIZE_BITS);
   out.flag(nav.ranking ?? false);
   const [name, part] = (nav.scroll ?? '').split('.');
   out.flag(!!name);
@@ -169,13 +175,14 @@ function writePanel(out: BitWriter, nav: NavState, before: NavState): void {
   out.flag(name === SCROLL_HEAD);
   if (name !== SCROLL_HEAD) writeName(out, name);
 }
-function readPanel(input: BitReader, before: NavState): Pick<NavState, 'ranking' | 'scroll'> {
-  if (!input.flag()) return { ranking: before.ranking ?? false, scroll: before.scroll ?? '' };
+function readPanel(input: BitReader, before: NavState, hasSize: boolean): Pick<NavState, 'ranking' | 'scroll' | 'size'> {
+  if (!input.flag()) return { ranking: before.ranking ?? false, scroll: before.scroll ?? '', size: before.size ?? 'part' };
+  const size = (hasSize ? SIZES[input.bits(SIZE_BITS)] : undefined) ?? 'part';
   const ranking = input.flag();
-  if (!input.flag()) return { ranking, scroll: '' };
+  if (!input.flag()) return { ranking, scroll: '', size };
   const part = input.bits(SCROLL_PART_BITS);
   const name = input.flag() ? `r${input.natural(4)}` : input.flag() ? SCROLL_HEAD : readName(input);
-  return { ranking, scroll: `${name}.${part}` };
+  return { ranking, scroll: `${name}.${part}`, size };
 }
 const isSameNav = (a: NavState, b: NavState) =>
   isSameView(a, b) && a.countryCode === b.countryCode && a.showsValues === b.showsValues && togglesBetween(a.marks, b.marks).length === 0 && isSamePanel(a, b);
@@ -185,8 +192,10 @@ const EMPTY: NavState = { domainId: null, indicatorId: null, countryCode: null, 
 function write({ stacks, keys: placed, hasStart }: Replay): string {
   const out = new BitWriter();
   const hasPanel = stacks.some(({ nav }) => !isSamePanel(nav, EMPTY));
-  out.bits(hasStart ? VERSION_START : hasPanel ? VERSION_PANEL : VERSION, 3);
-  if (hasStart) out.flag(hasPanel);
+  const hasSize = stacks.some(({ nav }) => (nav.size ?? 'part') !== 'part');
+  out.bits(hasSize ? VERSION_SIZE : hasStart ? VERSION_START : hasPanel ? VERSION_PANEL : VERSION, 3);
+  if (hasSize) out.flag(hasStart ?? false);
+  else if (hasStart) out.flag(hasPanel);
   const { year: first, nav: start } = stacks[0]!;
   out.signed(first - BASE_YEAR, 5);
   // null: from the first year of the dial, whichever it is by then
@@ -221,7 +230,7 @@ function write({ stacks, keys: placed, hasStart }: Replay): string {
     out.flag(stack !== undefined);
     if (stack) {
       writeNav(out, stack.nav, nav);
-      if (hasPanel) writePanel(out, stack.nav, nav);
+      if (hasPanel) writePanel(out, stack.nav, nav, hasSize);
       nav = stack.nav;
       const isResized = !isSameFrame(stack.frame, frame);
       out.flag(isResized);
@@ -235,14 +244,15 @@ export const encodeReplay = (replay: Replay): string => PARAM + write(replay);
 
 /** null: no replay in this address, or one that can't be read; the link still opens on its view */
 export function decodeReplay(hash: string): Replay | null {
-  const text = hash.replace(/^#/, '');
+  const text = recordingIn(hash);
   if (!text.startsWith(PARAM)) return null;
   try {
     const input = new BitReader(text.slice(PARAM.length));
     const version = input.bits(3);
-    if (version < VERSION || version > VERSION_START) return null;
-    const hasStart = version === VERSION_START;
-    const hasPanel = hasStart ? input.flag() : version === VERSION_PANEL;
+    if (version < VERSION || version > VERSION_SIZE) return null;
+    const hasSize = version === VERSION_SIZE;
+    const hasStart = hasSize ? input.flag() : version === VERSION_START;
+    const hasPanel = hasSize || (hasStart ? input.flag() : version === VERSION_PANEL);
     let year = BASE_YEAR + input.signed(5);
     const startYear = input.flag() ? year : null;
     year--;
@@ -265,7 +275,7 @@ export function decodeReplay(hash: string): Replay | null {
       if (input.flag()) {
         const before = nav;
         nav = readNavChange(input, nav, stacks.length === 0 ? startYear : year);
-        if (hasPanel) nav = { ...nav, ...readPanel(input, before) };
+        if (hasPanel) nav = { ...nav, ...readPanel(input, before, hasSize) };
         if (input.flag()) frame = readFrame(input);
         stacks.push({ year, nav, frame });
       }

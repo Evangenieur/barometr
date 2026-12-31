@@ -452,5 +452,10 @@
   "Hold: erase everything": "长按：全部删除",
   "Undo erase": "撤销删除",
   "Undo move": "撤销移动",
+  "Link copied, with your favourites": "链接已复制，包含您的收藏",
+  "Link copied, with your moves and favourites": "链接已复制，包含您的操作和收藏",
+  "Favourites from the link": "链接中的收藏",
+  "Keep these": "保留",
+  "Back to my favourites": "返回我的收藏",
   "Hold a dot to move it to another year": "长按圆点可将其移到其他年份"
 }

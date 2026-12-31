@@ -452,5 +452,10 @@
   "Hold: erase everything": "देर तक दबाएँ: सब मिटाएँ",
   "Undo erase": "मिटाना वापस लें",
   "Undo move": "स्थानांतरण वापस लें",
+  "Link copied, with your favourites": "लिंक कॉपी हो गया, आपके पसंदीदा देशों के साथ",
+  "Link copied, with your moves and favourites": "लिंक कॉपी हो गया, आपकी हरकतों और पसंदीदा देशों के साथ",
+  "Favourites from the link": "लिंक के पसंदीदा देश",
+  "Keep these": "रखें",
+  "Back to my favourites": "मेरे पसंदीदा देशों पर लौटें",
   "Hold a dot to move it to another year": "बिंदु को दूसरे वर्ष पर ले जाने के लिए दबाए रखें"
 }

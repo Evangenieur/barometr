@@ -452,5 +452,10 @@
   "Hold: erase everything": "ضغطة مطولة: مسح الكل",
   "Undo erase": "التراجع عن المسح",
   "Undo move": "التراجع عن النقل",
+  "Link copied, with your favourites": "تم نسخ الرابط مع بلدانك المفضلة",
+  "Link copied, with your moves and favourites": "تم نسخ الرابط مع حركاتك وبلدانك المفضلة",
+  "Favourites from the link": "البلدان المفضلة في الرابط",
+  "Keep these": "احتفاظ",
+  "Back to my favourites": "العودة إلى بلداني المفضلة",
   "Hold a dot to move it to another year": "اضغط مطولاً على نقطة لنقلها إلى سنة أخرى"
 }

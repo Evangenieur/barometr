@@ -42,7 +42,7 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
   menuButtonRef
 ) {
   const { locale } = useNavigation();
-  const { share, isCopied, hasMoves, dismiss } = useShareLink();
+  const { share, isCopied, message, dismiss } = useShareLink();
 
   const handleShare = async () => {
     await share();
@@ -97,7 +97,7 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
 
       {isCopied && (
         <Toast
-          message={ui(hasMoves ? 'linkCopiedMoves' : 'linkCopied', locale)}
+          message={ui(message, locale)}
           type="success"
           duration={2000}
           onDismiss={dismiss}

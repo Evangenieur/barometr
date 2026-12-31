@@ -5,6 +5,7 @@
  */
 import { bring, changed, viewOf } from '@/lib/replay/carry';
 import { decodeReplay, encodeReplay } from '@/lib/replay/codec';
+import { recordingIn } from '@/lib/linkFavorites';
 import { isStill, joined, marksOf, moved, showsSame, toKeyframes, without } from '@/lib/replay/edit';
 import { poseAt } from '@/lib/replay/path';
 import type { NavState } from '@/lib/domains/types';
@@ -180,7 +181,7 @@ export class Recorder {
 
   /** The recording of a link: it can be shown and shared again like the visitor's own. */
   adopt(hash: string, replay: Replay): void {
-    this.kept = { hash: hash.replace(/^#/, ''), replay, marks: NONE, isRaw: true };
+    this.kept = { hash: recordingIn(hash), replay, marks: NONE, isRaw: true };
     if (this.years) this.setYears(this.years);
     this.tell();
   }
@@ -443,12 +444,12 @@ export class Recorder {
     const stacks = kept?.replay.stacks ?? [...tape.stacks.values()];
     const others = stacks.filter(({ year }, i) => i === 0 || year !== this.year);
     if (others.some((stack) => stack.nav.countryCode !== others[0]!.nav.countryCode)) return false;
-    const { countryCode, marks, showsValues, ranking = false, scroll = '' } = nav;
+    const { countryCode, marks, showsValues, ranking = false, scroll = '', size = 'part' } = nav;
     const hasStart = countryCode !== null || (kept?.replay ?? tape).hasStart;
     const all = kept && this.keep({
       keys: kept.replay.keys,
       hasStart,
-      stacks: stacks.map((stack) => ({ ...stack, nav: { ...stack.nav, countryCode, marks, showsValues, ranking, scroll } })),
+      stacks: stacks.map((stack) => ({ ...stack, nav: { ...stack.nav, countryCode, marks, showsValues, ranking, scroll, size } })),
     });
     if (all) this.swap(all);
     else {

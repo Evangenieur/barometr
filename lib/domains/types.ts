@@ -138,6 +138,9 @@ export interface IndicatorStats {
 
 // ─── Navigation types ─────────────────────────────────────────────────────────
 
+/** Of the sheet of a phone: part of the map, all of it but the year dial, or the whole screen */
+export type SheetSize = 'part' | 'dial' | 'full';
+
 export interface NavState {
   domainId: string | null;
   indicatorId: string | null;
@@ -151,6 +154,8 @@ export interface NavState {
   /** Only in a recording, never in the address: the ranking was open, and how far the open panel was scrolled, see lib/panelScroll.ts */
   ranking?: boolean;
   scroll?: string;
+  /** And how high its sheet was, over the map of a phone */
+  size?: SheetSize;
 }
 
 // ─── Domain registry ──────────────────────────────────────────────────────────
