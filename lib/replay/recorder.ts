@@ -423,8 +423,10 @@ export class Recorder {
     const others = stacks.filter(({ year }, i) => i === 0 || year !== this.year);
     if (others.some((stack) => stack.nav.countryCode !== others[0]!.nav.countryCode)) return false;
     const { countryCode, marks, showsValues, ranking = false, scroll = '' } = nav;
+    const hasStart = countryCode !== null || (kept?.replay ?? tape).hasStart;
     const all = kept && this.keep({
       keys: kept.replay.keys,
+      hasStart,
       stacks: stacks.map((stack) => ({ ...stack, nav: { ...stack.nav, countryCode, marks, showsValues, ranking, scroll } })),
     });
     if (all) this.swap(all);
@@ -434,7 +436,7 @@ export class Recorder {
       if (this.tape) this.tape.start = tape.start;
     }
     // The map may go to that country
-    if (this.tape) this.tape.hasGesture = true;
+    if (this.tape) Object.assign(this.tape, { hasGesture: true, hasStart });
     this.undoing = null;
     this.settleSoon();
     this.tell();
