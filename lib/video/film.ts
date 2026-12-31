@@ -318,7 +318,7 @@ export async function prepareFilm(story: Story): Promise<Film> {
     font(15.5, 600);
     const lines = wrapped(text);
     let wide = Math.max(...lines.map((part) => ctx.measureText(part).width));
-    const signature = `${year} · ${ui('noteAuthor', locale)}`;
+    const signature = `${year} · ${ui('videoNoteAuthor', locale)}`;
     font(11);
     wide = Math.max(wide, ctx.measureText(signature).width) + 28;
     ctx.save();

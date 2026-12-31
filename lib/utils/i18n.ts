@@ -23,6 +23,7 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   videoReady:       { fr: 'Vidéo prête',             en: 'Video ready',            es: 'Vídeo listo'             },
   videoMade:        { fr: 'Faite en {seconds} s · {size} Mo', en: 'Made in {seconds} s · {size} MB', es: 'Hecho en {seconds} s · {size} MB' },
   videoSend:        { fr: 'Envoyer la vidéo',        en: 'Send the video',         es: 'Enviar el vídeo'         },
+  videoNoteAuthor:  { fr: 'Commentaire de l’auteur',  en: 'Comment by the author',  es: 'Comentario del autor'    },
   videoFailed:      { fr: 'La vidéo n’a pas pu être faite', en: 'The video could not be made', es: 'No se pudo hacer el vídeo' },
   linkCopied:       { fr: 'Lien copié !',            en: 'Link copied!',           es: '¡Enlace copiado!'        },
   recording:        { fr: 'gestes enregistrés pour le lien', en: 'moves recorded for the link', es: 'gestos grabados para el enlace' },
