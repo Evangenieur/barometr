@@ -96,7 +96,7 @@ function AboutIndicator({ mod, indicator, locale }: { mod: DomainModule; indicat
       <Lead context={t(definition.label, locale)} title={t(indicator.label, locale)}>{t(measure, locale)}</Lead>
 
       <section>
-        <h3 className="text-sm font-semibold text-text-primary mb-2">{tx(indicator.direction === 'higher_is_better' ? 'higher' : 'lower')}</h3>
+        <h3 className="text-sm font-semibold text-text-primary mb-2">{indicator.neutral ? ui('neitherBetter', locale) : tx(indicator.direction === 'higher_is_better' ? 'higher' : 'lower')}</h3>
         <Scale indicator={indicator} at={computeScore(median, indicator)} locale={locale}>
           {/* Its own direction: the scale is laid out from left to right even in Arabic */}
           <bdi>{tx('median', { value: formatValue(median, locale) })}</bdi>

@@ -460,5 +460,12 @@
   "hold": 4,
   "source": "Banque mondiale",
   "url": "https://data.worldbank.org/indicator/NY.GNS.ICTR.ZS"
+ },
+ "public_expenditure_gdp": {
+  "from": 1990,
+  "to": 2025,
+  "hold": 3,
+  "source": "FMI",
+  "url": "https://www.imf.org/external/datamapper/G_X_G01_GDP_PT@FM"
  }
 }

@@ -49,6 +49,28 @@ export const INFO_TEXT = {
   noSourceText: { fr: 'Une valeur dont la source publiée n’a pas été retrouvée n’est ni montrée ni notée. Le pays reste sans couleur.', en: 'A value whose published source could not be found is neither shown nor scored. The country stays without colour.', es: 'Un valor cuya fuente publicada no se ha encontrado no se muestra ni se puntúa. El país queda sin color.' },
   choices:      { fr: 'Les échelles et les poids sont des choix de Barometr, pas des organismes cités.', en: 'The scales and the weights are choices made by Barometr, not by the organisations cited.', es: 'Las escalas y los pesos son elecciones de Barometr, no de los organismos citados.' },
 
+  // The animation
+  tabFilm:      { fr: 'Animation',               en: 'Animation',                es: 'Animación'                   },
+  filmLead:     { fr: 'Faites défiler les années et montrez ce qui compte. Le lien que vous partagez rejoue vos gestes, année par année.', en: 'Let the years go by and show what matters. The link you share plays your moves again, year by year.', es: 'Deje pasar los años y muestre lo que importa. El enlace que comparte repite sus gestos, año por año.' },
+  filmMake:     { fr: 'Enregistrer',             en: 'Record',                   es: 'Grabar'                      },
+  filmPlay:     { fr: 'Lancer les années',       en: 'Start the years',          es: 'Poner en marcha los años'    },
+  filmPlayText: { fr: 'Touchez le bouton de lecture. Il devient rouge quand vos gestes s’enregistrent.', en: 'Tap the play button. It turns red when your moves are being recorded.', es: 'Toque el botón de reproducción. Se pone rojo cuando se graban sus gestos.' },
+  filmMove:     { fr: 'Bouger pendant la lecture', en: 'Move while it plays',    es: 'Moverse mientras se reproduce' },
+  filmMoveText: { fr: 'Zoomez, tournez la carte, ouvrez un pays ou faites défiler le classement. Chaque année où vous agissez devient une image clé, marquée d’un point rouge.', en: 'Zoom, turn the map, open a country or scroll the ranking. Each year in which you do something becomes a keyframe, marked with a red dot.', es: 'Haga zoom, gire el mapa, abra un país o desplace la clasificación. Cada año en el que actúa se convierte en un fotograma clave, marcado con un punto rojo.' },
+  filmFollow:   { fr: 'Suivre un pays',          en: 'Follow a country',         es: 'Seguir un país'              },
+  filmFollowText: { fr: 'Touchez-le dans le classement : sa ligne reste en vue pendant qu’il gagne ou perd des places.', en: 'Tap it in the ranking: its row stays in view as it gains or loses places.', es: 'Tóquelo en la clasificación: su fila sigue a la vista mientras gana o pierde puestos.' },
+  filmShareText: { fr: 'Un point rouge sur ce bouton indique que le lien contient votre animation.', en: 'A red dot on this button means that the link holds your animation.', es: 'Un punto rojo en este botón indica que el enlace contiene su animación.' },
+  filmEdit:     { fr: 'Retoucher',               en: 'Edit',                     es: 'Retocar'                     },
+  filmGo:       { fr: 'Modifier une image clé',  en: 'Change a keyframe',        es: 'Modificar un fotograma clave' },
+  filmGoText:   { fr: 'Touchez son année pour y aller, puis bougez la carte. À l’arrêt, un geste sur une autre année en ajoute une.', en: 'Tap its year to go there, then move the map. While stopped, a move on another year adds one.', es: 'Toque su año para ir a él y luego mueva el mapa. En pausa, un gesto en otro año añade uno.' },
+  filmShift:    { fr: 'La déplacer',             en: 'Move it',                  es: 'Desplazarlo'                 },
+  filmShiftText: { fr: 'Appuyez longuement sur le point rouge, puis glissez-le vers une autre année.', en: 'Hold the red dot, then slide it to another year.', es: 'Mantenga pulsado el punto rojo y deslícelo hacia otro año.' },
+  filmRest:     { fr: 'Ajouter une pause',       en: 'Add a pause',              es: 'Añadir una pausa'            },
+  filmRestText: { fr: 'Appuyez longuement sur le bouton de lecture : les secondes défilent. Relâchez à la durée voulue, jusqu’à {max} s.', en: 'Hold the play button: the seconds go up. Let go at the length you want, up to {max} s.', es: 'Mantenga pulsado el botón de reproducción: los segundos avanzan. Suelte en la duración deseada, hasta {max} s.' },
+  filmErase:    { fr: 'Effacer',                 en: 'Erase',                    es: 'Borrar'                      },
+  filmEraseText: { fr: 'Touchez la corbeille, à côté de l’année. Un appui long efface toutes les images clés. La flèche qui apparaît à sa place annule l’effacement.', en: 'Tap the bin beside the year. A long press erases all the keyframes. The arrow that takes its place undoes it.', es: 'Toque la papelera, junto al año. Una pulsación larga borra todos los fotogramas clave. La flecha que ocupa su lugar lo deshace.' },
+  filmWhere:    { fr: 'L’animation existe sur les cartes qui ont des chiffres pour plusieurs années.', en: 'The animation is there on maps that have figures for several years.', es: 'La animación existe en los mapas que tienen cifras de varios años.' },
+
   // Go further
   understand:   { fr: 'Comprendre',              en: 'Understand',               es: 'Comprender'                  },
   method:       { fr: 'La méthode en détail',    en: 'The method in detail',     es: 'El método en detalle'        },

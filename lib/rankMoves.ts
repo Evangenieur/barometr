@@ -40,8 +40,9 @@ export function movesBetween(before: Ranked[], after: Ranked[]): Map<string, num
 /**
  * While the years play, the rank of a country that wins places turns green for a moment, red when it loses some, with an
  * arrow beside it. The more places, the stronger. `view`: what is ranked; another one is not a move.
+ * Not `isTinted`: more is neither better nor worse, and the colours would say otherwise.
  */
-export function useRankMoves(ref: RefObject<HTMLOListElement>, entries: Ranked[], ranking: Ranked[], view: string): void {
+export function useRankMoves(ref: RefObject<HTMLOListElement>, entries: Ranked[], ranking: Ranked[], view: string, isTinted = true): void {
   const { playing } = useContext(MotionContext);
   const seen = useRef({ ranking, view, playing });
 
@@ -49,7 +50,7 @@ export function useRankMoves(ref: RefObject<HTMLOListElement>, entries: Ranked[]
     const before = seen.current;
     seen.current = { ranking, view, playing };
     // The first step comes from wherever the dial stood
-    if (!playing || !before.playing || before.view !== view || before.ranking === ranking) return;
+    if (!isTinted || !playing || !before.playing || before.view !== view || before.ranking === ranking) return;
     const moves = movesBetween(before.ranking, ranking);
     entries.forEach(({ geoCode }, i) => {
       const places = moves.get(geoCode);

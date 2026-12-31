@@ -6,7 +6,8 @@ import { dialDots } from '@/lib/shareFlight';
 import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
 import type { HistoryFrame } from '@/lib/history';
-import type { Clock } from '@/lib/useTimeline';
+import { yearAt } from '@/lib/clock';
+import type { Clock } from '@/lib/clock';
 import type { Locale } from '@/lib/domains/types';
 
 interface YearDialProps {
@@ -21,6 +22,8 @@ interface YearDialProps {
   onKeyframe: () => void;
   /** All the keyframes are about to be erased: they tremble */
   isThreatened: boolean;
+  /** A pause is being chosen for that year: its dot is there already */
+  resting: { year: number; seconds: number } | null;
   /** Time to turn to a new year, 0 to jump there */
   turnMs: number;
   /** Set while playing: the dial then turns by itself, without a stop */
@@ -40,6 +43,8 @@ const DIAL_HEIGHT = 30;
 /** Keyframes, which the link will show again: on the free side of the graduations */
 const MARK_COLOR = '#F0445A';
 const MARK_PX = 3;
+/** Around the dot of a year with a pause */
+const RING_PX = 7;
 const MARK_Y = DIAL_ABOVE ? 24 : 6;
 const SHAKE_PX = 2.6;
 const SHAKE_GROWS_MS = 600;
@@ -72,7 +77,7 @@ function wheelPosition(value: number, place: number): number {
  * A graduated wheel seen from the front, turning under a fixed needle, with the year in rolling digits.
  * One graduation per calendar year; the faint ones have no published figures.
  */
-export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, isThreatened, turnMs, clock, locale, children, side }: YearDialProps) {
+export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, isThreatened, resting, turnMs, clock, locale, children, side }: YearDialProps) {
   const first = frames[0]!.year;
   const last = frames[frames.length - 1]!.year;
   const year = frames[index]!.year;
@@ -86,6 +91,8 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
 
   /** The keyframe in hand: the year it comes from, the one it would go to, and where the finger is across the dial */
   const grabbed = useRef<{ from: number; to: number; x: number } | null>(null);
+  const restingRef = useRef(resting);
+  restingRef.current = resting;
   const shaking = useRef<number | null>(null);
   const grabTimer = useRef<ReturnType<typeof setTimeout>>();
 
@@ -130,7 +137,11 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
     ctx.fillStyle = '#5CA4F5';
     // Longer than the graduations, on the side of the year
     ctx.fillRect(radius - 1.5, DIAL_ABOVE ? 0 : 2, 3, DIAL_HEIGHT - 2);
-    const dotted = held ? [...recorder.marks.filter((mark) => mark !== held.from), held.to] : recorder.marks;
+    const { current: chosen } = restingRef;
+    const dotted = held ? [...recorder.marks.filter((mark) => mark !== held.from), held.to]
+      : chosen && chosen.seconds > 0 && !recorder.marks.includes(chosen.year) ? [...recorder.marks, chosen.year] : recorder.marks;
+    const rested = new Set(recorder.rests().map((rest) => (rest.year === held?.from ? held.to : rest.year)));
+    if (chosen) rested[chosen.seconds > 0 ? 'add' : 'delete'](chosen.year);
     const fear = shaking.current === null ? 0 : Math.min(1, (performance.now() - shaking.current) / SHAKE_GROWS_MS) * SHAKE_PX;
     for (const mark of dotted) {
       const place = placeOf(mark, width);
@@ -153,6 +164,13 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
       };
       dot(nearness > 0.9 ? '#FFFFFF' : '#0B1219', MARK_PX + 1.2 + nearness * 1.3);
       dot(MARK_COLOR, MARK_PX + nearness);
+      if (!rested.has(mark)) continue;
+      // The animation stops there for a while
+      ctx.strokeStyle = MARK_COLOR;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, RING_PX, 0, 2 * Math.PI);
+      ctx.stroke();
     }
   }, [frames, first, last, spacing, placeOf]);
 
@@ -192,7 +210,7 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
     cancelAnimationFrame(frameRef.current);
     isByHand.current = false;
     const step = (now: number) => {
-      if (now >= clock.startedAt) position.current = Math.min(last, clock.from + (now - clock.startedAt) / clock.yearMs);
+      if (now >= clock.startedAt) position.current = Math.min(last, yearAt(clock, now));
       // Starting again: back to the first year during the time it stays
       else position.current += (clock.from - position.current) * 0.25;
       draw();
@@ -220,6 +238,8 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
       cancelAnimationFrame(frameRef.current);
     };
   }, [draw]);
+
+  useEffect(draw, [resting, draw]);
 
   useEffect(() => {
     if (!isThreatened || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;

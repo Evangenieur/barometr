@@ -281,7 +281,7 @@ function MapAppInner() {
   // Past years: played when a map opens, once it is drawn and the menu no longer covers it
   const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isCovered, { year: nav.year, setYear },
     left && left.year !== null ? { view: `${left.nav.domainId ?? ''}/${left.nav.indicatorId ?? ''}`, year: left.year, isPlaying: left.isPlaying } : null,
-    { isDriven: () => replay.isOn || (!reducedMotion && recorder.awaits()), heldYear: () => recorder.opensOn });
+    { isDriven: () => replay.isOn || (!reducedMotion && recorder.awaits()), heldYear: () => recorder.opensOn, rests: recorder.rests });
   replay.live.current = { nav: seenNav, timeline, status: historyStatus, isReady: isReady && isMapReady };
   const [isAwaited, setAwaited] = useRecorder(timeline, seenNav, replay.isOn || replay.isLed);
   const { play: playAgain, leave: leaveMap, isOn: isReplaying } = replay;
@@ -698,7 +698,7 @@ function MapAppInner() {
           <div ref={mapTopRef} data-turns className={cn('map-overlay map-overlay-top low:transition-[left,right] low:duration-[420ms]', rightPanel === 'stats' && yearFilter && 'lg:hidden')}
             // Between the logo and the panel beside the map
             style={isLow ? { [localeInfo(locale).dir === 'rtl' ? 'left' : 'right']: isBeside ? SIDE_SHEET : '0px' } : undefined}>
-            {dial && <MapTimeline timeline={dial} onAmend={replay.amend} onShift={replay.shift} onScrub={replay.scrub} reducedMotion={reducedMotion} note={basisNote(!dial.isLatest)} locale={locale} />}
+            {dial && <MapTimeline timeline={dial} onAmend={replay.amend} onShift={replay.shift} onHalt={replay.halt} onScrub={replay.scrub} reducedMotion={reducedMotion} note={basisNote(!dial.isLatest)} locale={locale} />}
             {!timeline && <div className={TOP_STRIP} />}
             {/* The year never leaves its place, whether or not there are others to turn to */}
             {!timeline && outlookYear === null && currentYears && <MapYear status={historyStatus} years={currentYears} onRetry={retry} locale={locale} />}
