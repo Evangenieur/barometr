@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { OrientationContext, pointIn } from '@/lib/orientation';
 import { recorder } from '@/lib/replay/recorder';
 import { cn } from '@/lib/utils/cn';
@@ -63,7 +63,7 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
   const wheelsRef = useRef<Array<HTMLSpanElement | null>>([]);
   /** Year under the needle, with its fraction while the dial turns */
   const position = useRef(year);
-  const drag = useRef<{ x: number; from: number; index: number; isTap: boolean } | null>(null);
+  const drag = useRef<{ x: number; from: number; index: number; heading: number; isTap: boolean } | null>(null);
 
   const spacing = useCallback((width: number) => Math.min(22, Math.max(6, width / Math.max(1, last - first))), [first, last]);
 
@@ -189,11 +189,28 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
   const nearest = (target: number) =>
     frames.reduce((best, f, i) => (Math.abs(f.year - target) < Math.abs(frames[best]!.year - target) ? i : best), 0);
 
+  // The interface turns under the finger, which would now read as elsewhere on the dial: it lets go, until pressed again.
+  // On to the year it was heading for: the one behind could turn the interface back.
+  const letGo = () => {
+    const held = drag.current;
+    if (!held) return;
+    drag.current = null;
+    const { heading } = held;
+    const ahead = heading > 0 ? frames.findIndex((f) => f.year >= position.current)
+      : heading < 0 ? frames.findLastIndex((f) => f.year <= position.current) : -1;
+    const next = ahead === -1 ? nearest(position.current) : ahead;
+    if (next !== held.index) onSeek(next);
+    turnTo(frames[next]!.year);
+  };
+  const letGoRef = useRef(letGo);
+  letGoRef.current = letGo;
+  useLayoutEffect(() => letGoRef.current(), [quarter]);
+
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     cancelAnimationFrame(frameRef.current);
-    drag.current = { x: pointIn(quarter, e).x, from: position.current, index, isTap: !clock };
+    drag.current = { x: pointIn(quarter, e).x, from: position.current, index, heading: 0, isTap: !clock };
     onSeek(nearest(position.current));
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -204,7 +221,9 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
     // A finger that trembles still taps
     if (held.isTap) return;
     const moved = shift / spacing(canvasRef.current?.clientWidth ?? 0);
+    const before = position.current;
     position.current = Math.min(last, Math.max(first, held.from - moved));
+    held.heading = Math.sign(position.current - before) || held.heading;
     draw();
     isByHand.current = true;
     onScrub(position.current, false);
