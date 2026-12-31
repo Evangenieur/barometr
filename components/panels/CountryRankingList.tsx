@@ -59,7 +59,7 @@ const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue,
     // The mark of the last one goes a little over its row, which must not cut it. The followed row never leaves the view.
     <li
       data-row={index === null ? undefined : `r${index}`}
-      data-followed={isFollowed && rank !== null ? '' : undefined}
+      data-followed={isFollowed ? '' : undefined}
       className={cn('flex items-stretch bg-surface', isFollowed ? 'sticky top-[39px] bottom-0 z-[5] shadow-md [--hat-height:80%]' : place !== 'last' ? '[content-visibility:auto] [contain-intrinsic-height:32px]' : 'relative [--hat-height:80%]')}
     >
       <button

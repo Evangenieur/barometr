@@ -160,7 +160,7 @@ function follow(box: HTMLElement): () => void {
 
   const step = (now: number) => {
     const found = box.querySelector<HTMLElement>('[data-followed]');
-    // No figure that year: the panel waits where it is
+    // The ranking is folded
     if (!found) { row = null; return; }
     if (isHeld || now - handAt < GESTURE_MS + REPORT_MS) { row = null; wake(); return; }
     const y = topOf(found.parentElement!, box) + (slideOf(found) ?? 0);
