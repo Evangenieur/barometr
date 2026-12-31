@@ -32,6 +32,7 @@ import { getDomain } from '@/lib/domains/registry';
 import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
 import { getCurrentYears, getSeriesInfo, GLOBAL_PAST, loadArchive } from '@/lib/history';
 import { MotionContext } from '@/lib/motion';
+import { recorder } from '@/lib/replay/recorder';
 import { useRecorder } from '@/lib/replay/useRecorder';
 import { useReplay } from '@/lib/replay/useReplay';
 import { useTimeline } from '@/lib/useTimeline';
@@ -199,17 +200,18 @@ function MapAppInner() {
     replay.isOn);
   replay.live.current = { nav, timeline, status: historyStatus, isReady: isReady && isMapReady };
   useRecorder(timeline, nav, replay.isOn || replay.isLed);
-  const { play: playAgain, leave: leaveMap } = replay;
-  // The button of the dial plays what was recorded, from the year it stands on or all over again from the end
+  const { play: playAgain, leave: leaveMap, isOn: isReplaying } = replay;
+  // The button of the dial plays what was recorded: all over again once it is finished, from the year it stands on after a pause
   const dial = useMemo(() => timeline && {
     ...timeline,
     toggle: () => {
+      if (isReplaying) { timeline.toggle(); return; }
       const year = timeline.frames[timeline.index]!.year;
-      if (!timeline.isPlaying && playAgain(timeline.isLatest ? null : year)) return;
+      if (!timeline.isPlaying && playAgain(timeline.isLatest || recorder.isFinished() ? null : year)) return;
       leaveMap();
       timeline.toggle();
     },
-  }, [timeline, playAgain, leaveMap]);
+  }, [timeline, isReplaying, playAgain, leaveMap]);
   const latestFrame = timeline?.frames[timeline.frames.length - 1];
   const pastFrame = timeline && timeline.mapFrame !== latestFrame ? timeline.mapFrame : null;
   // The panels follow the dial without holding back the map: a slow phone skips some of their years.
@@ -562,7 +564,7 @@ function MapAppInner() {
           <div ref={mapTopRef} data-turns className={cn('map-overlay map-overlay-top low:transition-[left,right] low:duration-[420ms]', rightPanel === 'stats' && yearFilter && 'lg:hidden')}
             // Between the logo and the panel beside the map
             style={isLow ? { [localeInfo(locale).dir === 'rtl' ? 'left' : 'right']: isBeside ? SIDE_SHEET : '0px' } : undefined}>
-            {dial && <MapTimeline timeline={dial} onAmend={replay.amend} onScrub={replay.scrub} reducedMotion={reducedMotion} note={globalNote(!dial.isLatest)} locale={locale} />}
+            {dial && <MapTimeline timeline={dial} isReplaying={isReplaying} onAmend={replay.amend} onScrub={replay.scrub} reducedMotion={reducedMotion} note={globalNote(!dial.isLatest)} locale={locale} />}
             {!timeline && <div className={TOP_STRIP} />}
             {/* The year never leaves its place, whether or not there are others to turn to */}
             {!timeline && outlookYear === null && currentYears && <MapYear status={historyStatus} years={currentYears} onRetry={retry} locale={locale} />}

@@ -67,7 +67,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
   /** Year on the dial, with its fraction */
   const at = useRef(replay?.stacks[0]!.year ?? 0);
   /** Where the replay starts: the year asked of the dial, and the first stack still to come */
-  const begin = useRef({ next: 1, year: replay?.stacks[0]!.nav.year ?? null });
+  const begin = useRef({ next: 1, year: null as number | null });
   /** While the page itself leads the map: where it is, and what the hand on the dial asks for */
   const led = useRef<Place | null>(null);
   const scrubbed = useRef<{ replay: Replay; year: number } | null>(null);
@@ -91,7 +91,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     handsRef.current.changeNav((nav) => ({ ...nav }));
   }, []);
 
-  /** From this year on, or from the start when null, with all that was recorded. false: there is nothing to show again. */
+  /** From this year on, or when null from the first year of the dial and the view the recording started on, with all that was recorded. false: there is nothing to show again. */
   const play = useCallback((from: number | null): boolean => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
     if (from !== null && !recorder.goesOn(from)) return false;
@@ -100,14 +100,14 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     const replay = { stacks, keys };
     const next = from === null ? 1 : Math.max(1, stacks.findLastIndex(({ year }) => year <= from) + 1);
     const start = stacks[next - 1]!;
-    begin.current = { next, year: from ?? start.nav.year };
+    begin.current = { next, year: from };
     clearTimeout(leadTimer.current);
     setReplay(replay);
     setEnding({ nav: { ...stacks[stacks.length - 1]!.nav, year: null }, isOfLink: false });
     at.current = from ?? start.year;
     holdAddress(true);
     handsRef.current.onStart();
-    handsRef.current.changeNav((now) => ({ ...start.nav, year: from === null ? start.nav.year : now.year }));
+    handsRef.current.changeNav((now) => ({ ...start.nav, year: from === null ? null : now.year }));
     setPilot(pilotOf(replay, at));
     setState('on');
     return true;

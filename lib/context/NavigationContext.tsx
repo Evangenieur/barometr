@@ -89,7 +89,7 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     const replay = isAbout() || isBack ? null : addressReplay();
     if (replay) {
       holdAddress(true);
-      setNav(replay.stacks[0]!.nav);
+      setNav({ ...replay.stacks[0]!.nav, year: null });
     }
     void opened.then(() => setReady(true));
     window.addEventListener('popstate', read);
