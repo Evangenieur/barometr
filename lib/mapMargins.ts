@@ -9,8 +9,10 @@ export interface Margins { top: number; bottom: number; left: number; right: num
 interface Size { width: number; height: number }
 
 const TILE_SIZE = 512;
-/** Further out, the countries are too small to be touched */
-export const MIN_ZOOM = 0.4;
+/** Opened further out, the map has countries too small to be touched; the visitor can still go there */
+const MIN_OPENING_ZOOM = 0.4;
+/** For the library; lowestZoom sets the real limit */
+export const MIN_ZOOM = -1;
 /** Share of the world's width that must stay visible at start: the Americas to Japan */
 const VISIBLE_WORLD = 0.86;
 
@@ -33,7 +35,7 @@ export const freeSize = (size: Size, margins: Margins): Size => ({ width: freeWi
 /** Zoom at which the land fills the height between the margins, without showing any country twice */
 function zoomOfWholeLand(size: Size, margins: Margins): number {
   const world = Math.max(size.width, freeHeight(size, margins) / (SOUTH - NORTH));
-  return Math.max(MIN_ZOOM, Math.log2(world / TILE_SIZE));
+  return Math.max(MIN_OPENING_ZOOM, Math.log2(world / TILE_SIZE));
 }
 
 /** The whole height of the land, unless the Americas to Japan already fill the width */
@@ -42,12 +44,18 @@ export function initialZoom(size: Size, margins: Margins): number {
   // On a phone the width never holds the world: the height decides
   return size.width < size.height * 0.75
     ? zoomOfWholeLand(size, margins)
-    : Math.max(MIN_ZOOM, Math.min(byWidth, zoomOfWholeLand(size, margins)));
+    : Math.max(MIN_OPENING_ZOOM, Math.min(byWidth, zoomOfWholeLand(size, margins)));
 }
 
-/** The map can be zoomed out until the world fills its height, or the land the room between the margins */
+/**
+ * The map can be zoomed out until every country shows at once: the whole width of the world on a screen
+ * held upright, the whole height of the land on a wide one. The world is then repeated at its sides,
+ * twice at most: a view in the address could not hold more.
+ */
 export function lowestZoom(size: Size, margins: Margins): number {
-  return Math.min(Math.max(0.6, Math.log2(size.height / TILE_SIZE)), zoomOfWholeLand(size, margins));
+  const width = freeWidth(size, margins);
+  const world = Math.min(width, Math.max(width / 2, freeHeight(size, margins) / (SOUTH - NORTH)));
+  return Math.max(MIN_ZOOM, Math.log2(world / TILE_SIZE));
 }
 
 /**
