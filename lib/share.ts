@@ -15,6 +15,7 @@ import { getDomain } from '@/lib/domains/registry';
 import { GLOBAL_PAST, buildGlobalSeries, loadFrames, setSeriesReader } from '@/lib/history';
 import type { HistoryFrame } from '@/lib/history';
 import { ensureMix } from '@/lib/mix';
+import { CARD_PARAM } from '@/lib/share-params';
 import { readSeries } from '@/lib/series-reader';
 import { WEATHER_CONFIG, getWeatherBand } from '@/lib/scoring';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
@@ -124,7 +125,8 @@ export async function readShareView(params: ShareParams): Promise<ShareView> {
     ? computeDomainStats(domain.id)?.avgScore
     : computeGlobalStats().worldAvgScore;
 
-  const aggregate = AGGREGATE_DATA.find((a) => a.geoCode === get('country'));
+  const countryCode = get('country') ?? get(CARD_PARAM);
+  const aggregate = AGGREGATE_DATA.find((a) => a.geoCode === countryCode);
   const ids = indicator ? [indicator.id] : domain ? domain.indicators.map((i) => i.id) : null;
   const rankedCodes = new Set(ranked.map((c) => c.geoCode));
   const shown = aggregate ? [aggregate] : AGGREGATE_DATA.filter((a) => rankedCodes.has(a.geoCode));

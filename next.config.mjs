@@ -16,7 +16,7 @@ const serverConfig = {
   },
   // Only the links that hold a view are rendered on request; the bare home page stays static
   rewrites: async () => ({
-    beforeFiles: ['country', 'domain', 'year', 'lang'].map((key) => ({
+    beforeFiles: ['country', 'card', 'domain', 'year', 'lang'].map((key) => ({
       source: '/',
       has: [{ type: 'query', key }],
       destination: '/view/',
