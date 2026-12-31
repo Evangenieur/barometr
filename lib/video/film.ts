@@ -322,12 +322,12 @@ export async function prepareFilm(story: Story, code: Code | null = null): Promi
     return fill(room).map((line) => line.trim());
   };
   /** What the author of the recording says of a year, always signed as such */
-  const drawNote = ({ year, text }: Note, opacity: number) => {
+  const drawNote = ({ text }: Note, opacity: number) => {
     const [line, top] = [20, HEAD + 6];
     font(15.5, 600);
     const lines = wrapped(text);
     let wide = Math.max(...lines.map((part) => ctx.measureText(part).width));
-    const signature = `${year} · ${ui('videoNoteAuthor', locale)}`;
+    const signature = ui('videoNoteAuthor', locale);
     font(11);
     wide = Math.max(wide, ctx.measureText(signature).width) + 28;
     ctx.save();
