@@ -11,6 +11,8 @@
   /* How far the map goes on below the page, behind that bar */
   --screen-under: 0px;
   --map-under: var(--screen-under);
+  /* What the home bar of an iPhone covers at the bottom of the installed app, less the usual margin */
+  --home-bar: 0px;
 }
 
 /* Safari on iPhone (iOS 26), measured on screenshots of an 852pt high iPhone: 100dvh ends at 755,
@@ -26,9 +28,22 @@
       --screen-under: calc(100lvh - 100dvh + 60px);
     }
   }
+  /* Installed, the page goes down to the edge of the screen, under the home bar, and env() says 0 (no
+     viewport-fit=cover). The bar takes 34 of an upright phone and 21 of a lying one; the margins already
+     leave 10. The phones with a home button, less elongated, have no such bar. */
   @media (display-mode: standalone) {
     :root {
-      --bottom-clear: 0px;
+      --bottom-clear: var(--home-bar);
+    }
+  }
+  @media (display-mode: standalone) and (max-aspect-ratio: 11/20) {
+    :root {
+      --home-bar: 24px;
+    }
+  }
+  @media (display-mode: standalone) and (min-aspect-ratio: 19/10) and (max-height: 499px) {
+    :root {
+      --home-bar: 11px;
     }
   }
 }
@@ -51,6 +66,9 @@ html:has(.app-shell) {
    Scrolling still works, and the map handles its own zoom. */
 .app-shell {
   touch-action: pan-x pan-y;
+  /* The home bar, once the interface lies on its side over an upright screen */
+  --side-left: 0px;
+  --side-right: 0px;
   /* Height of the header where it lies over the map */
   --map-top: 48px;
 }
@@ -100,11 +118,18 @@ html:has(.app-shell) :is(input, textarea) {
   --app-height: 100vw;
 }
 .app-shell[data-quarter='90'] {
+  --side-left: var(--home-bar);
   transform: translateY(100vh) rotate(-90deg);
   transform: translateY(100dvh) rotate(-90deg);
 }
 .app-shell[data-quarter='-90'] {
+  --side-right: var(--home-bar);
   transform: translateX(100vw) rotate(90deg);
+}
+.app-shell:not([data-quarter='0']) > header,
+.app-shell:not([data-quarter='0']) .map-overlay-bottom {
+  left: var(--side-left);
+  right: var(--side-right);
 }
 
 /* Safari on iPhone zooms the page when a field under 16px gets the focus */
@@ -222,13 +247,16 @@ html, body {
 }
 .map-legend-shade {
   margin-block-end: -30px;
-  margin-inline-end: -72px;
+  /* The shade goes on under the home bar */
+  --side-start: var(--side-left);
+  margin-inline: calc(-1 * var(--side-start)) -72px;
   padding-block: 56px 30px;
-  padding-inline: 16px 72px;
+  padding-inline: calc(16px + var(--side-start)) 72px;
   background: radial-gradient(farthest-side at 0 100%, rgba(11, 18, 25, 0.92), rgba(11, 18, 25, 0.8) 60%, rgba(11, 18, 25, 0)) 0 100% / 100% 100% no-repeat;
 }
 
 [dir='rtl'] .map-legend-shade {
+  --side-start: var(--side-right);
   background-image: radial-gradient(farthest-side at 100% 100%, rgba(11, 18, 25, 0.92), rgba(11, 18, 25, 0.8) 60%, rgba(11, 18, 25, 0));
 }
 
