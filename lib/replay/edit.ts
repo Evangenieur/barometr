@@ -28,10 +28,10 @@ const isSameChoice = (a: NavState, b: NavState): boolean =>
 
 const choicesOf = (stacks: Stack[]) => stacks.filter(({ nav }, i) => i > 0 && !showsSame(nav, stacks[i - 1]!.nav));
 
-/** The years with a keyframe; the first view is not one */
-export function marksOf({ stacks, keys }: Replay): number[] {
+/** The years with a keyframe; the first view is one when the visitor chose it */
+export function marksOf({ stacks, keys, hasStart }: Replay): number[] {
   const arrivals = keys.filter((key, i) => i > 0 && !isStill(keys[i - 1]!, key));
-  return [...new Set([...arrivals, ...choicesOf(stacks)].map(({ year }) => year))].sort((a, b) => a - b);
+  return [...new Set([...(hasStart ? [stacks[0]!] : []), ...arrivals, ...choicesOf(stacks)].map(({ year }) => year))].sort((a, b) => a - b);
 }
 
 /** Where the map goes, and the year it leaves the place before */
@@ -65,7 +65,7 @@ function arrivalsOf(keys: Key[], stays: number[]): Arrival[] {
 
 /** `years`: those the dial stops on, to be able to go to each keyframe; null when any will do. `kept`: those to stop at on the way.
     `since`: the keys up to that year are keyframes already. */
-export function toKeyframes({ stacks, keys }: Replay, years: number[] | null, kept: number[] = [], since = stacks[0]!.year): Replay {
+export function toKeyframes({ stacks, keys, hasStart }: Replay, years: number[] | null, kept: number[] = [], since = stacks[0]!.year): Replay {
   const first = stacks[0]!;
   const stops = years?.filter((year) => year > first.year);
   const near = (year: number) => (!stops?.length ? Math.max(year, first.year + 1)
@@ -97,7 +97,7 @@ export function toKeyframes({ stacks, keys }: Replay, years: number[] | null, ke
     if (leaves > before.year) placed.push({ ...before, year: leaves });
     placed.push({ ...pose, year });
   }
-  return { stacks: [...byYear.values()].sort((a, b) => a.year - b.year), keys: placed };
+  return { stacks: [...byYear.values()].sort((a, b) => a.year - b.year), keys: placed, hasStart };
 }
 
 /** What was done up to a year, then what was there before for the years that follow */
@@ -112,6 +112,7 @@ export function joined(head: Replay, before: Replay, year: number): Replay {
   const was = (before.stacks.findLast((stack) => stack.year <= year) ?? before.stacks[0]!).nav;
   let isSame = !showsSame(nav, was);
   return {
+    hasStart: head.hasStart,
     stacks: [...head.stacks, ...before.stacks.filter((stack) => stack.year > year).map((stack) => {
       isSame &&= showsSame(stack.nav, was);
       return isSame ? { ...stack, nav: { ...nav, year: stack.year } } : stack;
@@ -121,7 +122,12 @@ export function joined(head: Replay, before: Replay, year: number): Replay {
 }
 
 /** Without the keyframe of that year: the map stays on the one before until it leaves for the next */
-export function without({ stacks, keys }: Replay, year: number): Replay {
+export function without({ stacks, keys, hasStart }: Replay, year: number): Replay {
+  const [start, ...others] = stacks;
+  // The map has to start somewhere: the place stays, what was chosen there goes
+  if (hasStart && year === start!.year) {
+    return { stacks: [{ ...start!, nav: { ...start!.nav, countryCode: null, marks: [], ranking: false, scroll: '' } }, ...others], keys };
+  }
   const at = stacks.findIndex((stack, i) => i > 0 && stack.year === year);
   let after = at;
   // The years that only changed the room left to the map go with the choice
@@ -134,6 +140,7 @@ export function without({ stacks, keys }: Replay, year: number): Replay {
   while (isPlace && next < keys.length && isStill(keys[i]!, keys[next]!)) next++;
   const leaves = keys[next - 1]?.year;
   return {
+    hasStart,
     stacks: at > 0 ? [...stacks.slice(0, at), ...stacks.slice(after)] : stacks,
     keys: !isPlace ? keys : [
       ...keys.slice(0, i),
