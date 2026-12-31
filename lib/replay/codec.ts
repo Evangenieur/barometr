@@ -12,8 +12,6 @@ import type { Key, Pose } from '@/lib/replay/path';
 
 const VERSION = 1;
 const PARAM = 'r=';
-/** Longer addresses get cut by some messaging apps */
-const MAX_LENGTH = 800;
 /** Part of the screen's half diagonal by which the replayed map can stray */
 const TOLERANCE = 0.014;
 
@@ -30,6 +28,13 @@ export interface Replay {
 }
 /** As recorded: one position per year, from the year of the first stack */
 export interface Recorded { stacks: Stack[]; positions: Pose[] }
+
+const reachOf = ({ frame }: Stack) => Math.hypot(frame.width, frame.height) / 2;
+/** The fewest positions that follow what was recorded */
+export function replayOf({ stacks, positions }: Recorded): Replay {
+  const reach = reachOf(stacks[0]!);
+  return { stacks, keys: pickKeys(positions, stacks[0]!.year, reach, TOLERANCE * reach) };
+}
 
 // ─── Names ───────────────────────────────────────────────────────────────────
 
@@ -156,16 +161,15 @@ const isSameNav = (a: NavState, b: NavState) =>
 
 const EMPTY: NavState = { domainId: null, indicatorId: null, countryCode: null, year: null, marks: [], showsValues: false };
 
-function write({ stacks, positions }: Recorded, tolerance: number): string {
+function write({ stacks, keys: placed }: Replay): string {
   const out = new BitWriter();
   out.bits(VERSION, 3);
-  const { year: first, nav: start, frame: firstFrame } = stacks[0]!;
+  const { year: first, nav: start } = stacks[0]!;
   out.signed(first - BASE_YEAR, 5);
   // null: from the first year of the dial, whichever it is by then
   out.flag(start.year !== null);
 
-  const reach = Math.hypot(firstFrame.width, firstFrame.height) / 2;
-  const keys = new Map(pickKeys(positions, first, reach, tolerance * reach).map((key) => [key.year, key]));
+  const keys = new Map(placed.map((key) => [key.year, key]));
   let nav = EMPTY;
   let frame: FrameSize = { width: 0, height: 0 };
   let pose: Pose = ORIGIN;
@@ -203,15 +207,7 @@ function write({ stacks, positions }: Recorded, tolerance: number): string {
   return out.toString();
 }
 
-/** Many years with something in each follow the gestures less closely, rather than make the address too long */
-export function encodeReplay(recorded: Recorded): string {
-  let text = '';
-  for (let tolerance = TOLERANCE; tolerance < 0.3; tolerance *= 1.6) {
-    text = write(recorded, tolerance);
-    if (text.length <= MAX_LENGTH) break;
-  }
-  return PARAM + text;
-}
+export const encodeReplay = (replay: Replay): string => PARAM + write(replay);
 
 /** null: no replay in this address, or one that can't be read; the link still opens on its view */
 export function decodeReplay(hash: string): Replay | null {

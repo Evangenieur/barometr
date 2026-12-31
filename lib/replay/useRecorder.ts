@@ -21,6 +21,9 @@ export function useRecorder(timeline: Timeline | null, nav: NavState, isReplayin
     recorder.follow(performance.now(), nav);
   }, [nav, view, isReplaying]);
 
+  const allFrames = timeline?.frames;
+  useEffect(() => { if (allFrames) recorder.setYears(allFrames.map((f) => f.year)); }, [allFrames]);
+
   const navRef = useRef(nav);
   navRef.current = nav;
   const seen = useRef<{ clock: Clock | null; frames: HistoryFrame[] | null; year: number | null }>({ clock: null, frames: null, year: null });

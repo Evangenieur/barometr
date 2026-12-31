@@ -3,7 +3,6 @@ import { OrientationContext, pointIn } from '@/lib/orientation';
 import { recorder } from '@/lib/replay/recorder';
 import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
-import type { Trace } from '@/lib/replay/edit';
 import type { HistoryFrame } from '@/lib/history';
 import type { Clock } from '@/lib/useTimeline';
 import type { Locale } from '@/lib/domains/types';
@@ -30,13 +29,13 @@ const PLACES = [1000, 100, 10, 1];
 /** The graduations sit above the year; false puts them back below it */
 export const DIAL_ABOVE = true;
 const DIAL_HEIGHT = 30;
-/** What the visitor did meanwhile, and the link will show again: on the free side of the graduations */
-const TRACE_COLOR = '#F0445A';
-const TRACE_PX = 4;
-/** A finger selects a trace this close, and has not moved further to count as a tap */
-const TRACE_REACH = 22;
+/** Keyframes, which the link will show again: on the free side of the graduations */
+const MARK_COLOR = '#F0445A';
+const MARK_PX = 3;
+const MARK_Y = DIAL_ABOVE ? 24 : 6;
+/** A finger goes to a keyframe this close, and has not moved further to count as a tap */
+const TAP_REACH = 22;
 const TAP_PX = 6;
-const TRACE_Y = DIAL_ABOVE ? 24 : 6;
 /** The whole strip at the top of the map, behind the year and the header's buttons: nothing there reaches the countries.
     As wide as the screen on a phone, as the dial on a computer. It ends where the shade starts to fade. */
 export const TOP_STRIP = 'pointer-events-auto touch-none absolute -z-10 top-0 bottom-10 inset-x-0 md:mx-auto md:max-w-[552px]';
@@ -68,15 +67,11 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
 
   const spacing = useCallback((width: number) => Math.min(22, Math.max(6, width / Math.max(1, last - first))), [first, last]);
 
-  /** Both ends of a trace across the dial, null when turned out of sight */
-  const placeOf = useCallback(({ from, to }: Trace, width: number): [number, number] | null => {
+  /** Across the dial, null when turned out of sight */
+  const placeOf = useCallback((y: number, width: number): number | null => {
     const radius = width / 2;
-    const edge = radius - TRACE_PX;
-    const [start, end] = [from, to].map((y) => {
-      const angle = ((Math.min(last, y) - position.current) * spacing(width)) / radius;
-      return radius + edge * Math.sin(Math.min(Math.PI / 2, Math.max(-Math.PI / 2, angle)));
-    }) as [number, number];
-    return end <= radius - edge || start >= radius + edge ? null : [start, end];
+    const angle = ((Math.min(last, y) - position.current) * spacing(width)) / radius;
+    return Math.abs(angle) >= Math.PI / 2 ? null : radius + (radius - MARK_PX) * Math.sin(angle);
   }, [last, spacing]);
 
   const draw = useCallback(() => {
@@ -106,27 +101,24 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
       ctx.globalAlpha = Math.cos(angle) * (published.has(y) ? 0.9 : 0.3);
       ctx.fillRect(radius + radius * Math.sin(angle) - 0.75, DIAL_ABOVE ? 0 : DIAL_HEIGHT - height, 1.5, height);
     }
-    // Round ends: a choice is a dot, a move of the map a line as long as it lasted
-    ctx.lineCap = 'round';
     ctx.globalAlpha = 1;
-    const selected = recorder.selected();
-    for (const trace of recorder.traces) {
-      const place = placeOf(trace, width);
-      if (!place) continue;
-      ctx.beginPath();
-      ctx.moveTo(place[0], TRACE_Y);
-      ctx.lineTo(place[1] + 0.01, TRACE_Y);
-      // The dark edge parts it from the one before
-      ctx.strokeStyle = trace === selected ? '#FFFFFF' : '#0B1219';
-      ctx.lineWidth = TRACE_PX + (trace === selected ? 6 : 3);
-      ctx.stroke();
-      ctx.strokeStyle = TRACE_COLOR;
-      ctx.lineWidth = trace === selected ? TRACE_PX + 2 : TRACE_PX;
-      ctx.stroke();
-    }
     ctx.fillStyle = '#5CA4F5';
     // Longer than the graduations, on the side of the year
     ctx.fillRect(radius - 1.5, DIAL_ABOVE ? 0 : 2, 3, DIAL_HEIGHT - 2);
+    for (const mark of recorder.marks) {
+      const x = placeOf(mark, width);
+      if (x === null) continue;
+      // The one the dial stands on is larger
+      const nearness = Math.max(0, 1 - Math.abs(mark - position.current) * 2);
+      const dot = (color: string, size: number) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, MARK_Y, size, 0, 2 * Math.PI);
+        ctx.fill();
+      };
+      dot(nearness > 0.9 ? '#FFFFFF' : '#0B1219', MARK_PX + 1.2 + nearness * 1.3);
+      dot(MARK_COLOR, MARK_PX + nearness);
+    }
   }, [frames, first, last, spacing, placeOf]);
 
   // Turn to the current year, unless a finger holds the dial
@@ -219,27 +211,31 @@ export function YearDial({ frames, index, onSeek, onScrub, turnMs, clock, locale
     const next = nearest(position.current);
     if (next !== held.index) { held.index = next; onSeek(next); }
   };
-  /** Selects the trace under the finger; where several meet, each tap goes on to the next */
-  const tap = (e: React.PointerEvent) => {
+  /** Goes to the keyframe under the finger; false: there is none, or the dial is already there */
+  const tap = (e: React.PointerEvent): boolean => {
     const box = canvasRef.current?.getBoundingClientRect();
-    if (!box) return;
+    if (!box) return false;
     recorder.settle();
     const width = canvasRef.current!.clientWidth;
     const middle = pointIn(quarter, { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 });
     const x = pointIn(quarter, e).x - middle.x + width / 2;
-    const near = recorder.traces.flatMap((trace) => {
-      const place = placeOf(trace, width);
-      const away = place ? Math.max(place[0] - x, x - place[1], 0) : Infinity;
-      // A choice is the smaller one, and the harder one to hit
-      return away <= TRACE_REACH ? [{ trace, away: trace.choice !== undefined ? away - TRACE_REACH / 2 : away }] : [];
-    }).sort((a, b) => a.away - b.away);
-    recorder.select(near[near.findIndex(({ trace }) => trace === recorder.selected()) + 1]?.trace ?? null);
+    let best: { mark: number; away: number } | null = null;
+    for (const mark of recorder.marks) {
+      const away = Math.abs((placeOf(mark, width) ?? Infinity) - x);
+      if (away <= (best?.away ?? TAP_REACH)) best = { mark, away };
+    }
+    if (!best) return false;
+    const next = nearest(best.mark);
+    isByHand.current = true;
+    if (next === index) return false;
+    onSeek(next);
+    return true;
   };
   const onRelease = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!drag.current) return;
     const { isTap } = drag.current;
     drag.current = null;
-    if (isTap && e.type === 'pointerup' && e.currentTarget.getAttribute('role') === 'slider') tap(e);
+    if (isTap && e.type === 'pointerup' && e.currentTarget.getAttribute('role') === 'slider' && tap(e)) return;
     turnTo(frames[nearest(position.current)]!.year);
   };
 

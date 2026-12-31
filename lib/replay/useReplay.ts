@@ -75,7 +75,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
   const [pilot, setPilot] = useState<Pilot | null>(() => (replay ? pilotOf(replay, at) : null));
 
   // Shown again by the button of the dial, whatever the visitor does in between
-  useEffect(() => { if (replay) recorder.adopt(window.location.hash, replay, ending?.nav.year ?? null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (replay) recorder.adopt(window.location.hash, replay); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const takeOver = useCallback(() => {
     if (isOnRef.current) {
@@ -179,7 +179,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     showStack(stackAt(shown.replay, shown.year), Math.round(year), isStill);
     if (!isStill) return;
     if (shown.year === Infinity) recorder.save();
-    else if (recorder.isOn) recorder.resume(year, null, null);
+    else if (recorder.isOn) recorder.resume(year, null, null, recorder.isRecording());
     leaveSoon();
   }, [lead, leaveSoon, showStack]);
 
@@ -196,19 +196,15 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     };
   }, [isLed, leave]);
 
-  /** Takes out of the recording what is selected on the dial, or puts it back; the page then shows how it ends */
+  /** Takes out the keyframe of the year on the dial, or puts it back; the page shows that year without it */
   const amend = useCallback((what: 'erase' | 'undo') => {
     const { timeline } = live.current;
-    const isPaused = recorder.isOn;
-    const left = what === 'erase' ? recorder.erase() : recorder.undo();
-    if (!left || !timeline) return;
+    if (!timeline) return;
+    const { year } = timeline.frames[timeline.index]!;
+    const left = what === 'erase' ? recorder.erase(year) : recorder.undo();
+    if (!left) return;
     const replay = restful(left);
-    const { end } = recorder;
-    const last = timeline.frames.length - 1;
-    const index = isPaused ? timeline.index : end === null ? last : Math.max(0, timeline.frames.findLastIndex((f) => f.year <= end));
-    if (index !== timeline.index) timeline.seek(index);
-    const { year } = timeline.frames[index]!;
-    const moment = index === last ? Infinity : year;
+    const moment = timeline.isLatest ? Infinity : year;
     scrubbed.current = null;
     showStack(stackAt(replay, moment), year, true);
     const place = placeAt(replay, moment);
