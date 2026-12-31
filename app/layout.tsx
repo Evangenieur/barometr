@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import { Providers } from './providers';
 import { COUNTRIES_URL } from '@/lib/countryShapes';
@@ -35,7 +35,12 @@ export const metadata: Metadata = {
   description,
   openGraph: { title, description, type: 'website', siteName: 'Barometr', locale: 'fr_FR', images },
   twitter: { card: 'summary_large_image', title, description, images },
+  manifest: `${basePath}/manifest.webmanifest`,
+  // Once on the home screen of an iPhone, along with the manifest
+  appleWebApp: { capable: true, title: 'Barometr', statusBarStyle: 'black' },
 };
+
+export const viewport: Viewport = { themeColor: '#0B1219' };
 
 export default function RootLayout({ children }: { readonly children: React.ReactNode }) {
   return (

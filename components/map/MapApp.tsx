@@ -35,6 +35,7 @@ import { MotionContext } from '@/lib/motion';
 import { recorder } from '@/lib/replay/recorder';
 import { useRecorder } from '@/lib/replay/useRecorder';
 import { useReplay } from '@/lib/replay/useReplay';
+import { useInstalledApp } from '@/lib/useInstalledApp';
 import { useTimeline } from '@/lib/useTimeline';
 import type { OutlookYear } from '@/lib/outlook';
 import { Info, Trophy } from 'lucide-react';
@@ -681,6 +682,7 @@ function MapAppInner() {
 
 export default function MapApp() {
   const { isReady } = useNavigation();
+  useInstalledApp();
   return (
     <>
       {/* Hides the first language while the one of the address downloads */}

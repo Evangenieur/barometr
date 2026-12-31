@@ -9,6 +9,9 @@ export function Flag({ code, className }: { code: string; className?: string }) 
       src={getFlagUrl(code)}
       alt=""
       loading="lazy"
+      // They come from another site: without the network, no broken image
+      onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
+      onLoad={(e) => { e.currentTarget.style.visibility = ''; }}
       className={cn('w-5 h-[14px] object-cover rounded-[2px] ring-1 ring-white/10 flex-shrink-0', className)}
     />
   );
