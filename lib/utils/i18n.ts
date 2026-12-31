@@ -14,7 +14,7 @@ export function fill(template: string, values: Record<string, string | number>):
 /** Other languages: lib/i18n/catalogs, by the English text. Write a number's place as {n}: word order differs. */
 export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   globalView:       { fr: 'Vue globale',            en: 'Global view',            es: 'Vista global'            },
-  searchPlaceholder:{ fr: 'Rechercher un pays…',    en: 'Search a country…',      es: 'Buscar un país…'         },
+  searchPlaceholder:{ fr: 'Pays ou indicateur…',    en: 'Country or indicator…',  es: 'País o indicador…'       },
   share:            { fr: 'Partager',                en: 'Share',                  es: 'Compartir'               },
   linkCopied:       { fr: 'Lien copié !',            en: 'Link copied!',           es: '¡Enlace copiado!'        },
   recording:        { fr: 'gestes enregistrés pour le lien', en: 'moves recorded for the link', es: 'gestos grabados para el enlace' },

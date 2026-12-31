@@ -2,9 +2,9 @@
 
 import { memo, useMemo, useState } from 'react';
 import { ChevronDown, Globe, LineChart } from 'lucide-react';
-import { SearchInput } from '@/components/navigation/SearchInput';
+import { SearchInput, type SearchableView } from '@/components/navigation/SearchInput';
 import { DomainIcon } from '@/components/ui/DomainIcon';
-import { getAllDomains, getDomainsByGroup, getGroupLabel, DOMAIN_GROUPS } from '@/lib/domains/registry';
+import { getAllDomains, getDomain, getDomainsByGroup, getGroupLabel, DOMAIN_GROUPS } from '@/lib/domains/registry';
 import { AGGREGATE_DATA } from '@/lib/aggregate';
 import { DEFAULT_OUTLOOK_YEAR, OUTLOOK_ROWS, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
 import { t, ui } from '@/lib/utils/i18n';
@@ -18,6 +18,8 @@ interface DomainSidebarProps {
   onDomainSelect: (domainId: string | null) => void;
   onIndicatorSelect: (indicatorId: string | null) => void;
   onCountrySelect: (geoCode: string) => void;
+  /** From the search: a domain, or one of its indicators, at once */
+  onViewSelect: (domainId: string, indicatorId: string | null) => void;
   locale: Locale;
 }
 
@@ -27,6 +29,7 @@ export const DomainSidebar = memo(function DomainSidebar({
   onDomainSelect,
   onIndicatorSelect,
   onCountrySelect,
+  onViewSelect,
   locale,
 }: DomainSidebarProps) {
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set(['economy', 'society', 'security', 'environment']));
@@ -40,7 +43,29 @@ export const DomainSidebar = memo(function DomainSidebar({
     [locale]
   );
 
+  const views = useMemo(() => {
+    const outlook = getDomain(outlookDomainId(DEFAULT_OUTLOOK_YEAR));
+    return [...getAllDomains(), ...(outlook ? [outlook] : [])].flatMap(({ definition: domain }): SearchableView[] => {
+      const name = t(domain.label, locale);
+      // The estimates go by their name in the menu
+      const menuName = domain === outlook?.definition ? ui('outlook', locale) : null;
+      return [
+        { domain, indicatorId: null, name, context: menuName, nameEn: t(domain.label, 'en') },
+        ...domain.indicators.map(({ id, label }) => (
+          { domain, indicatorId: id, name: t(label, locale), context: menuName ?? name, nameEn: t(label, 'en') }
+        )),
+      ];
+    });
+  }, [locale]);
+
   const outlookYear = getOutlookYear(activeDomainId);
+
+  const handleViewSelect = (domainId: string, indicatorId: string | null) => {
+    // Its row may be in a folded group
+    const group = getDomain(domainId)?.definition.group;
+    if (group) setExpandedGroups((prev) => new Set(prev).add(group));
+    onViewSelect(domainId, indicatorId);
+  };
 
   const toggleGroup = (groupId: string) => {
     setExpandedGroups((prev) => {
@@ -71,7 +96,7 @@ export const DomainSidebar = memo(function DomainSidebar({
       aria-label={ui('domains', locale)}
     >
       <div className="p-3 border-b border-border-subtle">
-        <SearchInput countries={countries} onSelect={onCountrySelect} />
+        <SearchInput countries={countries} views={views} onSelect={onCountrySelect} onViewSelect={handleViewSelect} />
       </div>
 
       <div className="flex-1 overflow-y-auto py-2">

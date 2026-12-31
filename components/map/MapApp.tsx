@@ -391,6 +391,12 @@ function MapAppInner() {
     setInfoOpen(false);
   }, [setCountry]);
 
+  /** From the search */
+  const handleViewSelect = useCallback((domainId: string, indicatorId: string | null) => {
+    setView(domainId, indicatorId, null);
+    setMobileSidebarOpen(false);
+  }, [setView]);
+
   const handleClose = useCallback(() => {
     setCountry(null);
   }, [setCountry]);
@@ -586,6 +592,7 @@ function MapAppInner() {
             onDomainSelect={setDomain}
             onIndicatorSelect={setIndicator}
             onCountrySelect={handleCountrySelect}
+            onViewSelect={handleViewSelect}
             locale={locale}
           />
         </div>
@@ -710,6 +717,7 @@ function MapAppInner() {
               onDomainSelect={(id) => { setDomain(id); }}
               onIndicatorSelect={(id) => { setIndicator(id); if (id !== null) setMobileSidebarOpen(false); }}
               onCountrySelect={(code) => { handleCountrySelect(code); setMobileSidebarOpen(false); }}
+              onViewSelect={handleViewSelect}
               locale={locale}
             />
           </nav>
