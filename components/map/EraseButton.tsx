@@ -10,61 +10,110 @@ const ICON = 'drop-shadow-[0_0_3px_#0B1219]';
 /** The bin fills up meanwhile, once it is clear that this is no tap */
 const HOLD_MS = 900;
 const TAP_MS = 200;
-const HINT_MS = 2500;
+const HINT_MS = 3500;
+/** Let go after that long, it was a long press thought better of, not a tap */
+const LET_GO_MS = 400;
+
+/** Said the first times a keyframe goes and others stay, no more once the long press has been used */
+const HINTS_KEY = 'barometr.eraseHints';
+const HINTS = 2;
+let hintsGiven = 0;
+function countHints(add: number): number {
+  try {
+    hintsGiven = Math.max(hintsGiven, Number(localStorage.getItem(HINTS_KEY)) || 0) + add;
+    if (add > 0) localStorage.setItem(HINTS_KEY, String(hintsGiven));
+  } catch { /* storage blocked: counted for this visit */ }
+  return hintsGiven;
+}
+
+/** Fills with red from the bottom, over `fill` ms; 'tried' starts to, then empties, on its own */
+export function Bin({ size, fill }: { size: number; fill: number | null | 'tried' }) {
+  return (
+    <span className="relative block" aria-hidden="true">
+      <Trash2 size={size} strokeWidth={1.75} className={ICON} />
+      <Trash2
+        size={size}
+        strokeWidth={1.75}
+        className={cn('absolute inset-0 text-[#F0445A] fill-[#F0445A]/40', fill === 'tried' ? 'bin-tried' : 'transition-[clip-path] ease-linear')}
+        style={fill === 'tried' ? undefined : { clipPath: `inset(${fill === null ? 100 : 0}% 0 0 0)`, transitionDuration: `${fill ?? 150}ms` }}
+      />
+    </span>
+  );
+}
 
 interface EraseButtonProps {
   year: number;
   /** erase: the year has a keyframe. all: only other years do. undo: something was just taken out. */
   mode: 'erase' | 'all' | 'undo';
   undoes: 'erase' | 'move' | null;
+  /** Keyframes there are, whatever their year */
+  count: number;
   onAmend: (what: 'erase' | 'eraseAll' | 'undo') => void;
   /** Says how to erase everything, null to stop saying it */
   onHint: (hint: string | null) => void;
+  /** A long press is under way: what is about to go shows it */
+  onThreat: (isOn: boolean) => void;
   locale: Locale;
 }
 
 /** A tap erases the keyframe of the year, a long press all of them */
-export function EraseButton({ year, mode, undoes, onAmend, onHint, locale }: EraseButtonProps) {
+export function EraseButton({ year, mode, undoes, count, onAmend, onHint, onThreat, locale }: EraseButtonProps) {
   const [isHeld, setHeld] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+  const pressedAt = useRef(Infinity);
   const hintTimer = useRef<ReturnType<typeof setTimeout>>();
   /** The press has done its work: the click that ends it must not undo it */
   const isDone = useRef(false);
-  const hintRef = useRef(onHint);
-  hintRef.current = onHint;
+  const tell = useRef({ onHint, onThreat });
+  tell.current = { onHint, onThreat };
   useEffect(() => () => {
-    clearTimeout(timer.current);
+    timers.current.forEach(clearTimeout);
     clearTimeout(hintTimer.current);
-    hintRef.current(null);
+    tell.current.onHint(null);
+    tell.current.onThreat(false);
   }, []);
 
   const press = () => {
     isDone.current = false;
-    if (mode === 'undo') return;
-    clearTimeout(timer.current);
-    setHeld(true);
-    timer.current = setTimeout(() => {
-      isDone.current = true;
-      setHeld(false);
-      onHint(null);
-      onAmend('eraseAll');
-    }, HOLD_MS);
+    pressedAt.current = performance.now();
+    timers.current.forEach(clearTimeout);
+    // Just after a tap the bin has made way for the arrow: held, it comes back
+    if (count === 0) return;
+    timers.current = [
+      setTimeout(() => { setHeld(true); onThreat(true); }, TAP_MS),
+      setTimeout(() => {
+        isDone.current = true;
+        setHeld(false);
+        onThreat(false);
+        onHint(null);
+        countHints(HINTS);
+        onAmend('eraseAll');
+      }, HOLD_MS),
+    ];
   };
   const release = () => {
-    clearTimeout(timer.current);
+    timers.current.forEach(clearTimeout);
+    if (isHeld && !isDone.current && performance.now() - pressedAt.current > LET_GO_MS) isDone.current = true;
     setHeld(false);
+    onThreat(false);
   };
-  const click = () => {
-    release();
-    if (isDone.current) { isDone.current = false; return; }
-    if (mode !== 'all') { onAmend(mode); return; }
+  const hint = () => {
     onHint(ui('holdToEraseAll', locale));
     clearTimeout(hintTimer.current);
     hintTimer.current = setTimeout(() => onHint(null), HINT_MS);
   };
+  const click = () => {
+    release();
+    if (isDone.current) { isDone.current = false; return; }
+    if (mode === 'all') { hint(); return; }
+    onAmend(mode);
+    if (mode === 'erase' && count > 1 && countHints(0) < HINTS) { countHints(1); hint(); }
+    else onHint(null);
+  };
 
   const all = ui('holdToEraseAll', locale);
-  const label = mode === 'undo' ? ui(undoes === 'move' ? 'undoMove' : 'undoErase', locale) : mode === 'all' ? all : `${ui('eraseMoves', locale, { years: year })} · ${all}`;
+  const undo = ui(undoes === 'move' ? 'undoMove' : 'undoErase', locale);
+  const label = mode === 'undo' ? (count > 0 ? `${undo} · ${all}` : undo) : mode === 'all' ? all : `${ui('eraseMoves', locale, { years: year })} · ${all}`;
   const isKey = (e: React.KeyboardEvent) => e.key === 'Enter' || e.key === ' ';
   return (
     <button
@@ -83,20 +132,9 @@ export function EraseButton({ year, mode, undoes, onAmend, onHint, locale }: Era
       onBlur={release}
       onClick={click}
     >
-      {mode === 'undo' ? <Undo2 size={18} strokeWidth={1.75} className={ICON} aria-hidden="true" /> : (
-        <span className={cn('relative transition-transform ease-out', isHeld ? 'scale-150' : 'duration-200')} style={isHeld ? { transitionDuration: `${HOLD_MS - TAP_MS}ms`, transitionDelay: `${TAP_MS}ms` } : undefined}>
-          <Trash2 size={17} strokeWidth={1.75} className={ICON} aria-hidden="true" />
-          <Trash2
-            size={17}
-            strokeWidth={1.75}
-            aria-hidden="true"
-            className="absolute inset-0 text-[#F0445A] fill-[#F0445A]/40 transition-[clip-path] ease-linear"
-            style={{
-              clipPath: `inset(${isHeld ? 0 : 100}% 0 0 0)`,
-              transitionDuration: isHeld ? `${HOLD_MS - TAP_MS}ms` : '150ms',
-              transitionDelay: isHeld ? `${TAP_MS}ms` : '0ms',
-            }}
-          />
+      {mode === 'undo' && !isHeld ? <Undo2 size={18} strokeWidth={1.75} className={ICON} aria-hidden="true" /> : (
+        <span className={cn('transition-transform ease-out', isHeld ? 'scale-150' : 'duration-200')} style={isHeld ? { transitionDuration: `${HOLD_MS - TAP_MS}ms` } : undefined}>
+          <Bin size={17} fill={isHeld ? HOLD_MS - TAP_MS : null} />
         </span>
       )}
     </button>

@@ -26,6 +26,7 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   linkCopiedMoves:  { fr: 'Lien copié, avec vos gestes', en: 'Link copied, with your moves', es: 'Enlace copiado, con tus gestos' },
   linkCopiedFavorites: { fr: 'Lien copié, avec vos favoris', en: 'Link copied, with your favourites', es: 'Enlace copiado, con tus favoritos' },
   linkCopiedBoth:   { fr: 'Lien copié, avec vos gestes et vos favoris', en: 'Link copied, with your moves and favourites', es: 'Enlace copiado, con tus gestos y favoritos' },
+  animationIncluded: { fr: 'Animation incluse', en: 'Animation included', es: 'Animación incluida' },
   linkFavorites:    { fr: 'Favoris du lien', en: 'Favourites from the link', es: 'Favoritos del enlace' },
   keepFavorites:    { fr: 'Garder',                  en: 'Keep these',             es: 'Guardar'                 },
   ownFavorites:     { fr: 'Revenir à mes favoris',   en: 'Back to my favourites',  es: 'Volver a mis favoritos'  },

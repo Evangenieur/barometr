@@ -112,6 +112,8 @@ export class Recorder {
     const done = [...tape.traces.map(({ to }) => Math.round(to)), ...tape.hands];
     return [...new Set([...done, ...(tape.over?.marks.filter((year) => year > now) ?? NONE)])];
   }
+  /** A shared link would show something again; a finger that only rests on the map does not count */
+  isShareable = (): boolean => (this.kept?.marks.length ?? 0) > 0 || (this.state === 'playing' && !!this.tape?.hasGesture);
   /** Those that can be taken out: nothing is being recorded */
   keyframes = (): number[] => (this.tape?.hasGesture || this.state === 'playing' ? NONE : this.kept?.marks ?? NONE);
 

@@ -1,10 +1,13 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { recordingIn, writeLinkRanking } from '@/lib/linkFavorites';
 import { decodeReplay } from '@/lib/replay/codec';
 import { recorder } from '@/lib/replay/recorder';
+import { flyToShare } from '@/lib/shareFlight';
 import { CARD_PARAM, writeCard } from '@/lib/share-params';
+
+const LABEL_MS = 1600;
 
 /** Shares the address of the current view: the phone's own share sheet, a copied link elsewhere */
 export function useShareLink() {
@@ -12,7 +15,13 @@ export function useShareLink() {
   /** What the link shows besides the view: what the visitor did while the years played, their favourites */
   const [message, setMessage] = useState('linkCopied');
 
-  const share = useCallback(async () => {
+  /** It leaves with an animation, which the button says */
+  const [isSending, setSending] = useState(false);
+  const isBusy = useRef(false);
+
+  /** `button`: where the dots of the keyframes go */
+  const share = useCallback(async (button: Element) => {
+    if (isBusy.current) return;
     const address = new URL(window.location.href);
     // Without one, the address keeps the replay it came with
     const recording = recorder.hash() ?? recordingIn(address.hash);
@@ -26,7 +35,19 @@ export function useShareLink() {
     if (shown) address.searchParams.set(CARD_PARAM, writeCard(shown));
     else address.searchParams.delete(CARD_PARAM);
     const url = address.href;
+    let flight = 0;
+    if (recording && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      flight = flyToShare(button, false);
+      setSending(true);
+      setTimeout(() => setSending(false), LABEL_MS);
+    }
     if (typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches) {
+      // The share sheet needs a tap still fresh, which half a second leaves it: only where the browser can tell
+      if (flight > 0 && navigator.userActivation) {
+        isBusy.current = true;
+        await new Promise((done) => setTimeout(done, flight));
+        isBusy.current = false;
+      }
       try {
         await navigator.share({ url });
         return;
@@ -44,5 +65,5 @@ export function useShareLink() {
   }, []);
 
   const dismiss = useCallback(() => setIsCopied(false), []);
-  return { share, isCopied, message, dismiss };
+  return { share, isCopied, message, isSending, dismiss };
 }
