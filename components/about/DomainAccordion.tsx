@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, Copy, ExternalLink } from 'lucide-react';
+import { copyText } from '@/lib/copy';
 import { DomainIcon } from '@/components/ui/DomainIcon';
 import type { DomainModule, Locale } from '@/lib/domains/types';
 import { t, ui } from '@/lib/utils/i18n';
@@ -24,13 +25,9 @@ export function DomainAccordion({ mod, locale = 'fr', inPanel = false }: DomainA
   const totalWeight = definition.indicators.reduce((s, i) => s + i.weight, 0);
 
   const handleCopy = async (url: string) => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiedUrl(url);
-      setTimeout(() => setCopiedUrl(null), 2000);
-    } catch {
-      // ignore
-    }
+    if (!(await copyText(url))) return;
+    setCopiedUrl(url);
+    setTimeout(() => setCopiedUrl(null), 2000);
   };
 
   return (

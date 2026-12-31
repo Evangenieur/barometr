@@ -33,6 +33,7 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   notePlaceholder:  { fr: 'Une phrase sur {years}', en: 'A few words about {years}', es: 'Una frase sobre {years}' },
   noteAuthor:       { fr: 'Commentaire de l’auteur du lien', en: 'Comment by the author of the link', es: 'Comentario del autor del enlace' },
   noteDone:         { fr: 'Valider le commentaire', en: 'Finish the comment', es: 'Terminar el comentario' },
+  linkNotCopied:    { fr: 'Le lien n’a pas été copié. Il est dans la barre d’adresse.', en: 'The link was not copied. You will find it in the address bar.', es: 'El enlace no se ha copiado. Está en la barra de direcciones.' },
   linkCopiedMoves:  { fr: 'Lien copié, avec vos gestes', en: 'Link copied, with your moves', es: 'Enlace copiado, con tus gestos' },
   linkCopiedFavorites: { fr: 'Lien copié, avec vos favoris', en: 'Link copied, with your favourites', es: 'Enlace copiado, con tus favoritos' },
   linkCopiedBoth:   { fr: 'Lien copié, avec vos gestes et vos favoris', en: 'Link copied, with your moves and favourites', es: 'Enlace copiado, con tus gestos y favoritos' },
