@@ -484,7 +484,7 @@ export function MapLibreMap({
       placeByGesture(e);
       if (opening.current || isLanded.current || !(isPlaced || currentView())) return;
       if (before && settle()) return;
-      recorder.rest();
+      recorder.land();
       const seen = quarterRef.current;
       keepView(boundsAround(map.getCenter(), map.getZoom(), sizeOf(map.getContainer(), seen), toInterface(paddingOf(map), seen)), map.getBearing());
     });

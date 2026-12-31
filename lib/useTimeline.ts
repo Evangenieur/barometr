@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { hasHistory, loadFrames } from '@/lib/history';
+import { dueAt, isResting, yearAt } from '@/lib/clock';
+import type { Clock, Rest } from '@/lib/clock';
 import type { HistoryFrame } from '@/lib/history';
 import type { Motion } from '@/lib/motion';
 
@@ -20,22 +22,6 @@ const ADDRESS_MS = 300;
 /** Before past years that could not be downloaded are asked for again; twice as long after each failure */
 const RETRY_MS = 3000;
 const RETRY_MAX_MS = 60000;
-
-/**
- * Years pass at a steady pace from this moment, whether or not they have figures. The dial reads it at each
- * screen refresh, so that it neither waits for the panels nor stops at each edition of a series.
- */
-export interface Clock {
-  /** When play was asked for: the first year stays a while before the others pass */
-  setAt: number;
-  startedAt: number;
-  from: number;
-  yearMs: number;
-}
-
-function yearAt({ startedAt, from, yearMs }: Clock, now: number): number {
-  return from + Math.max(0, now - startedAt) / yearMs;
-}
 
 interface Position {
   /** Year reached: its figures are the ones on screen */
@@ -94,8 +80,9 @@ export function useTimeline(
   address: { year: number | null; setYear: (year: number | null) => void },
   /** Takes the dial up again where the visitor left it, instead of playing from the start */
   left: { view: string; year: number; isPlaying: boolean } | null = null,
-  /** `isDriven`: someone else turns the dial, nothing plays by itself when a view opens. `heldYear`: the year to stand on then. */
-  opening: { isDriven: () => boolean; heldYear: () => number | null } = { isDriven: () => false, heldYear: () => null }
+  /** `isDriven`: someone else turns the dial, nothing plays by itself when a view opens. `heldYear`: the year to stand on then.
+      `rests`: the pauses recorded. */
+  opening: { isDriven: () => boolean; heldYear: () => number | null; rests: () => Rest[] } = { isDriven: () => false, heldYear: () => null, rests: () => [] }
 ): TimelineState {
   const view = `${domainId ?? ''}/${indicatorId ?? ''}`;
   const available = hasHistory(domainId, indicatorId);
@@ -188,8 +175,12 @@ export function useTimeline(
       startedAt: setAt + (start === 0 ? FIRST_FRAME_MS : 0),
       from,
       yearMs: Math.min(MAX_YEAR_MS, Math.max(MIN_YEAR_MS, DURATION_MS / span)),
+      // Set off by hand from a year in the middle, it goes at once
+      rests: openingRef.current.rests().filter(({ year }) => (year > from || (start === 0 && year === from)) && year < frames[end]!.year)
+        .sort((a, b) => a.year - b.year),
     };
-    const dueAt = (i: number) => running.startedAt + (frames[i]!.year - from) * running.yearMs;
+    const due = (i: number) => dueAt(running, frames[i]!.year);
+    const restOf = (i: number) => running.rests.find(({ year }) => year === frames[i]!.year);
     let panelDue = -Infinity;
     const advance = () => {
       const now = performance.now();
@@ -202,17 +193,26 @@ export function useTimeline(
         setStopAt(null);
         return;
       }
-      const due = dueAt(next + 1);
+      const rest = restOf(next);
+      if (rest && isResting(running, now + 8)) {
+        // Everything stands still on that year, its own colours and figures
+        const ends = due(next) + rest.seconds * 1000;
+        setPosition({ index: next, toward: next, panel: { index: next, ms: PANEL_MS, playing: true }, fadeMs: 0 });
+        panelDue = ends;
+        timerRef.current = setTimeout(advance, ends - now);
+        return;
+      }
+      const nextDue = due(next + 1);
       let panel: Position['panel'] | null = null;
       if (now >= panelDue - 8) {
         // The first year far enough ahead: the figures set off for it now, and get there with the dial
         let ahead = next + 1;
-        while (ahead < end && dueAt(ahead) - now < PANEL_MS) ahead++;
-        panelDue = dueAt(ahead);
+        while (ahead < end && !restOf(ahead) && due(ahead) - now < PANEL_MS) ahead++;
+        panelDue = due(ahead);
         panel = { index: ahead, ms: panelDue - now, playing: true };
       }
-      setPosition((p) => ({ index: next, toward: next + 1, panel: panel ?? p.panel, fadeMs: due - now }));
-      timerRef.current = setTimeout(advance, due - now);
+      setPosition((p) => ({ index: next, toward: next + 1, panel: panel ?? p.panel, fadeMs: nextDue - now }));
+      timerRef.current = setTimeout(advance, nextDue - now);
     };
     setClock(running);
     timerRef.current = setTimeout(advance, Math.max(0, running.startedAt - performance.now()));

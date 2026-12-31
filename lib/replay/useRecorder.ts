@@ -4,7 +4,8 @@ import { viewOf } from '@/lib/replay/carry';
 import { recorder } from '@/lib/replay/recorder';
 import type { NavState } from '@/lib/domains/types';
 import type { HistoryFrame } from '@/lib/history';
-import type { Clock, Timeline } from '@/lib/useTimeline';
+import type { Clock } from '@/lib/clock';
+import type { Timeline } from '@/lib/useTimeline';
 
 /** Tells the recorder what happens to the dial and to the view; the map tells it its own moves. Returns whether what was recorded on another map is to be played on this one. */
 export function useRecorder(timeline: Timeline | null, nav: NavState, isReplaying: boolean): [isAwaited: boolean, setAwaited: (is: boolean) => void] {
