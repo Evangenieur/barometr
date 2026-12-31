@@ -54,6 +54,13 @@ const SNAIL = (
   </>
 );
 
+const BUCKET = (
+  <>
+    <path fillOpacity=".3" d="M4.500 10.500h15l-2 11h-11z" />
+    <path fill="none" d="M3.800 10.500h16.400M5 10.500C5 5 8 2.500 12 2.500s7 2.500 7 8M5.600 15h12.800" />
+  </>
+);
+
 /** The last of the class, as each language pictures it */
 const LAST: Record<Locale, ReactNode> = {
   fr: DONKEY,
@@ -69,6 +76,8 @@ const LAST: Record<Locale, ReactNode> = {
   id: KEY,
   // The 'snail award' given to the slowest administrations
   zh: SNAIL,
+  // The pupil sent to stand in the corridor, a bucket of water in each hand
+  ja: BUCKET,
 };
 
 const STROKES = { fill: 'currentColor', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;

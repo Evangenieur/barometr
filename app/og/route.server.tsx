@@ -41,9 +41,12 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 
 const svgUrl = (svg: string) => `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
 
+/** Chinese and Japanese characters take the room of two letters */
+const WIDE = /[\u3000-\u9fff\uff00-\uff60]/g;
+
 /** Longer names in smaller letters */
 const fit = (text: string, sizes: Array<[maxLength: number, size: number]>, smallest: number) =>
-  sizes.find(([max]) => text.length <= max)?.[1] ?? smallest;
+  sizes.find(([max]) => text.length + (text.match(WIDE)?.length ?? 0) <= max)?.[1] ?? smallest;
 
 // ─── Drawings ─────────────────────────────────────────────────────────────────
 

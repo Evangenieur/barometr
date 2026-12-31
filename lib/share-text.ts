@@ -1,6 +1,6 @@
 /**
  * Text of the shared images in the scripts that next/og cannot write: Arabic and Indic letters change
- * shape with their neighbours, and Chinese would need a font of several megabytes. Each line is drawn
+ * shape with their neighbours, and Chinese and Japanese would need fonts of several megabytes. Each line is drawn
  * by resvg with a font cut down to the site's own texts (scripts/build-share-fonts.py).
  */
 import { readFileSync } from 'node:fs';
@@ -12,6 +12,7 @@ import type { Locale } from '@/lib/domains/types';
 
 const FONTS: Partial<Record<Locale, { family: string; file: string }>> = {
   zh: { family: 'Noto Sans SC', file: 'noto-sc' },
+  ja: { family: 'Noto Sans JP', file: 'noto-jp' },
   hi: { family: 'Noto Sans Devanagari', file: 'noto-devanagari' },
   bn: { family: 'Noto Sans Bengali', file: 'noto-bengali' },
   ar: { family: 'Noto Sans Arabic', file: 'noto-arabic' },
@@ -72,6 +73,25 @@ export function textWidth(text: string, { locale, size }: { locale: Locale; size
   return box ? box.x + box.width : 0;
 }
 
+/** Closing marks, small letters and the long vowel sign never start a line; opening brackets never end one */
+const NO_START = /^[、。，．・：；？！）」』】〉》％%)\]!?:;,./ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ]/;
+const NO_END = /[（「『【〈《([]$/;
+
+/** The pieces between which a line may break */
+function breakable(text: string, locale: Locale): string[] {
+  // Chinese breaks anywhere, except inside the Latin words and numbers it holds
+  if (locale === 'zh') return text.match(/[\x21-\x7e]+|\s|[^\x21-\x7e\s]/g) ?? [];
+  if (locale !== 'ja') return text.split(/(?<=\s)/);
+  // Japanese has no spaces: it breaks between words
+  const pieces: string[] = [];
+  for (const { segment } of new Intl.Segmenter('ja', { granularity: 'word' }).segment(text)) {
+    const last = pieces[pieces.length - 1];
+    if (last !== undefined && (NO_START.test(segment) || NO_END.test(last))) pieces[pieces.length - 1] = last + segment;
+    else pieces.push(segment);
+  }
+  return pieces;
+}
+
 /** Sharper than the final size, for the resampling */
 const SCALE = 2;
 
@@ -96,8 +116,7 @@ export function drawText(text: string, { locale, size, bold, color, width = Infi
     INDIC.includes(locale) ? { x: 0, width: indicShapes(line, path(file), size).width } : render(line, 0, 4000, size * 2).innerBBox();
   const measure = (line: string) => box(line)?.width ?? 0;
 
-  // Chinese breaks anywhere, except inside the Latin words and numbers it holds
-  const pieces = locale === 'zh' ? text.match(/[\x21-\x7e]+|\s|[^\x21-\x7e\s]/g) ?? [] : text.split(/(?<=\s)/);
+  const pieces = breakable(text, locale);
   const lines: string[] = [];
   for (const piece of pieces) {
     const last = lines[lines.length - 1];
