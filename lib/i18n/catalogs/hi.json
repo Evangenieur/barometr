@@ -442,5 +442,6 @@
   "Average of {n} figures": "{n} संख्याओं का औसत",
   "Simple average of the chosen scores, for the countries that have them all.": "चुने गए स्कोर का सरल औसत, उन देशों के लिए जिनके पास ये सभी हैं।",
   "Erase the moves of {years}": "{years} की हरकतें मिटाएँ",
+  "Hold: erase everything": "देर तक दबाएँ: सब मिटाएँ",
   "Undo erase": "मिटाना वापस लें"
 }

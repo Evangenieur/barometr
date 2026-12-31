@@ -19,6 +19,7 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   linkCopied:       { fr: 'Lien copié !',            en: 'Link copied!',           es: '¡Enlace copiado!'        },
   recording:        { fr: 'gestes enregistrés pour le lien', en: 'moves recorded for the link', es: 'gestos grabados para el enlace' },
   eraseMoves:       { fr: 'Effacer les gestes de {years}', en: 'Erase the moves of {years}', es: 'Borrar los gestos de {years}' },
+  holdToEraseAll:   { fr: 'Appui long : tout effacer', en: 'Hold: erase everything', es: 'Mantener pulsado: borrar todo' },
   undoErase:        { fr: 'Annuler l’effacement',    en: 'Undo erase',             es: 'Deshacer el borrado'     },
   linkCopiedMoves:  { fr: 'Lien copié, avec vos gestes', en: 'Link copied, with your moves', es: 'Enlace copiado, con tus gestos' },
   about:            { fr: 'À propos',                en: 'About',                  es: 'Acerca de'               },

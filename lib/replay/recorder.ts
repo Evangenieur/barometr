@@ -207,6 +207,8 @@ export class Recorder {
   // ─── Taking something out ──────────────────────────────────────────────────
 
   private undoing: Kept | null = null;
+  /** All of it was erased: with what was set aside for other maps */
+  private undoingCarried: Carried | null = null;
   canUndo = (): boolean => this.undoing !== null;
 
   /** The years the dial stops on */
@@ -220,7 +222,8 @@ export class Recorder {
 
   /** The dial is turned by hand: the recording waits, whole. */
   hold(year: number): void {
-    this.undoing = null;
+    // With nothing left, all of it can still come back until the next gesture
+    if (this.kept) this.undoing = null;
     if (this.isOn) {
       this.clock = null;
       this.year = year;
@@ -321,14 +324,31 @@ export class Recorder {
     const { kept } = this;
     if (!kept?.marks.includes(year) || this.state === 'playing') return null;
     this.undoing = kept;
+    this.undoingCarried = null;
     const left = without(kept.replay, year);
     this.swap(this.keep(left));
     return left;
+  }
+  /** Takes out all of them, those of other maps too: the view as it is becomes the one to start from. false: there was nothing. */
+  clear(nav: NavState): boolean {
+    this.settle();
+    const { kept } = this;
+    if (!kept || this.state === 'playing') return false;
+    const { carried } = this;
+    this.kept = this.carried = null;
+    this.tape = this.blank(this.tape?.first ?? kept.replay.stacks[0]!.year, null, nav, performance.now());
+    this.state = this.tape ? 'paused' : 'idle';
+    this.undoing = kept;
+    this.undoingCarried = carried;
+    this.tell();
+    return true;
   }
   undo(): Replay | null {
     const kept = this.undoing;
     if (!kept || this.state === 'playing') return null;
     this.undoing = null;
+    this.carried ??= this.undoingCarried;
+    this.undoingCarried = null;
     this.swap(kept);
     return kept.replay;
   }
@@ -454,7 +474,7 @@ export class Recorder {
 
   /** The page closes */
   forget(): void {
-    this.tape = this.kept = this.undoing = this.carried = null;
+    this.tape = this.kept = this.undoing = this.carried = this.undoingCarried = null;
     this.isAway = false;
     this.heldYear = null;
     this.isOver = false;

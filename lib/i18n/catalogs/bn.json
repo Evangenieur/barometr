@@ -442,5 +442,6 @@
   "Average of {n} figures": "{n}টি সংখ্যার গড়",
   "Simple average of the chosen scores, for the countries that have them all.": "বাছাই করা স্কোরগুলোর সরল গড়, যেসব দেশের সবগুলো আছে তাদের জন্য।",
   "Erase the moves of {years}": "{years}-এর নড়াচড়া মুছুন",
+  "Hold: erase everything": "চেপে ধরে রাখুন: সব মুছুন",
   "Undo erase": "মোছা বাতিল করুন"
 }

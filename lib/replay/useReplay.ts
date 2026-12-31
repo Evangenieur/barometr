@@ -224,10 +224,18 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     };
   }, [isLed, leave]);
 
-  /** Takes out the keyframe of the year on the dial, or puts it back; the page shows that year without it */
-  const amend = useCallback((what: 'erase' | 'undo') => {
-    const { timeline } = live.current;
+  /** Takes out the keyframe of the year on the dial, or all of them, or puts back what was; the page shows that year without it */
+  const amend = useCallback((what: 'erase' | 'eraseAll' | 'undo') => {
+    const { nav, timeline } = live.current;
     if (!timeline) return;
+    // Asked during a pause of the replay
+    if (isOnRef.current) takeOver();
+    if (what === 'eraseAll') {
+      // Nothing moves on the screen
+      leave();
+      recorder.clear(nav);
+      return;
+    }
     const { year } = timeline.frames[timeline.index]!;
     const left = what === 'erase' ? recorder.erase(year) : recorder.undo();
     if (!left) return;
@@ -238,7 +246,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     const place = placeAt(replay, moment);
     lead(() => place, turnsOf(replay));
     leaveSoon();
-  }, [lead, leaveSoon, showStack]);
+  }, [lead, leave, leaveSoon, showStack, takeOver]);
 
   useEffect(() => {
     if (!replay || !ending || state !== 'on') return;

@@ -442,5 +442,6 @@
   "Average of {n} figures": "Rata-rata dari {n} angka",
   "Simple average of the chosen scores, for the countries that have them all.": "Rata-rata sederhana dari skor yang dipilih, untuk negara yang memiliki semuanya.",
   "Erase the moves of {years}": "Hapus gerakan {years}",
+  "Hold: erase everything": "Tekan lama: hapus semua",
   "Undo erase": "Urungkan penghapusan"
 }

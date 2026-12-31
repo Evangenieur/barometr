@@ -442,5 +442,6 @@
   "Average of {n} figures": "متوسط {n} من الأرقام",
   "Simple average of the chosen scores, for the countries that have them all.": "متوسط بسيط للدرجات المختارة، للبلدان التي تتوفر لديها جميعًا.",
   "Erase the moves of {years}": "مسح حركات {years}",
+  "Hold: erase everything": "ضغطة مطولة: مسح الكل",
   "Undo erase": "التراجع عن المسح"
 }
