@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { MAX_REST_S, yearAt } from '@/lib/clock';
+import { feel } from '@/lib/haptics';
 import { recorder } from '@/lib/replay/recorder';
 import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
@@ -73,12 +74,12 @@ export function PlayButton({ timeline, isRecording, rest, onHalt, onResting, onH
       if (year === frames[frames.length - 1]!.year) { onHint(ui('noRestAtEnd', locale)); return; }
       const before = recorder.rests().some((other) => other.year === year);
       onHalt(year, !isPlaying);
-      navigator.vibrate?.(12);
+      feel('done');
       setHeld(true);
       const show = (seconds: number) => {
         chosen.current = { year, seconds, wasPlaying: isPlaying };
         latest.current.onResting({ year, seconds });
-        if (seconds < MAX_REST_S) timer.current = setTimeout(() => show(seconds + 1), SECOND_MS);
+        if (seconds < MAX_REST_S) timer.current = setTimeout(() => { feel('notch'); show(seconds + 1); }, SECOND_MS);
       };
       show(before ? 0 : 1);
     }, HOLD_MS);

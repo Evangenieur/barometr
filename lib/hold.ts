@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { dip, feel } from '@/lib/haptics';
 
 /** A press that long, without moving */
 const HOLD_MS = 420;
@@ -31,7 +32,7 @@ export function watchHold(target: HTMLElement, onHold: (e: PointerEvent) => bool
     const timer = setTimeout(() => {
       held = null;
       if (!onHold(e)) return;
-      navigator.vibrate?.(12);
+      feel('done');
       swallowClick();
     }, HOLD_MS);
     held = { x: e.clientX, y: e.clientY, timer };
@@ -58,8 +59,9 @@ export function useHoldCountry<T extends HTMLElement>(onHold: (code: string) => 
   useEffect(() => {
     const list = ref.current;
     return list ? watchHold(list, (e) => {
-      const code = (e.target as Element).closest<HTMLElement>('[data-country]')?.dataset.country;
-      if (code) onHoldRef.current(code);
+      const row = (e.target as Element).closest<HTMLElement>('[data-country]');
+      const code = row?.dataset.country;
+      if (code) { dip(row); onHoldRef.current(code); }
       return !!code;
     }) : undefined;
   }, []);

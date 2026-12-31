@@ -72,6 +72,9 @@ const GAP_PX = 6;
 /** A country this close to the edge is not really in view */
 const IN_VIEW_PX = 40;
 const LAYING_MS = 700;
+const BEAT_MS = 420;
+/** Added to the outline at its widest */
+const BEAT_PX = 6;
 /** Width of the tab of a sheet beside the map */
 const TAB_PX = 34;
 
@@ -289,14 +292,29 @@ export function MapLibreMap({
 
   // Outline the selected country
   const selectedRef = useRef<string[]>([]);
+  /** A country joins the others, or leaves them: its outline swells for a moment */
+  const beat = useCallback((map: maplibregl.Map, id: string) => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const start = performance.now();
+    const step = () => {
+      if (mapRef.current !== map) return;
+      const t = Math.min(1, (performance.now() - start) / BEAT_MS);
+      map.setFeatureState({ source: 'countries', id }, { beat: t < 1 ? Math.sin(Math.PI * Math.sqrt(t)) : 0 });
+      if (t < 1) requestAnimationFrame(step);
+    };
+    step();
+  }, []);
   const applySelection = useCallback(() => {
     const map = mapRef.current;
     if (!map || !geojsonLoaded.current) return;
-    for (const id of selectedRef.current) map.setFeatureState({ source: 'countries', id }, { selected: false, tone: 0 });
+    const before = selectedRef.current;
+    for (const id of before) map.setFeatureState({ source: 'countries', id }, { selected: false, tone: 0 });
     selectedRef.current = compared.length > 0 ? compared : selectedCode ? [selectedCode] : [];
     // Each in its colour, the same as on the dial and in the panel
     selectedRef.current.forEach((id, tone) => map.setFeatureState({ source: 'countries', id }, { selected: true, tone }));
-  }, [selectedCode, compared]);
+    const now = selectedRef.current;
+    if (now.some((id) => before.includes(id))) [...before, ...now].filter((id) => !before.includes(id) || !now.includes(id)).forEach((id) => beat(map, id));
+  }, [selectedCode, compared, beat]);
 
   // The map finishes loading after the first render: it then needs the latest versions
   const applyRef = useRef({ applyScores, applySelection });
@@ -555,11 +573,13 @@ export function MapLibreMap({
         layout: { 'line-join': 'round' },
         paint: {
           'line-color': ['match', ['coalesce', ['feature-state', 'tone'], 0], ...COMPARE_COLORS.flatMap((color, tone) => [tone, color]), COMPARE_COLORS[0]] as unknown as maplibregl.ExpressionSpecification,
-          'line-width': [
-            'case',
-            ['boolean', ['feature-state', 'selected'], false], 2.25,
-            ['boolean', ['feature-state', 'hover'], false], 1.25,
-            0,
+          'line-width': ['+',
+            ['case',
+              ['boolean', ['feature-state', 'selected'], false], 2.25,
+              ['boolean', ['feature-state', 'hover'], false], 1.25,
+              0,
+            ],
+            ['*', BEAT_PX, ['coalesce', ['feature-state', 'beat'], 0]],
           ],
         },
       }, firstLabel);

@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { OrientationContext, pointIn } from '@/lib/orientation';
 import { EraseAll } from '@/components/map/EraseButton';
+import { feel } from '@/lib/haptics';
 import { recorder } from '@/lib/replay/recorder';
 import { dialDots } from '@/lib/shareFlight';
 import { cn } from '@/lib/utils/cn';
@@ -442,7 +443,7 @@ export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKey
     const from = closest(recorder.keyframes(), x, GRAB_REACH);
     if (from === null || !drag.current) return;
     grabbed.current = { from, to: from, x };
-    navigator.vibrate?.(12);
+    feel('done');
     const taken = new Set(recorder.keyframes().filter((mark) => mark !== from));
     const free = frames.map((f) => f.year).filter((y) => !taken.has(y));
     let before = performance.now();
@@ -455,7 +456,9 @@ export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKey
       position.current = Math.min(last, Math.max(first, position.current + (push * EDGE_PX_PER_S * (now - before)) / 1000 / spacing(width)));
       before = now;
       // A year without figures, or that has its own keyframe, is passed over
-      held.to = closest(free, held.x, Infinity) ?? held.to;
+      const to = closest(free, held.x, Infinity) ?? held.to;
+      if (to !== held.to) feel('notch');
+      held.to = to;
       draw();
       frameRef.current = requestAnimationFrame(step);
     };
@@ -520,7 +523,7 @@ export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKey
     isByHand.current = true;
     onScrub(position.current, false);
     const next = nearest(position.current);
-    if (next !== held.index) { held.index = next; onSeek(next); }
+    if (next !== held.index) { held.index = next; feel('notch'); onSeek(next); }
   };
   /** Goes to the year under the finger, or the keyframe next to it; false: there is none, or the dial is already there */
   const tap = (e: React.PointerEvent): boolean => {
