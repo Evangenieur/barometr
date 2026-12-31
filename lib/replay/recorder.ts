@@ -3,13 +3,13 @@
  * Everything is kept by year of the dial, not by time: what is done while the dial is paused belongs
  * to the year it stands on, and the replay goes through it without a stop.
  */
-import { decodeReplay, encodeReplay, replayOf } from '@/lib/replay/codec';
-import { joined, marksOf, toKeyframes, without } from '@/lib/replay/edit';
+import { decodeReplay, encodeReplay } from '@/lib/replay/codec';
+import { isStill, joined, marksOf, toKeyframes, without } from '@/lib/replay/edit';
 import { poseAt } from '@/lib/replay/path';
 import type { NavState } from '@/lib/domains/types';
 import type { Clock } from '@/lib/useTimeline';
 import type { FrameSize, Replay, Stack } from '@/lib/replay/codec';
-import type { Pose } from '@/lib/replay/path';
+import type { Key, Pose } from '@/lib/replay/path';
 
 /** Without a move for that long, the map is at rest */
 const STILL_MS = 150;
@@ -42,12 +42,12 @@ interface Tape {
   hasGesture: boolean;
   /** Goes on from keyframes recorded just before */
   isCarried?: boolean;
-  /** The years of those */
-  kept?: number[];
   /** Years that passed while a hand moved the map: a keyframe for each */
   hands: Set<number>;
   /** The recording it goes on from: what it holds for the years to come stays */
   over?: Kept;
+  /** And the moment it goes on from */
+  from?: number;
   yearMs: number;
 }
 
@@ -191,7 +191,7 @@ export class Recorder {
     this.frame ??= seen[seen.length - 1]!.frame;
     this.tape = {
       stacks: new Map(seen.map((stack) => [stack.year, stack])), poses, pauses: new Set(), first, start: keys[0]!, hasGesture: false, isCarried,
-      kept: marks.filter((year) => year <= at), hands: new Set(), over: this.kept,
+      hands: new Set(), over: this.kept, from: at,
       traces: marks.filter((year) => year <= at).map((year) => ({ from: year, to: year })),
       yearMs: clock?.yearMs ?? YEAR_MS,
     };
@@ -311,7 +311,6 @@ export class Recorder {
     tape.poses = [...tape.poses.filter(({ at }) => at <= to), { at: to, now: performance.now(), pose: this.pose }];
     tape.pauses.add(to);
     for (const year of tape.hands) if (year > to) tape.hands.delete(year);
-    if (tape.kept) tape.kept = tape.kept.filter((year) => year <= to);
     tape.traces = tape.traces.filter(({ from }) => from <= to).map(({ from, to: end }) => ({ from, to: Math.min(end, to) }));
     this.put(to, { nav, frame: this.frame });
   }
@@ -374,7 +373,7 @@ export class Recorder {
     if (tape.poses[tape.poses.length - 1]!.at > at) tape.poses = tape.poses.filter((p) => p.at <= at);
     tape.poses.push({ at, now, pose: this.pose });
     // Before the years set off, the visitor chooses where they start from
-    if (at <= tape.first && (!this.clock || (!tape.hasGesture && !tape.kept))) tape.start = this.pose;
+    if (at <= tape.first && (!this.clock || (!tape.hasGesture && !tape.over))) tape.start = this.pose;
     if (!this.clock) tape.pauses.add(this.year);
     const trace = tape.traces[tape.traces.length - 1];
     if (this.isByHand && trace) trace.to = Math.max(trace.to, at);
@@ -420,11 +419,26 @@ export class Recorder {
   }
 
   private keyframed(tape: Tape): Replay {
+    const { first, over } = tape;
     const stacks = [...tape.stacks.values()].sort((a, b) => a.year - b.year);
-    const done = toKeyframes(replayOf({ stacks, positions: eachYear(tape) }), this.years, [...new Set([...tape.kept ?? NONE, ...tape.hands])].sort((a, b) => a - b));
+    const hands = [...tape.hands].sort((a, b) => a - b);
+    const now = Math.ceil(this.yearAt(performance.now()));
+    const passed = eachYear(tape).map((pose, i) => ({ year: first + i, ...pose }));
+    if (!over) return toKeyframes({ stacks, keys: passed }, this.years, hands);
+
+    const { keys } = over.replay;
+    const end = passed[passed.length - 1]!;
+    const isMoved = hands.length > 0 || !isStill(tape.start, keys[0]!) || !isStill(poseAt(keys, end.year), end);
+    // What was there before stays as it is up to the first change
+    const from = [...tape.pauses].map((paused) => keyBefore(keys, spreadFrom(tape, paused)));
+    const since = Math.max(first, Math.min(Math.floor(tape.from ?? first), ...from));
+    const before = [...keys.filter(({ year }) => year < since), { ...poseAt(keys, since), year: since }];
+    before[0] = { ...before[0]!, ...tape.start };
+    const done = toKeyframes({ stacks, keys: [...before, ...passed.filter(({ year }) => year > since)] }, this.years, hands, since);
     // Nothing of what follows is on a year already done
-    const year = Math.max(Math.ceil(this.yearAt(performance.now())), done.keys[done.keys.length - 1]!.year, done.stacks[done.stacks.length - 1]!.year);
-    return tape.over ? joined(done, tape.over.replay, year) : done;
+    const year = Math.max(now, done.keys[done.keys.length - 1]!.year, done.stacks[done.stacks.length - 1]!.year);
+    const whole = joined(done, over.replay, year);
+    return isMoved ? whole : { ...whole, keys };
   }
 
   private yearAt(now: number): number {
@@ -440,7 +454,20 @@ export class Recorder {
   }
 }
 
-function eachYear({ poses, pauses, first, start, hasGesture, yearMs, traces, hands }: Tape): Pose[] {
+/** What was done during a pause takes some time to show: the year it starts from, not further back than what was done before */
+function spreadFrom({ first, hands, traces, yearMs }: Tape, paused: number): number {
+  const before = [...hands, ...traces.map(({ to }) => Math.round(to))].filter((year) => year < paused);
+  return Math.max(first, paused - Math.ceil(PAUSED_MOVE_MS / yearMs), ...before);
+}
+/** That year if the map stands still then, or the last key before, for it not to be left half way */
+function keyBefore(keys: Key[], year: number): number {
+  const next = keys.findIndex((key) => key.year > year);
+  const before = keys[next - 1];
+  return !before || isStill(before, keys[next]!) ? year : before.year;
+}
+
+function eachYear(tape: Tape): Pose[] {
+  const { poses, pauses, first, start, hasGesture } = tape;
   const last = Math.max(hasGesture ? first + 1 : first, Math.ceil(poses[poses.length - 1]!.at));
   const positions: Pose[] = [];
   const mix = (a: Pose, b: Pose, t: number): Pose => ({
@@ -455,10 +482,7 @@ function eachYear({ poses, pauses, first, start, hasGesture, yearMs, traces, han
   }
   positions[0] = start;
   for (const paused of pauses) {
-    const to = paused - first;
-    // Not further back than what was done before
-    const before = Math.max(first, ...[...hands, ...traces.map((trace) => Math.round(trace.to))].filter((year) => year < paused));
-    const from = Math.max(before - first, to - Math.ceil(PAUSED_MOVE_MS / yearMs));
+    const [from, to] = [spreadFrom(tape, paused) - first, paused - first];
     if (to >= positions.length) continue;
     const [a, b] = [positions[from]!, positions[to]!];
     for (let k = from + 1; k < to; k++) positions[k] = mix(a, b, (k - from) / (to - from));

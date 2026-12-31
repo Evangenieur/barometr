@@ -1,22 +1,21 @@
 /**
  * Keyframes: one per year at most, with the view and the place of the map that year. The map stays on one
- * until it leaves for the next. A gesture that lasts has one for each year that passes meanwhile.
+ * until the change that brings it to the next begins: the year before a change is a key too, without being one
+ * to the visitor. A gesture that lasts has one for each year that passes meanwhile.
  */
 import { poseAt, STEP, worldPx } from '@/lib/replay/path';
 import type { NavState } from '@/lib/domains/types';
 import type { Replay, Stack } from '@/lib/replay/codec';
 import type { Key, Pose } from '@/lib/replay/path';
 
-/** What the rounding of a recording leaves between two positions of a map that did not move */
-const NOISE = { px: 6, zoom: 1 / 24, bearing: 1.5 };
-/** Keys, once written, differ by a whole step or not at all */
+/** Too little to be written: keys differ by a whole step or not at all */
 const SAME = { px: STEP.px / 2, zoom: STEP.zoom / 2, bearing: STEP.bearing / 2 };
 /** The map moves by itself to show a country just chosen, or its panel: it is there in the year of the choice */
 const TOGETHER_YEARS = 2;
 
-const isStill = (a: Pose, b: Pose, within = SAME) =>
-  Math.hypot(a.x - b.x, a.y - b.y) * worldPx(b.zoom) <= within.px
-  && Math.abs(a.zoom - b.zoom) <= within.zoom && Math.abs(a.bearing - b.bearing) <= within.bearing;
+export const isStill = (a: Pose, b: Pose) =>
+  Math.hypot(a.x - b.x, a.y - b.y) * worldPx(b.zoom) <= SAME.px
+  && Math.abs(a.zoom - b.zoom) <= SAME.zoom && Math.abs(a.bearing - b.bearing) <= SAME.bearing;
 
 /** The same thing on the screen, whatever the year */
 export const showsSame = (a: NavState, b: NavState): boolean =>
@@ -37,8 +36,8 @@ interface Arrival { year: number; leaves: number; pose: Pose }
 /** `stays`: the years to stop at on the way, in order */
 function arrivalsOf(keys: Key[], stays: number[]): Arrival[] {
   const arrivals: Arrival[] = [];
-  // Slow as it may be, a gesture is not noise
-  const rests = (a: Key, b: Key) => isStill(a, b, stays.some((year) => year > a.year && year <= b.year) ? SAME : NOISE);
+  // Slow as it may be, a gesture is not a rest: what it adds up to counts
+  const rests = (a: Key, b: Key) => isStill(a, b) && !stays.some((year) => year > a.year && year <= b.year);
   for (let i = 1; i < keys.length; i++) {
     if (rests(keys[i - 1]!, keys[i]!)) continue;
     let leaves = keys[i - 1]!.year;
@@ -46,9 +45,12 @@ function arrivalsOf(keys: Key[], stays: number[]): Arrival[] {
     while (i + 1 < keys.length && !rests(keys[i]!, keys[i + 1]!)) i++;
     const to = keys[i]!.year;
     for (const year of [...stays.filter((k) => k > leaves && k < to), to]) {
-      const { x, y, zoom, bearing } = poseAt(keys, year);
-      const pose = { x, y, zoom, bearing };
-      if (year < to && isStill(before, pose)) continue;
+      const pose = poseAt(keys, year);
+      if (isStill(before, pose)) {
+        // Held still meanwhile: it leaves later
+        if (before === keys[i - 1] || arrivals.length > 0) leaves = year;
+        continue;
+      }
       arrivals.push({ year, leaves, pose });
       leaves = year;
       before = pose;
@@ -57,8 +59,9 @@ function arrivalsOf(keys: Key[], stays: number[]): Arrival[] {
   return arrivals;
 }
 
-/** `years`: those the dial stops on, to be able to go to each keyframe; null when any will do. `kept`: those to stop at on the way. */
-export function toKeyframes({ stacks, keys }: Replay, years: number[] | null, kept: number[] = []): Replay {
+/** `years`: those the dial stops on, to be able to go to each keyframe; null when any will do. `kept`: those to stop at on the way.
+    `since`: the keys up to that year are keyframes already. */
+export function toKeyframes({ stacks, keys }: Replay, years: number[] | null, kept: number[] = [], since = stacks[0]!.year): Replay {
   const first = stacks[0]!;
   const stops = years?.filter((year) => year > first.year);
   const near = (year: number) => (!stops?.length ? Math.max(year, first.year + 1)
@@ -71,12 +74,12 @@ export function toKeyframes({ stacks, keys }: Replay, years: number[] | null, ke
     byYear.set(year, { ...stack, year, nav: { ...stack.nav, year } });
   }
 
-  const start: Key = { ...keys[0]!, year: first.year };
-  const placed: Key[] = [start];
+  const placed: Key[] = keys.filter(({ year }) => year <= since);
+  if (placed.length === 0) placed.push({ ...keys[0]!, year: first.year });
   const byStop = new Map<number, Arrival>();
   // A choice is a stop of its own, even on the way
   const stays = [...new Set([...kept, ...choices.map(({ year }) => year)])].sort((a, b) => a - b);
-  for (const arrival of arrivalsOf(keys, stays)) {
+  for (const arrival of arrivalsOf(keys.filter(({ year }) => year >= since), stays)) {
     const choice = kept.includes(arrival.year) ? undefined : choices.find(({ year }) =>
       arrival.year === year - 1 || (arrival.year > year && arrival.year <= year + TOGETHER_YEARS && arrival.leaves >= year - 1));
     const year = near(choice ? choice.year : arrival.year);
@@ -85,6 +88,7 @@ export function toKeyframes({ stacks, keys }: Replay, years: number[] | null, ke
   }
   for (const { year, leaves, pose } of [...byStop.values()].sort((a, b) => a.year - b.year)) {
     const before = placed[placed.length - 1]!;
+    if (year <= before.year) continue;
     if (leaves > before.year) placed.push({ ...before, year: leaves });
     placed.push({ ...pose, year });
   }

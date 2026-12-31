@@ -50,11 +50,13 @@ function between(keys: Key[], i: number, year: number): Pose {
   return pose;
 }
 
+const poseOf = ({ x, y, zoom, bearing }: Pose): Pose => ({ x, y, zoom, bearing });
+
 /** Where the map is at that moment, most often between two years */
 export function poseAt(keys: Key[], year: number): Pose {
   const last = keys.length - 1;
-  if (year <= keys[0]!.year) return keys[0]!;
-  if (year >= keys[last]!.year) return keys[last]!;
+  if (year <= keys[0]!.year) return poseOf(keys[0]!);
+  if (year >= keys[last]!.year) return poseOf(keys[last]!);
   let [low, high] = [0, last];
   while (high - low > 1) {
     const middle = (low + high) >> 1;
@@ -79,40 +81,4 @@ export function rounded(key: Key, before: Pose): { key: Key; steps: { x: number;
     key: { year: key.year, zoom, x: before.x + steps.x * unit, y: before.y + steps.y * unit, bearing: before.bearing + steps.bearing * STEP.bearing },
     steps,
   };
-}
-
-/** How far apart two positions put the countries on a screen of this size (its half diagonal), in px */
-function distance(a: Pose, b: Pose, reach: number): number {
-  return Math.hypot(a.x - b.x, a.y - b.y) * worldPx(b.zoom)
-    + Math.abs(a.zoom - b.zoom) * Math.LN2 * reach
-    + Math.abs(a.bearing - b.bearing) * (Math.PI / 180) * reach;
-}
-
-/** One position per year from `first`, in; the fewest keys that stay within `tolerance` px, out */
-export function pickKeys(positions: Pose[], first: number, reach: number, tolerance: number): Key[] {
-  const last = positions.length - 1;
-  const keyOf = (i: number): Key => ({ year: first + i, ...positions[i]! });
-  // A map that never moves needs one key
-  if (last === 0 || positions.every((p) => distance(p, positions[0]!, reach) <= tolerance / 2)) return [keyOf(0)];
-  const keys = [keyOf(0), keyOf(last)];
-
-  /** The worst year of each stretch; a new key only changes the curve around it */
-  const worst = (i: number): { year: number; error: number } => {
-    let found = { year: -1, error: 0 };
-    for (let year = keys[i]!.year + 1; year < keys[i + 1]!.year; year++) {
-      const error = distance(between(keys, i, year), positions[year - first]!, reach);
-      if (error > found.error) found = { year, error };
-    }
-    return found;
-  };
-  const errors = [worst(0)];
-  for (;;) {
-    let at = 0;
-    errors.forEach((e, i) => { if (e.error > errors[at]!.error) at = i; });
-    const { year, error } = errors[at]!;
-    if (error <= tolerance) return keys;
-    keys.splice(at + 1, 0, keyOf(year - first));
-    errors.splice(at + 1, 0, { year: -1, error: 0 });
-    for (let i = Math.max(0, at - 1); i <= Math.min(errors.length - 1, at + 2); i++) errors[i] = worst(i);
-  }
 }

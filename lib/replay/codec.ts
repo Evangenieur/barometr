@@ -6,14 +6,12 @@
 import { getAllDomains } from '@/lib/domains/registry';
 import { MARK_SEPARATOR } from '@/lib/marks';
 import { BitReader, BitWriter } from '@/lib/replay/bits';
-import { pickKeys, rounded, STEP, worldPx } from '@/lib/replay/path';
+import { rounded, STEP, worldPx } from '@/lib/replay/path';
 import type { NavState } from '@/lib/domains/types';
 import type { Key, Pose } from '@/lib/replay/path';
 
 const VERSION = 1;
 const PARAM = 'r=';
-/** Part of the screen's half diagonal by which the replayed map can stray */
-const TOLERANCE = 0.014;
 
 /** Room left to the map by the sheet, the year and the legend, in px */
 export interface FrameSize { width: number; height: number }
@@ -26,16 +24,6 @@ export interface Replay {
   stacks: Stack[];
   keys: Key[];
 }
-/** As recorded: one position per year, from the year of the first stack */
-export interface Recorded { stacks: Stack[]; positions: Pose[] }
-
-const reachOf = ({ frame }: Stack) => Math.hypot(frame.width, frame.height) / 2;
-/** The fewest positions that follow what was recorded */
-export function replayOf({ stacks, positions }: Recorded): Replay {
-  const reach = reachOf(stacks[0]!);
-  return { stacks, keys: pickKeys(positions, stacks[0]!.year, reach, TOLERANCE * reach) };
-}
-
 // ─── Names ───────────────────────────────────────────────────────────────────
 
 const HASH_BITS = 16;
