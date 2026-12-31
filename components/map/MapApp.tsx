@@ -18,10 +18,11 @@ import { circlesRank, markOfView } from '@/lib/marks';
 import { mixesGlobal } from '@/lib/mix';
 import { linkRanking, shownRanking } from '@/lib/linkFavorites';
 import { currentScroll, FOLLOW } from '@/lib/panelScroll';
+import { mapColor } from '@/lib/scoring';
 import { rankScore } from '@/lib/standing';
 import { MapNote } from '@/components/map/MapNote';
 import { MapTimeline, MapYear } from '@/components/map/MapTimeline';
-import { TOP_STRIP } from '@/components/map/YearDial';
+import { CURVE_ROOM, NO_CURVE_ROOM, TOP_STRIP } from '@/components/map/YearDial';
 import {
   computeScoreMap,
   computeRawValueMap,
@@ -36,6 +37,7 @@ import { OutlookYearFilter } from '@/components/ui/OutlookYearFilter';
 import { getDomain } from '@/lib/domains/registry';
 import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
 import { getCurrentYears, getSeriesInfo, GLOBAL_PAST, loadArchive, pastShareOfMix } from '@/lib/history';
+import { curveOf } from '@/lib/curve';
 import { MotionContext } from '@/lib/motion';
 import { viewOf } from '@/lib/replay/carry';
 import { recorder } from '@/lib/replay/recorder';
@@ -321,6 +323,28 @@ function MapAppInner() {
   const [writingFor, setWritingFor] = useState<HistoryFrame | null>(null);
   const dialFrame = timeline?.frames[timeline.index] ?? null;
   if (writingFor && (writingFor !== dialFrame || timeline?.isPlaying)) setWritingFor(null);
+  // A circled rank: the map takes the colour of each country's rank
+  const isRankMap = nav.countryCode !== null && circlesRank(nav.marks, nav.showsValues, markOfView(nav.domainId, nav.indicatorId));
+  const isNeutralMap = activeIndicator?.neutral === true;
+  // The graduations of the dial rise to the figures of the selected country
+  const dialFrames = timeline?.frames;
+  const curve = useMemo(() => {
+    const isLatestApart = nav.indicatorId === null && (nav.domainId === null || mixesGlobal(nav.domainId) || pastShareOfMix(nav.domainId) !== null);
+    const code = nav.countryCode;
+    if (!dialFrames || code === null) return null;
+    return curveOf(dialFrames, code, {
+      isIndicator: nav.indicatorId !== null,
+      isLatestApart,
+      // As on the map: that of its rank once one is circled
+      colorOf: (frame) => {
+        const past = frame === dialFrames[dialFrames.length - 1] ? undefined : frame;
+        const rank = isRankMap ? rankScore(getCountryRank(code, nav.domainId, nav.indicatorId, past)) : null;
+        return mapColor(rank ?? frame.scores[code] ?? -1, isNeutralMap);
+      },
+    });
+  }, [dialFrames, nav.countryCode, nav.domainId, nav.indicatorId, isRankMap, isNeutralMap]);
+  // Its place stays while the years of another map download: the year would jump up, then down again
+  const hasCurveRoom = curve !== null || (nav.countryCode !== null && historyStatus === 'loading');
   const latestFrame = timeline?.frames[timeline.frames.length - 1];
   const pastFrame = timeline && timeline.mapFrame !== latestFrame ? timeline.mapFrame : null;
   // The panels follow the dial without holding back the map: a slow phone skips some of their years.
@@ -359,8 +383,6 @@ function MapAppInner() {
   /** For the country under the pointer */
   const rankOf = (code: string) => getCountryRank(code, nav.domainId, nav.indicatorId, pastFrame ?? undefined);
 
-  // A circled rank: the map takes the colour of each country's rank
-  const isRankMap = nav.countryCode !== null && circlesRank(nav.marks, nav.showsValues, markOfView(nav.domainId, nav.indicatorId));
   const shownScores = pastFrame?.scores ?? scoreMap;
   const rankMap = useMemo(() => {
     if (!isRankMap) return null;
@@ -686,7 +708,7 @@ function MapAppInner() {
         </div>
 
         {/* Map container */}
-        <div className={cn('flex-1 min-w-0 relative', quarter === 0 && 'overflow-x-clip')}>
+        <div className={cn('flex-1 min-w-0 relative', hasCurveRoom ? CURVE_ROOM : NO_CURVE_ROOM, quarter === 0 && 'overflow-x-clip')}>
           <MapLibreMap
             scoreMap={shownScores}
             colorMap={rankMap?.colors ?? shownScores}
@@ -717,7 +739,7 @@ function MapAppInner() {
           <div ref={mapTopRef} data-turns className={cn('map-overlay map-overlay-top low:transition-[left,right] low:duration-[420ms]', rightPanel === 'stats' && yearFilter && 'lg:hidden')}
             // Between the logo and the panel beside the map
             style={isLow ? { [localeInfo(locale).dir === 'rtl' ? 'left' : 'right']: isBeside ? SIDE_SHEET : '0px' } : undefined}>
-            {dial && <MapTimeline timeline={dial} onAmend={replay.amend} onShift={replay.shift} onHalt={replay.halt} onScrub={replay.scrub} isWriting={writingFor !== null} onWriting={(is) => setWritingFor(is ? dialFrame : null)} reducedMotion={reducedMotion} note={basisNote(!dial.isLatest)} locale={locale} />}
+            {dial && <MapTimeline timeline={dial} curve={curve} onAmend={replay.amend} onShift={replay.shift} onHalt={replay.halt} onScrub={replay.scrub} isWriting={writingFor !== null} onWriting={(is) => setWritingFor(is ? dialFrame : null)} reducedMotion={reducedMotion} note={basisNote(!dial.isLatest)} locale={locale} />}
             {!timeline && <div className={TOP_STRIP} />}
             {/* The year never leaves its place, whether or not there are others to turn to */}
             {!timeline && outlookYear === null && currentYears && <MapYear status={historyStatus} years={currentYears} onRetry={retry} locale={locale} />}
