@@ -2,30 +2,12 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
-import { BD, BR, CN, ES, FR, GB, ID, IN, PK } from 'country-flag-icons/react/3x2';
-import type { Locale } from '@/lib/domains/types';
 import { useNavigation } from '@/lib/context/NavigationContext';
-import { ARAB_LEAGUE_FLAG } from '@/lib/i18n/arab-league-flag';
 import { LOCALES, localeInfo } from '@/lib/i18n/locales';
 import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
 
-/** A language has no flag of its own: the country whose variant the site writes, or the one with most speakers */
-const FLAGS: Record<Exclude<Locale, 'ar'>, typeof FR> = {
-  fr: FR, en: GB, es: ES, pt: BR, id: ID, zh: CN, hi: IN, bn: BD, ur: PK,
-};
-
-function LanguageFlag({ locale }: { locale: Locale }) {
-  const className = 'block w-[21px] h-[14px] rounded-[2px] ring-1 ring-white/15 flex-shrink-0';
-  if (locale === 'ar') {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={ARAB_LEAGUE_FLAG} alt="" className={className} />;
-  }
-  const Icon = FLAGS[locale];
-  return <Icon className={className} aria-hidden="true" />;
-}
-
-/** The current flag, which opens the list of languages over the map */
+/** The code of the current language, which opens the list of languages over the map */
 export function LanguageMenu({ className }: { className?: string }) {
   const { locale, setLocale } = useNavigation();
   const [isOpen, setOpen] = useState(false);
@@ -90,7 +72,7 @@ export function LanguageMenu({ className }: { className?: string }) {
         title={label}
         className={cn(className, isOpen && 'bg-white/10')}
       >
-        <LanguageFlag locale={locale} />
+        <span className="text-xs font-medium uppercase" aria-hidden="true">{locale}</span>
       </button>
 
       {isOpen && (
@@ -102,7 +84,7 @@ export function LanguageMenu({ className }: { className?: string }) {
             id={id}
             role="menu"
             aria-label={ui('language', locale)}
-            className="language-menu absolute top-full end-0 mt-1 w-[204px] p-1 overflow-y-auto rounded-xl shadow-md"
+            className="language-menu absolute top-full end-0 mt-1 w-[184px] p-1 overflow-y-auto rounded-xl shadow-md"
           >
             {LOCALES.map(({ id: code, name, dir }) => {
               const isCurrent = code === locale;
@@ -122,7 +104,6 @@ export function LanguageMenu({ className }: { className?: string }) {
                     isCurrent ? 'text-text-primary font-medium' : 'text-text-secondary hover:text-text-primary focus-visible:text-text-primary'
                   )}
                 >
-                  <LanguageFlag locale={code} />
                   <span className="flex-1 min-w-0 truncate leading-[1.7]">
                     <bdi lang={code} dir={dir}>{name}</bdi>
                   </span>
