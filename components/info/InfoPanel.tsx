@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronLeft, X } from 'lucide-react';
 import { ContributionSection, DomainsSection, MethodSection, SourcesSection } from '@/components/about/AboutSections';
 import { InfoAbout } from '@/components/info/InfoAbout';
+import { InfoFilm } from '@/components/info/InfoFilm';
 import { InfoHow } from '@/components/info/InfoHow';
 import { InfoMap } from '@/components/info/InfoMap';
 import { InfoMore } from '@/components/info/InfoMore';
@@ -19,7 +20,7 @@ import type { Locale } from '@/lib/domains/types';
 type InfoTab = (typeof INFO_TABS)[number];
 
 /** Under the second tab, which is about the site rather than the map in view */
-const PARTS = ['tabAbout', 'tabHow', 'tabMore'] as const satisfies readonly InfoTab[];
+const PARTS = ['tabAbout', 'tabHow', 'tabFilm', 'tabMore'] as const satisfies readonly InfoTab[];
 
 const mainTab = (isOpen: boolean, className: string) => cn(
   'min-h-[36px] px-2 pb-1.5 pt-0.5 text-md leading-tight transition-colors',
@@ -206,6 +207,7 @@ export default function InfoPanel({ view, domainId, indicatorId, countryCode, on
           {!page && tab === 'tabMap' && <InfoMap domainId={domainId} indicatorId={indicatorId} onDomainSelect={onDomainSelect} onIndicatorSelect={onIndicatorSelect} locale={locale} />}
           {!page && tab === 'tabAbout' && <InfoAbout locale={locale} />}
           {!page && tab === 'tabHow' && <InfoHow domainId={domainId} indicatorId={indicatorId} countryCode={countryCode} locale={locale} />}
+          {!page && tab === 'tabFilm' && <InfoFilm locale={locale} />}
           {!page && tab === 'tabMore' && <InfoMore view={view} onOpen={openPage} locale={locale} />}
         </div>
       </div>
