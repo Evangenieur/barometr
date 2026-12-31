@@ -40,10 +40,12 @@ import { recorder } from '@/lib/replay/recorder';
 import { useRecorder } from '@/lib/replay/useRecorder';
 import { useReplay } from '@/lib/replay/useReplay';
 import { useInstalledApp } from '@/lib/useInstalledApp';
+import { useShareMenu } from '@/lib/video/menu';
 import { useTimeline } from '@/lib/useTimeline';
 import type { OutlookYear } from '@/lib/outlook';
 import { Info, Trophy } from 'lucide-react';
 import { Flag } from '@/components/ui/Flag';
+import { ShareMenu } from '@/components/ui/ShareMenu';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { cn } from '@/lib/utils/cn';
 import { countryName } from '@/lib/utils/countries';
@@ -274,7 +276,8 @@ function MapAppInner() {
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
-  const isCovered = isMobileSidebarOpen || !isMapReady || !isDetailReady;
+  const shareMenu = useShareMenu();
+  const isCovered = shareMenu !== null || isMobileSidebarOpen || !isMapReady || !isDetailReady;
   // Past years: played when a map opens, once it is drawn and the menu no longer covers it
   const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isCovered, { year: nav.year, setYear },
     left && left.year !== null ? { view: `${left.nav.domainId ?? ''}/${left.nav.indicatorId ?? ''}`, year: left.year, isPlaying: left.isPlaying } : null,
@@ -790,6 +793,7 @@ function MapAppInner() {
           </>
         )}
       </div>
+      {shareMenu && <ShareMenu onLink={shareMenu} locale={locale} />}
     </div>
     </div>
     </OrientationContext.Provider>

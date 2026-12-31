@@ -5,6 +5,7 @@ import { recordingIn, writeLinkRanking } from '@/lib/linkFavorites';
 import { decodeReplay } from '@/lib/replay/codec';
 import { recorder } from '@/lib/replay/recorder';
 import { flyToShare } from '@/lib/shareFlight';
+import { offersVideo, openShareMenu } from '@/lib/video/menu';
 import { CARD_PARAM, writeCard } from '@/lib/share-params';
 
 const LABEL_MS = 1600;
@@ -20,7 +21,7 @@ export function useShareLink() {
   const isBusy = useRef(false);
 
   /** `button`: where the dots of the keyframes go */
-  const share = useCallback(async (button: Element) => {
+  const shareLink = useCallback(async (button: Element) => {
     if (isBusy.current) return;
     const address = new URL(window.location.href);
     // Without one, the address keeps the replay it came with
@@ -63,6 +64,11 @@ export function useShareLink() {
       // Clipboard blocked: the address bar still holds the link
     }
   }, []);
+
+  const share = useCallback(async (button: Element) => {
+    if (offersVideo()) openShareMenu(() => { void shareLink(button); });
+    else await shareLink(button);
+  }, [shareLink]);
 
   const dismiss = useCallback(() => setIsCopied(false), []);
   return { share, isCopied, message, isSending, dismiss };

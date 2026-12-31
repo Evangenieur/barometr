@@ -13,12 +13,9 @@ interface MapLegendProps {
   locale: Locale;
 }
 
-/**
- * The colour always encodes the score, worst on the left. For an indicator, the ticks are the raw
- * values that earn 25, 50, 75 and 100 points, so they decrease when a lower value is better.
- */
-export function MapLegend({ title, indicator, ranked, locale }: MapLegendProps) {
-  const ticks: Array<{ at: number; label: string }> = ranked !== null
+/** Along the scale, in % */
+export function legendTicks(indicator: IndicatorDefinition | undefined, ranked: number | null, locale: Locale): Array<{ at: number; label: string }> {
+  return ranked !== null
     ? [0, 25, 50, 75, 100].map((at) => ({ at, label: String(Math.round(ranked - ((ranked - 1) * at) / 100)) }))
     : indicator
     ? (() => {
@@ -32,6 +29,14 @@ export function MapLegend({ title, indicator, ranked, locale }: MapLegendProps) 
         ];
       })()
     : [0, 20, 40, 60, 80, 100].map((v) => ({ at: v, label: String(v) }));
+}
+
+/**
+ * The colour always encodes the score, worst on the left. For an indicator, the ticks are the raw
+ * values that earn 25, 50, 75 and 100 points, so they decrease when a lower value is better.
+ */
+export function MapLegend({ title, indicator, ranked, locale }: MapLegendProps) {
+  const ticks = legendTicks(indicator, ranked, locale);
 
   const unit = ranked !== null ? ui('rank', locale) : indicator ? t(indicator.unitLabel, locale) : ui('score100', locale);
   const worst = t(WEATHER_CONFIG[BANDS[0]!.band].label, locale);
