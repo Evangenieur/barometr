@@ -5,6 +5,7 @@ import { openingView } from '@/lib/mapView';
 import { addressReplay, holdAddress, isAddressHeld } from '@/lib/replay/address';
 import { loadCatalog } from '@/lib/i18n/catalog';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
+import { keepLocale, keptLocale } from '@/lib/installed';
 import { ensureMix } from '@/lib/mix';
 import { isSameNav, navSearch, readNav, recallMap } from '@/lib/mapMemory';
 import { ui } from '@/lib/utils/i18n';
@@ -79,7 +80,7 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     const read = () => {
       const left = isAbout() ? recallMap()?.nav : readNav(window.location.search);
       if (left) setNav(left);
-      return setLocale(readLocale(new URLSearchParams(window.location.search).get('lang')) ?? 'fr');
+      return setLocale(readLocale(new URLSearchParams(window.location.search).get('lang')) ?? keptLocale() ?? 'fr');
     };
     openingView();
     const opened = read();
@@ -100,7 +101,9 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     const { tag, dir } = localeInfo(locale);
     document.documentElement.lang = tag.split('-u-')[0]!;
     document.documentElement.dir = dir;
-    if (isReady) document.title = ui('siteTitle', locale);
+    if (!isReady) return;
+    document.title = ui('siteTitle', locale);
+    keepLocale(locale);
   }, [locale, isReady]);
 
   // Sync state → URL
