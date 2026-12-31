@@ -95,6 +95,8 @@
   "including {n} on an earlier figure": "এর মধ্যে {n}টি দেশের তথ্য আগের বছরের",
   "{rank} of {total} countries": "{total}টি দেশের মধ্যে {rank}",
   "{rank} of {total} countries ranked": "ক্রমতালিকার {total}টি দেশের মধ্যে {rank}",
+  "equal scores settled by: {name}": "সমান স্কোরে ক্রম নির্ধারণ করে: {name}",
+  "tied": "যৌথ",
   "of {total} countries": "/ {total}টি দেশ",
   "Data {years}": "তথ্য {years}",
   "no figure in {year}": "{year} সালের তথ্য নেই",

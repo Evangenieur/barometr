@@ -95,6 +95,8 @@
   "including {n} on an earlier figure": "其中 {n} 个国家使用较早数据",
   "{rank} of {total} countries": "{total} 个国家中第 {rank} 名",
   "{rank} of {total} countries ranked": "{total} 个参与排名的国家中第 {rank} 名",
+  "equal scores settled by: {name}": "同分时按此指标排序：{name}",
+  "tied": "并列",
   "of {total} countries": "/ {total} 个国家",
   "Data {years}": "数据 {years}",
   "no figure in {year}": "{year} 年无数据",

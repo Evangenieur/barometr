@@ -5,6 +5,7 @@ import { ImageResponse } from 'next/og';
 import * as flags from 'country-flag-icons/string/3x2';
 import shareMap from '@/lib/data/share-map.json';
 import { BANDS, BAND_COLORS, MAP_COLOR_STOPS, MAP_GRADIENT_CSS, WEATHER_CONFIG, getScoreColor, getWeatherBand } from '@/lib/scoring';
+import { isTied } from '@/lib/standing';
 import { loadCatalog } from '@/lib/i18n/catalog';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
 import { circlePath } from '@/lib/marks';
@@ -201,7 +202,8 @@ function CircledRows({ figures, isPacked, view }: { figures: CircledFigure[]; is
         return (
           <div key={id} style={{ ...row, alignItems: 'center', justifyContent: 'space-between', width: 620, height }}>
             <Text locale={locale} size={fit(label, [[24, isRoomy ? 32 : 28]], isRoomy ? 28 : 24)} weight={600} color={COLORS.secondary} lineHeight={1.15} width={250}>{label}</Text>
-            <div style={{ display: 'flex', ...after(28) }}>
+            <div style={{ ...row, alignItems: 'center', ...after(28) }}>
+              {isRank && isTied(figure) && <div style={{ display: 'flex', ...after(44) }}><Text locale={locale} size={24} color={COLORS.muted}>{ui('tied', locale)}</Text></div>}
               <Circled id={id} width={width} height={size * 1.05} scale={isRoomy ? 2 : 1.5}>
                 {isRank ? (
                   <div style={{ display: 'flex', alignItems: 'flex-end' }}>
@@ -263,7 +265,8 @@ function CountryCard({ view, country }: { view: ShareView; country: NonNullable<
                 ? <Circled id="rank" width={rankWidth(country.rank, rankSize, locale)} height={rankSize} scale={rankSize / 44}>{ordinal}</Circled>
                 : ordinal}
             </div>
-            <div style={{ display: 'flex', marginBottom: rankSize / 10 }}>
+            <div style={{ ...column, marginBottom: rankSize / 10 }}>
+              {country.isTied && <Text {...text} size={28} color={COLORS.muted}>{ui('tied', locale)}</Text>}
               <Text {...text} size={36} color={COLORS.secondary}>{ui('outOf', locale, { total: view.total })}</Text>
             </div>
           </div>

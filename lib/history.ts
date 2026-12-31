@@ -10,7 +10,7 @@
  * the two are never presented as one series.
  */
 import historyIndex from '@/lib/data/history-index.json';
-import { AGGREGATE_DATA, getCountryRank } from '@/lib/aggregate';
+import { AGGREGATE_DATA, getCountryRank, getSoleIndicator } from '@/lib/aggregate';
 import { computeScore } from '@/lib/scoring';
 import { getAllDomains, getDomain, getDomainForIndicator } from '@/lib/domains/registry';
 import { averageOfAll, getMix } from '@/lib/mix';
@@ -40,6 +40,7 @@ export interface HistoryFrame {
   year: number;
   /** Every country of the site, -1 without data */
   scores: Record<string, number>;
+  /** Of the indicator shown, or of the only one behind the domain shown; empty otherwise */
   rawValues: Record<string, number>;
   /** Year of each raw value, when the map shows an indicator */
   valueYears: Record<string, number>;
@@ -307,6 +308,7 @@ function pastDomainFrame(domainId: string, seriesOf: (id: string) => SeriesFile,
     return frame;
   }
   const indicators = scoredIndicators(domainId);
+  const sole = getSoleIndicator(domainId);
   for (const { geoCode, rawValues, domainScores } of AGGREGATE_DATA) {
     if (domainScores[domainId] === undefined) continue;
     let total = 0;
@@ -317,6 +319,7 @@ function pastDomainFrame(domainId: string, seriesOf: (id: string) => SeriesFile,
       // Past the last edition of a series, its latest figures stand, as on the current map
       const found = valueAt(seriesOf(indicator.id), geoCode, Math.min(year, to), hold);
       if (!found) return false;
+      if (indicator === sole) frame.rawValues[geoCode] = found.value;
       total += computeScore(found.value, indicator) * indicator.weight;
       weight += indicator.weight;
       return true;
@@ -330,10 +333,12 @@ function pastDomainFrame(domainId: string, seriesOf: (id: string) => SeriesFile,
 
 function currentDomainFrame(domainId: string, year: number): HistoryFrame {
   const frame = emptyFrame(year);
-  for (const { geoCode, domainScores } of AGGREGATE_DATA) {
+  const sole = getSoleIndicator(domainId);
+  for (const { geoCode, domainScores, rawValues } of AGGREGATE_DATA) {
     const score = domainScores[domainId];
     if (score === undefined) continue;
     frame.scores[geoCode] = score;
+    if (sole) frame.rawValues[geoCode] = rawValues[sole.id]!;
     frame.countries++;
   }
   return frame;

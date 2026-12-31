@@ -6,9 +6,10 @@ import { getAllDomains } from '@/lib/domains/registry';
 import { infoText } from '@/lib/info/infoText';
 import { publisherOf } from '@/lib/info/notes';
 import { getScoreColor } from '@/lib/scoring';
+import { isTied } from '@/lib/standing';
 import { countryName } from '@/lib/utils/countries';
 import { formatPeriod, formatValue } from '@/lib/utils/format';
-import { t } from '@/lib/utils/i18n';
+import { t, ui } from '@/lib/utils/i18n';
 import type { ReactNode } from 'react';
 import type { CountryAggregate, DomainModule, IndicatorDefinition, Locale } from '@/lib/domains/types';
 
@@ -119,7 +120,7 @@ export function InfoHow({ domainId, indicatorId, countryCode, locale }: InfoHowP
           </div>
           <p className="mt-1.5 text-sm text-text-secondary flex flex-wrap items-baseline gap-x-2">
             {outOf100(country.globalScore)}
-            {rank && <span><RankText rank={rank.rank} total={rank.total} label="rankOfRanked" locale={locale} /></span>}
+            {rank && <span><RankText rank={rank.rank} total={rank.total} label="rankOfRanked" locale={locale} />{isTied(rank) && ` · ${ui('tied', locale)}`}</span>}
           </p>
         </Step>
       </ol>

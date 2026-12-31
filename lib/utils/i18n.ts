@@ -121,6 +121,8 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   nOlderFigures:    { fr: 'dont {n} sur une valeur antérieure', en: 'including {n} on an earlier figure', es: 'incluidos {n} con un valor anterior' },
   rankOf:           { fr: '{rank} sur {total} pays', en: '{rank} of {total} countries', es: '{rank} de {total} países' },
   rankOfRanked:     { fr: '{rank} sur {total} pays classés', en: '{rank} of {total} countries ranked', es: '{rank} de {total} países clasificados' },
+  settledBy:        { fr: 'à score égal, départagés par : {name}', en: 'equal scores settled by: {name}', es: 'a igual puntuación, desempate por: {name}' },
+  tied:             { fr: 'ex æquo',                 en: 'tied',                   es: 'empate'                  },
   outOf:            { fr: 'sur {total} pays',        en: 'of {total} countries',   es: 'de {total} países'       },
   dataYears:        { fr: 'Données {years}',         en: 'Data {years}',           es: 'Datos {years}'           },
   noFigureIn:       { fr: 'pas de chiffre en {year}', en: 'no figure in {year}',   es: 'sin dato en {year}'      },

@@ -95,6 +95,8 @@
   "including {n} on an earlier figure": "عدد البلدان برقم أقدم: {n}",
   "{rank} of {total} countries": "المرتبة {rank} من أصل {total}",
   "{rank} of {total} countries ranked": "المرتبة {rank} من أصل {total} بين البلدان المصنفة",
+  "equal scores settled by: {name}": "عند تساوي النتيجة يُحسم الترتيب حسب: {name}",
+  "tied": "مكرر",
   "of {total} countries": "من أصل {total}",
   "Data {years}": "بيانات {years}",
   "no figure in {year}": "لا يوجد رقم لسنة {year}",

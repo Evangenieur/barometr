@@ -20,6 +20,8 @@ import { ensureMix, markMember } from '@/lib/mix';
 import { CARD_PARAM, readCard } from '@/lib/share-params';
 import { readSeries } from '@/lib/series-reader';
 import { WEATHER_CONFIG, getWeatherBand } from '@/lib/scoring';
+import { isTied } from '@/lib/standing';
+import type { Position } from '@/lib/standing';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
 import { countryName } from '@/lib/utils/countries';
 import { formatPeriod, formatValue, ordinalSuffix } from '@/lib/utils/format';
@@ -33,7 +35,7 @@ export interface CircledFigure {
   id: string;
   label: string;
   /** Its place, or its value as a text */
-  figure: { rank: number; total: number } | string;
+  figure: Position | string;
 }
 
 export interface ShareView {
@@ -60,6 +62,8 @@ export interface ShareView {
     /** null: too few figures for a score */
     score: number | null;
     rank: number | null;
+    /** Other countries share this rank */
+    isTied: boolean;
     /** Raw figure of an indicator, with its unit */
     value: string | null;
     provisional: boolean;
@@ -102,7 +106,7 @@ async function readCircled(mark: string, agg: CountryAggregate, year: string | u
   const label = indicator ? t(indicator.label, locale) : domain ? t(domain.label, locale) : ui('globalScore', locale);
   if (!showsValues) {
     const position = getCountryRank(agg.geoCode, domainId, indicatorId, past ?? undefined);
-    return position && { id: mark, label, figure: { rank: position.rank, total: position.total } };
+    return position && { id: mark, label, figure: position };
   }
   if (indicator) {
     const value = past ? past.rawValues[agg.geoCode] : agg.rawValues[indicator.id];
@@ -192,6 +196,7 @@ export async function readShareView(params: ShareParams): Promise<ShareView> {
   const others = !aggregate ? [] : (await Promise.all(
     marks.filter((mark) => mark !== own).map((mark) => readCircled(mark, aggregate, get('year'), showsValues, locale))
   )).flatMap((figure) => figure ?? []).slice(-MAX_CIRCLED);
+  const position = aggregate ? getCountryRank(aggregate.geoCode, domainId, indicatorId, past ?? undefined) : null;
   const isTopShared = ranked[TOP]?.rank === 1;
 
   return {
@@ -210,7 +215,8 @@ export async function readShareView(params: ShareParams): Promise<ShareView> {
           code: aggregate.geoCode,
           name: countryName(aggregate.geoCode, aggregate.geoName, locale),
           score: past ? (pastScore === -1 ? null : pastScore) : scoreOf(aggregate, domain, indicator),
-          rank: ranked.find((c) => c.geoCode === aggregate.geoCode)?.rank ?? null,
+          rank: position?.rank ?? null,
+          isTied: isTied(position),
           value: rawValue !== undefined && indicator ? withUnit(rawValue, indicator, locale) : null,
           provisional: !past && indicator !== undefined && aggregate.provisional.includes(indicator.id),
           hasFigures: !past && (ids ?? Object.keys(aggregate.rawValues)).some((id) => aggregate.rawValues[id] !== undefined),
@@ -241,12 +247,13 @@ export function describeShareView(view: ShareView): { title: string; description
   const { locale, label, country, total, basis, average, top } = view;
   const colon = localeInfo(locale).colon;
   const observatory = `Barometr, ${ui('observatory', locale).toLowerCase()}`;
+  const tie = (isShared: boolean) => (isShared ? ` (${ui('tied', locale)})` : '');
   const data = basis === null ? [] : [basis];
 
   if (country) {
     const rank = country.rank === null
       ? missingLabel(view)
-      : ui('rankOf', locale, { rank: `${country.rank}${ordinalSuffix(country.rank, locale)}`, total });
+      : ui('rankOf', locale, { rank: `${country.rank}${ordinalSuffix(country.rank, locale)}`, total }) + tie(country.isTied);
     const score = country.score === null
       ? []
       : [`${ui('score', locale)} ${country.score}/100 (${t(WEATHER_CONFIG[getWeatherBand(country.score)].label, locale)})`];
@@ -254,7 +261,7 @@ export function describeShareView(view: ShareView): { title: string; description
       ? []
       : [country.value + (country.provisional ? ` (${ui('provisional', locale)})` : '')];
     const circled = country.others.map(({ label: name, figure }) =>
-      `${name}${colon}${typeof figure === 'string' ? figure : `${figure.rank}${ordinalSuffix(figure.rank, locale)}/${figure.total}`}`);
+      `${name}${colon}${typeof figure === 'string' ? figure : `${figure.rank}${ordinalSuffix(figure.rank, locale)}/${figure.total}${tie(isTied(figure))}`}`);
     // A circled value is the news, the rank comes after it
     const isValueFirst = value.length > 0 && country.circled.includes('value') && !country.circled.includes('rank');
     return {

@@ -28,6 +28,7 @@ import {
   computeIndicatorStats,
   getCountryRank,
   getRankedCountries,
+  getSoleIndicator,
 } from '@/lib/aggregate';
 import { OutlookYearFilter } from '@/components/ui/OutlookYearFilter';
 import { getDomain } from '@/lib/domains/registry';
@@ -333,6 +334,10 @@ function MapAppInner() {
     return { colors, total };
   }, [isRankMap, shownScores, pastFrame, nav.domainId, nav.indicatorId]);
 
+  // Equal scores at different ranks need a word
+  const decider = nav.indicatorId === null ? getSoleIndicator(nav.domainId) : undefined;
+  const settledBy = decider && ui('settledBy', locale, { name: t(decider.label, locale) });
+
   // Said in the ranking, next to the number of countries
   const shownFrame = panelFrame ?? latestFrame;
   const rankingNote = !shownFrame ? undefined
@@ -552,7 +557,7 @@ function MapAppInner() {
           onCountryFollow={followCountry}
           onCountrySelect={handleCountrySelect}
           pastYears={pastYears}
-          rankingNote={rankingNote}
+          rankingNote={[rankingNote, settledBy].filter(Boolean).join(' · ') || undefined}
           activeDomainId={nav.domainId}
           activeIndicatorId={nav.indicatorId}
           {...(activeIndicator ? { rawUnit: t(activeIndicator.unitLabel, locale) } : {})}

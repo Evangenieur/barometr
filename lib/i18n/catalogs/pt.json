@@ -95,6 +95,8 @@
   "including {n} on an earlier figure": "incluindo {n} com um valor anterior",
   "{rank} of {total} countries": "{rank} de {total} países",
   "{rank} of {total} countries ranked": "{rank} de {total} países classificados",
+  "equal scores settled by: {name}": "em caso de mesma pontuação, desempate por: {name}",
+  "tied": "empate",
   "of {total} countries": "de {total} países",
   "Data {years}": "Dados {years}",
   "no figure in {year}": "sem dado em {year}",
