@@ -83,7 +83,7 @@ export function MapNote({ timeline, isWriting, onWriting, isCovered, locale }: M
         <figure key={`${shown!.year} ${shown!.text}`} role="status" title={isOpen ? ui('editNote', locale) : undefined} onClick={isOpen ? () => onWriting(true) : undefined}
           className={cn(CARD, 'map-note px-3.5 py-2 text-center', isOpen && 'pointer-events-auto cursor-pointer', isCovered && '!bg-[#0B1219] border border-border-default')}>
           <blockquote dir="auto" className="text-[15px] leading-snug font-semibold text-text-primary [overflow-wrap:anywhere] text-balance">{shown!.text}</blockquote>
-          <figcaption className="mt-0.5 text-2xs text-text-secondary"><span className="tabular-nums">{shown!.year}</span> · {ui('noteAuthor', locale)}</figcaption>
+          <figcaption className="mt-0.5 text-2xs text-text-secondary"><span className="sr-only">{shown!.year} · </span>{ui('noteAuthor', locale)}</figcaption>
         </figure>
       )}
     </div>
