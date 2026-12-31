@@ -463,5 +463,10 @@
   "Favourites from the link": "Favoritos do link",
   "Keep these": "Guardar",
   "Back to my favourites": "Voltar aos meus favoritos",
-  "Hold a dot to move it to another year": "Mantenha um ponto pressionado para movê-lo para outro ano"
+  "Hold a dot to move it to another year": "Mantenha um ponto pressionado para movê-lo para outro ano",
+  "Comment on this year": "Comentar este ano",
+  "Edit the comment": "Editar o comentário",
+  "A few words about {years}": "Uma frase sobre {years}",
+  "Comment by the author of the link": "Comentário do autor do link",
+  "Finish the comment": "Concluir o comentário"
 }

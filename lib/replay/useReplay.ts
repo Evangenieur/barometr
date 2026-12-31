@@ -93,8 +93,8 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
 
   /** Shows what was recorded. `from`: the year it goes on from, null for the first one of the dial and the view the recording started on. */
   const show = useCallback((from: number | null, isJoining: boolean) => {
-    const { stacks, keys, rests } = restful(recorder.saved!);
-    const replay = { stacks, keys, rests };
+    const { stacks, keys, rests, notes } = restful(recorder.saved!);
+    const replay = { stacks, keys, rests, notes };
     const next = from === null ? 1 : Math.max(1, stacks.findLastIndex(({ year }) => year <= from) + 1);
     const start = stacks[next - 1]!;
     begin.current = { next, year: from, isJoining };
@@ -434,9 +434,9 @@ const placeAt = (replay: Replay, year: number): Place => ({ pose: poseAt(replay.
 const turnsOf = ({ keys }: Replay): boolean => keys.some(({ bearing }) => Math.abs(bearing) >= LAID_BEARING);
 
 /** The map ends straight when it was nearly so, as when a hand lets go of it */
-function restful({ stacks, keys, rests }: Replay): Replay {
+function restful({ stacks, keys, rests, notes }: Replay): Replay {
   const last = keys[keys.length - 1]!;
-  return { stacks, rests, keys: [...keys.slice(0, -1), { ...last, bearing: restingBearing(last.bearing, true) }] };
+  return { stacks, rests, notes, keys: [...keys.slice(0, -1), { ...last, bearing: restingBearing(last.bearing, true) }] };
 }
 
 /** From a place to another that may move meanwhile */

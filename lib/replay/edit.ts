@@ -29,9 +29,9 @@ const isSameChoice = (a: NavState, b: NavState): boolean =>
 
 const choicesOf = (stacks: Stack[]) => stacks.filter(({ nav }, i) => i > 0 && !showsSame(nav, stacks[i - 1]!.nav));
 
-/** The years with a keyframe: something changes there, or the animation stops for a while */
+/** The years with a keyframe: something changes there, the animation stops for a while, or something is said of it */
 export const marksOf = (replay: Replay): number[] =>
-  [...new Set([...placesOf(replay), ...replay.rests.map(({ year }) => year)])].sort((a, b) => a - b);
+  [...new Set([...placesOf(replay), ...[...replay.rests, ...replay.notes].map(({ year }) => year)])].sort((a, b) => a - b);
 /** Those where something changes; the first view is one when the visitor chose it */
 export function placesOf({ stacks, keys, hasStart }: Pick<Replay, 'stacks' | 'keys' | 'hasStart'>): number[] {
   const arrivals = keys.filter((key, i) => i > 0 && !isStill(keys[i - 1]!, key));
@@ -69,7 +69,7 @@ function arrivalsOf(keys: Key[], stays: number[]): Arrival[] {
 
 /** `years`: those the dial stops on, to be able to go to each keyframe; null when any will do. `kept`: those to stop at on the way.
     `since`: the keys up to that year are keyframes already. */
-export function toKeyframes({ stacks, keys, rests, hasStart }: Replay, years: number[] | null, kept: number[] = [], since = stacks[0]!.year): Replay {
+export function toKeyframes({ stacks, keys, rests, notes, hasStart }: Replay, years: number[] | null, kept: number[] = [], since = stacks[0]!.year): Replay {
   const first = stacks[0]!;
   const stops = years?.filter((year) => year > first.year);
   const near = (year: number) => (!stops?.length ? Math.max(year, first.year + 1)
@@ -83,7 +83,9 @@ export function toKeyframes({ stacks, keys, rests, hasStart }: Replay, years: nu
     byYear.set(year, { ...stack, year, nav: { ...stack.nav, year } });
   }
 
-  const seconds = new Map(rests.map((rest) => [rest.year <= first.year ? first.year : near(rest.year), rest.seconds]));
+  const stopOf = ({ year }: { year: number }) => (year <= first.year ? first.year : near(year));
+  const seconds = new Map(rests.map((rest) => [stopOf(rest), rest.seconds]));
+  const texts = new Map(notes.map((note) => [stopOf(note), note.text]));
   const placed: Key[] = keys.filter(({ year }) => year <= since);
   if (placed.length === 0) placed.push({ ...keys[0]!, year: first.year });
   const byStop = new Map<number, Arrival>();
@@ -103,7 +105,8 @@ export function toKeyframes({ stacks, keys, rests, hasStart }: Replay, years: nu
     placed.push({ ...pose, year });
   }
   return { stacks: [...byYear.values()].sort((a, b) => a.year - b.year), keys: placed, hasStart,
-    rests: [...seconds].map(([year, s]) => ({ year, seconds: s })).sort((a, b) => a.year - b.year) };
+    rests: [...seconds].map(([year, s]) => ({ year, seconds: s })).sort((a, b) => a.year - b.year),
+    notes: [...texts].map(([year, text]) => ({ year, text })).sort((a, b) => a.year - b.year) };
 }
 
 /** What was done up to a year, then what was there before for the years that follow */
@@ -120,6 +123,7 @@ export function joined(head: Replay, before: Replay, year: number): Replay {
   return {
     hasStart: head.hasStart,
     rests: before.rests,
+    notes: before.notes,
     stacks: [...head.stacks, ...before.stacks.filter((stack) => stack.year > year).map((stack) => {
       isSame &&= showsSame(stack.nav, was);
       return isSame ? { ...stack, nav: { ...nav, year: stack.year } } : stack;
@@ -129,12 +133,13 @@ export function joined(head: Replay, before: Replay, year: number): Replay {
 }
 
 /** Without the keyframe of that year: the map stays on the one before until it leaves for the next */
-export function without({ stacks, keys, rests: all, hasStart }: Replay, year: number): Replay {
-  const rests = all.filter((rest) => rest.year !== year);
+export function without({ stacks, keys, rests: allRests, notes: allNotes, hasStart }: Replay, year: number): Replay {
+  const rests = allRests.filter((rest) => rest.year !== year);
+  const notes = allNotes.filter((note) => note.year !== year);
   const [start, ...others] = stacks;
   // The map has to start somewhere: the place stays, what was chosen there goes
   if (hasStart && year === start!.year) {
-    return { stacks: [{ ...start!, nav: { ...start!.nav, countryCode: null, marks: [], ranking: false, scroll: '', size: 'part' } }, ...others], keys, rests };
+    return { stacks: [{ ...start!, nav: { ...start!.nav, countryCode: null, marks: [], ranking: false, scroll: '', size: 'part' } }, ...others], keys, rests, notes };
   }
   const at = stacks.findIndex((stack, i) => i > 0 && stack.year === year);
   let after = at;
@@ -150,6 +155,7 @@ export function without({ stacks, keys, rests: all, hasStart }: Replay, year: nu
   return {
     hasStart,
     rests,
+    notes,
     stacks: at > 0 ? [...stacks.slice(0, at), ...stacks.slice(after)] : stacks,
     keys: !isPlace ? keys : [
       ...keys.slice(0, i),
@@ -169,9 +175,10 @@ export interface Leaving { home: { pose: Pose; frame: FrameSize }; lasts: number
  */
 export function moved(replay: Replay, from: number, to: number, { home, lasts }: Leaving): Replay {
   const { stacks, keys, hasStart } = replay;
-  const rests = replay.rests.map((rest) => (rest.year === from ? { ...rest, year: to } : rest)).sort((a, b) => a.year - b.year);
-  // A pause, and nothing else
-  if (!placesOf(replay).includes(from)) return { ...replay, rests };
+  const along = <T extends { year: number }>(list: T[]): T[] => list.map((one) => (one.year === from ? { ...one, year: to } : one)).sort((a, b) => a.year - b.year);
+  const [rests, notes] = [along(replay.rests), along(replay.notes)];
+  // A pause or a comment, and nothing else
+  if (!placesOf(replay).includes(from)) return { ...replay, rests, notes };
   const first = stacks[0]!.year;
   let [start, place, starts] = [stacks[0]!, keys[0]!, hasStart];
   // The others only changed the room left to the map
@@ -229,5 +236,5 @@ export function moved(replay: Replay, from: number, to: number, { home, lasts }:
     if (leaves > before.year) placed.push({ ...before, year: leaves });
     placed.push({ ...pose, year });
   }
-  return { stacks: all, keys: placed, rests, hasStart: starts };
+  return { stacks: all, keys: placed, rests, notes, hasStart: starts };
 }

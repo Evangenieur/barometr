@@ -463,5 +463,10 @@
   "Favourites from the link": "लिंक के पसंदीदा देश",
   "Keep these": "रखें",
   "Back to my favourites": "मेरे पसंदीदा देशों पर लौटें",
-  "Hold a dot to move it to another year": "बिंदु को दूसरे वर्ष पर ले जाने के लिए दबाए रखें"
+  "Hold a dot to move it to another year": "बिंदु को दूसरे वर्ष पर ले जाने के लिए दबाए रखें",
+  "Comment on this year": "इस वर्ष पर टिप्पणी करें",
+  "Edit the comment": "टिप्पणी बदलें",
+  "A few words about {years}": "{years} के बारे में एक वाक्य",
+  "Comment by the author of the link": "लिंक बनाने वाले की टिप्पणी",
+  "Finish the comment": "टिप्पणी पूरी करें"
 }

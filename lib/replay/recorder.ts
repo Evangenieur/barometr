@@ -6,11 +6,13 @@
 import { bring, changed, viewOf } from '@/lib/replay/carry';
 import { decodeReplay, encodeReplay } from '@/lib/replay/codec';
 import { recordingIn } from '@/lib/linkFavorites';
+import { cleanNote } from '@/lib/notes';
 import { isResting, yearAt } from '@/lib/clock';
 import { isStill, joined, marksOf, moved, placesOf, showsSame, toKeyframes, without } from '@/lib/replay/edit';
 import { poseAt } from '@/lib/replay/path';
 import type { NavState } from '@/lib/domains/types';
 import type { Clock, Rest } from '@/lib/clock';
+import type { Note } from '@/lib/notes';
 import type { Carried } from '@/lib/replay/carry';
 import type { FrameSize, Replay, Stack } from '@/lib/replay/codec';
 import type { Key, Pose } from '@/lib/replay/path';
@@ -32,6 +34,7 @@ const SETTLE_MS = 700;
 interface Trace { from: number; to: number }
 const NONE: number[] = [];
 const NO_REST: Rest[] = [];
+const NO_NOTE: Note[] = [];
 /** Until the dial says */
 const YEAR_MS = 120;
 
@@ -118,6 +121,8 @@ export class Recorder {
   isShareable = (): boolean => (this.kept?.marks.length ?? 0) > 0 || (this.state === 'playing' && !!this.tape?.hasGesture);
   /** Years the animation stops on for a while */
   rests = (): Rest[] => this.kept?.replay.rests ?? NO_REST;
+  /** What is said of some years */
+  notes = (): Note[] => this.kept?.replay.notes ?? NO_NOTE;
   /** Those that can be taken out: nothing is being recorded */
   keyframes = (): number[] => (this.tape?.hasGesture || this.state === 'playing' ? NONE : this.kept?.marks ?? NONE);
 
@@ -238,6 +243,7 @@ export class Recorder {
   private undoing: Kept | null = null;
   /** All of it was erased: with what was set aside for other maps */
   private undoingCarried: Carried | null = null;
+  private undoingNotes: Map<string, Note[]> | null = null;
   /** A keyframe was moved, not taken out */
   private isUndoingMove = false;
   undoes = (): 'erase' | 'move' | null => (!this.undoing ? null : this.isUndoingMove ? 'move' : 'erase');
@@ -262,7 +268,7 @@ export class Recorder {
     if (!kept || !start || state === 'playing' || start.year === years[0] || viewOf(start.nav) !== viewOf(nav)) return false;
     const whole = (carried?.shown && changed(carried, kept.replay, nav)) ?? kept.replay;
     const next: Carried = { whole, view: viewOf(nav), end, shown: null };
-    const replay = bring(next, nav, years);
+    const replay = { ...bring(next, nav, years), notes: kept.replay.notes.filter(({ year }) => year >= years[0]! && year <= years[years.length - 1]!) };
     const moved = this.keep(toKeyframes(replay, years, placesOf(replay)));
     if (kept.hash === this.told) this.told = moved?.hash ?? null;
     this.carried = next;
@@ -291,6 +297,8 @@ export class Recorder {
   // ─── From one map to another ───────────────────────────────────────────────
 
   private carried: Carried | null = null;
+  /** What was said on each map, by view */
+  private notesOf = new Map<string, Note[]>();
   /** Between two maps: the next one with past years takes it up */
   private isAway = false;
   /** Past year the visitor had stopped on; null: the years play from the first */
@@ -309,6 +317,7 @@ export class Recorder {
     const { isOver } = this;
     this.save();
     const { kept, carried } = this;
+    this.notesOf.set(viewOf(from), kept?.replay.notes ?? NO_NOTE);
     this.wasTold = kept !== null && kept.hash === this.told;
     const end = this.years?.[this.years.length - 1] ?? 0;
     if (carried?.shown) {
@@ -333,9 +342,13 @@ export class Recorder {
     this.isAway = false;
     this.heldYear = null;
     this.years = years;
-    const replay: Replay = carried ? bring(carried, nav, years) : { stacks: [], keys: [], rests: [] };
+    const first = years[0]!;
+    const notes = (this.notesOf.get(viewOf(nav)) ?? NO_NOTE).filter(({ year: of }) => years.includes(of));
+    const replay: Replay = carried ? { ...bring(carried, nav, years), notes }
+      // Nothing to show again but what was said, on the map as it is
+      : notes.length > 0 && pose && frame ? { stacks: [{ year: first, nav: { ...nav, year: null }, frame }], keys: [{ ...pose, year: first }], rests: NO_REST, notes }
+      : { stacks: [], keys: [], rests: NO_REST, notes: NO_NOTE };
     if (startsThere && pose && frame) {
-      const first = years[0]!;
       replay.stacks[0] = { year: first, nav: { ...nav, year: null }, frame };
       // For as long as the map stood on the start before: the old one must not come back as a keyframe of its own
       const [was] = replay.keys;
@@ -343,7 +356,7 @@ export class Recorder {
       const stood = moves === -1 ? replay.keys.length : moves;
       replay.keys = [{ ...pose, year: first }, ...replay.keys.map((key, i) => (i < stood ? { ...pose, year: key.year } : key)).slice(1)];
       replay.hasStart = true;
-    } else if (!carried) return false;
+    } else if (replay.stacks.length === 0) return false;
     this.kept = this.keep(toKeyframes(replay, years, placesOf(replay)));
     if (this.wasTold && !startsThere) this.told = this.kept?.hash ?? null;
     if (carried) carried.shown = { hash: this.kept?.hash ?? null, first: years[0]!, last: years[years.length - 1]! };
@@ -397,20 +410,27 @@ export class Recorder {
     if (!kept?.marks.includes(year) || this.state === 'playing') return null;
     this.undoing = kept;
     this.isUndoingMove = false;
-    this.undoingCarried = null;
+    this.undoingCarried = this.undoingNotes = null;
     const left = without(kept.replay, year);
     this.swap(this.keep(left), undefined, left);
     return left;
   }
   /** The animation stops on that year for so long, 0 to take the pause out. A year without a keyframe gets one. */
   rest(year: number, seconds: number): boolean {
+    return this.mark(year, (replay) => ({ ...replay, rests: withYear(replay.rests, year, seconds > 0 ? { year, seconds } : null) }));
+  }
+  /** What the visitor says of that year; nothing to take it out. A year without a keyframe gets one. */
+  annotate(year: number, text: string): boolean {
+    const clean = cleanNote(text);
+    if (clean === (this.notes().find((note) => note.year === year)?.text ?? '')) return true;
+    return this.mark(year, (replay) => ({ ...replay, notes: withYear(replay.notes, year, clean ? { year, text: clean } : null) }));
+  }
+  private mark(year: number, change: (replay: Replay) => Replay): boolean {
     this.settle();
     if (this.state === 'playing' || !this.tape || !this.pose) return false;
     const { pose, tape } = this;
-    // Nothing recorded yet: the pause is all there is, on the view as it is
-    const { rests, ...replay } = this.kept?.replay ?? { stacks: [{ ...this.lastStack(tape), year: tape.first }], keys: [{ ...pose, year: tape.first }], rests: NO_REST };
-    const others = rests.filter((rest) => rest.year !== year);
-    const next = { ...replay, rests: seconds > 0 ? [...others, { year, seconds }].sort((a, b) => a.year - b.year) : others };
+    // Nothing recorded yet: this is all there is, on the view as it is
+    const next = change(this.kept?.replay ?? { stacks: [{ ...this.lastStack(tape), year: tape.first }], keys: [{ ...pose, year: tape.first }], rests: NO_REST, notes: NO_NOTE });
     this.year = year;
     this.undoing = null;
     this.swap(this.keep(next), true, next);
@@ -428,7 +448,7 @@ export class Recorder {
     if (!next?.marks.includes(to)) return null;
     this.undoing = kept;
     this.isUndoingMove = true;
-    this.undoingCarried = null;
+    this.undoingCarried = this.undoingNotes = null;
     this.year = to;
     this.swap(next);
     return next.replay;
@@ -445,6 +465,8 @@ export class Recorder {
     this.undoing = kept;
     this.isUndoingMove = false;
     this.undoingCarried = carried;
+    this.undoingNotes = this.notesOf;
+    this.notesOf = new Map();
     this.tell();
     return true;
   }
@@ -453,7 +475,8 @@ export class Recorder {
     if (!kept || this.state === 'playing') return null;
     this.undoing = null;
     this.carried ??= this.undoingCarried;
-    this.undoingCarried = null;
+    this.notesOf = this.undoingNotes ?? this.notesOf;
+    this.undoingCarried = this.undoingNotes = null;
     this.swap(kept);
     return kept.replay;
   }
@@ -518,6 +541,7 @@ export class Recorder {
     const all = kept && this.keep({
       keys: kept.replay.keys,
       rests: kept.replay.rests,
+      notes: kept.replay.notes,
       hasStart,
       stacks: stacks.map((stack) => ({ ...stack, nav: { ...stack.nav, countryCode, marks, showsValues, ranking, scroll, size } })),
     });
@@ -628,7 +652,8 @@ export class Recorder {
 
   /** The page closes */
   forget(): void {
-    this.tape = this.kept = this.undoing = this.carried = this.undoingCarried = null;
+    this.tape = this.kept = this.undoing = this.carried = this.undoingCarried = this.undoingNotes = null;
+    this.notesOf.clear();
     this.isAway = false;
     this.heldYear = null;
     this.isOver = false;
@@ -650,7 +675,7 @@ export class Recorder {
     const hands = [...tape.hands].sort((a, b) => a - b);
     const now = Math.ceil(this.yearAt(performance.now()));
     const passed = eachYear(tape).map((pose, i) => ({ year: first + i, ...pose }));
-    if (!over) return toKeyframes({ stacks, keys: passed, rests: NO_REST, hasStart: tape.hasStart }, this.years, hands);
+    if (!over) return toKeyframes({ stacks, keys: passed, rests: NO_REST, notes: NO_NOTE, hasStart: tape.hasStart }, this.years, hands);
 
     const { keys } = over.replay;
     const end = passed[passed.length - 1]!;
@@ -660,7 +685,7 @@ export class Recorder {
     const since = Math.max(first, Math.min(Math.floor(tape.from ?? first), ...from));
     const before = [...keys.filter(({ year }) => year < since), { ...poseAt(keys, since), year: since }];
     before[0] = { ...before[0]!, ...tape.start };
-    const done = toKeyframes({ stacks, keys: [...before, ...passed.filter(({ year }) => year > since)], rests: NO_REST, hasStart: tape.hasStart }, this.years, hands, since);
+    const done = toKeyframes({ stacks, keys: [...before, ...passed.filter(({ year }) => year > since)], rests: NO_REST, notes: NO_NOTE, hasStart: tape.hasStart }, this.years, hands, since);
     // Nothing of what follows is on a year already done
     const year = Math.max(now, done.keys[done.keys.length - 1]!.year, done.stacks[done.stacks.length - 1]!.year);
     const whole = joined(done, over.replay, year);
@@ -679,6 +704,10 @@ export class Recorder {
     tape.stacks.set(year, { year, frame, nav: { ...nav, year: isStart ? tape.stacks.get(year)?.nav.year ?? null : year } });
   }
 }
+
+/** The same list with this one for that year, or none */
+const withYear = <T extends { year: number }>(list: T[], year: number, one: T | null): T[] =>
+  [...list.filter((other) => other.year !== year), ...(one ? [one] : [])].sort((a, b) => a.year - b.year);
 
 /** What was done during a pause takes some time to show: the year it starts from, not further back than what was done before */
 function spreadFrom({ first, hands, traces, yearMs }: Tape, paused: number): number {

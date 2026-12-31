@@ -19,6 +19,7 @@ import { mixesGlobal } from '@/lib/mix';
 import { linkRanking, shownRanking } from '@/lib/linkFavorites';
 import { currentScroll, FOLLOW } from '@/lib/panelScroll';
 import { rankScore } from '@/lib/standing';
+import { MapNote } from '@/components/map/MapNote';
 import { MapTimeline, MapYear } from '@/components/map/MapTimeline';
 import { TOP_STRIP } from '@/components/map/YearDial';
 import {
@@ -41,6 +42,7 @@ import { useRecorder } from '@/lib/replay/useRecorder';
 import { useReplay } from '@/lib/replay/useReplay';
 import { useInstalledApp } from '@/lib/useInstalledApp';
 import { useTimeline } from '@/lib/useTimeline';
+import type { HistoryFrame } from '@/lib/history';
 import type { OutlookYear } from '@/lib/outlook';
 import { Info, Trophy } from 'lucide-react';
 import { Flag } from '@/components/ui/Flag';
@@ -300,6 +302,10 @@ function MapAppInner() {
       timeline.toggle();
     },
   }, [timeline, isReplaying, playAgain, leaveMap]);
+  // The comment of the year on the dial is being written; turned elsewhere, or playing again, it is done
+  const [writingFor, setWritingFor] = useState<HistoryFrame | null>(null);
+  const dialFrame = timeline?.frames[timeline.index] ?? null;
+  if (writingFor && (writingFor !== dialFrame || timeline?.isPlaying)) setWritingFor(null);
   const latestFrame = timeline?.frames[timeline.frames.length - 1];
   const pastFrame = timeline && timeline.mapFrame !== latestFrame ? timeline.mapFrame : null;
   // The panels follow the dial without holding back the map: a slow phone skips some of their years.
@@ -535,7 +541,8 @@ function MapAppInner() {
   // Close panels on Escape
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      // A comment being written has its own use for it
+      if (e.key === 'Escape' && !(e.target instanceof HTMLTextAreaElement)) {
         if (isMobileSidebarOpen) {
           setMobileSidebarOpen(false);
         } else if (isInfoOpen) {
@@ -695,13 +702,15 @@ function MapAppInner() {
           <div ref={mapTopRef} data-turns className={cn('map-overlay map-overlay-top low:transition-[left,right] low:duration-[420ms]', rightPanel === 'stats' && yearFilter && 'lg:hidden')}
             // Between the logo and the panel beside the map
             style={isLow ? { [localeInfo(locale).dir === 'rtl' ? 'left' : 'right']: isBeside ? SIDE_SHEET : '0px' } : undefined}>
-            {dial && <MapTimeline timeline={dial} onAmend={replay.amend} onShift={replay.shift} onHalt={replay.halt} onScrub={replay.scrub} reducedMotion={reducedMotion} note={basisNote(!dial.isLatest)} locale={locale} />}
+            {dial && <MapTimeline timeline={dial} onAmend={replay.amend} onShift={replay.shift} onHalt={replay.halt} onScrub={replay.scrub} isWriting={writingFor !== null} onWriting={(is) => setWritingFor(is ? dialFrame : null)} reducedMotion={reducedMotion} note={basisNote(!dial.isLatest)} locale={locale} />}
             {!timeline && <div className={TOP_STRIP} />}
             {/* The year never leaves its place, whether or not there are others to turn to */}
             {!timeline && outlookYear === null && currentYears && <MapYear status={historyStatus} years={currentYears} onRetry={retry} locale={locale} />}
             {/* The stats panel has its own */}
             {yearFilter && <div className={cn('pointer-events-auto w-[264px]', rightPanel === 'stats' && !isInfoOpen && 'lg:hidden')}>{yearFilter}</div>}
           </div>
+
+          {timeline && <MapNote timeline={timeline} isWriting={writingFor !== null} onWriting={(is) => setWritingFor(is ? dialFrame : null)} isCovered={sheet !== null && sheet !== 'info' && size !== 'part' && !isLow} locale={locale} />}
 
           {(sheet === null || isLow) && (
             <div data-turns className="map-overlay map-overlay-bottom">
