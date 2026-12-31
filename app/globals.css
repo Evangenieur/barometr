@@ -60,6 +60,26 @@ html:has(.app-shell) {
   }
 }
 
+/* A long press or a slide on the map, the year or a button must not select text. On an iPhone, a press on something
+   that can't be selected takes the nearest text that can: there, none of the page can, but for the fields.
+   With a mouse, the figures and the texts of the panels can still be copied. */
+.app-shell header,
+.app-shell .map-overlay {
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (pointer: coarse) {
+  html:has(.app-shell) body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+html:has(.app-shell) :is(input, textarea) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 /* Wide and low: the year shares its line with the logo and the buttons */
 .app-shell[data-low] {
   --map-top: 0px;
