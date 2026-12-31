@@ -5,7 +5,6 @@ import { Rolling, RollingRank, wholeNumber, wholeYear } from '@/components/ui/Ro
 import { AGGREGATE_DATA, getCountryRank, isWholeSeries } from '@/lib/aggregate';
 import { COMPARE_COLORS } from '@/lib/compare';
 import { getDomain } from '@/lib/domains/registry';
-import { useHoldCountry } from '@/lib/hold';
 import { MotionContext } from '@/lib/motion';
 import { cn } from '@/lib/utils/cn';
 import { countryName } from '@/lib/utils/countries';
@@ -23,7 +22,6 @@ interface ComparedCountriesProps {
   /** Past year on the map; null: the latest figures */
   frame: HistoryFrame | null;
   onPick: (geoCode: string) => void;
-  onHold: (geoCode: string) => void;
   locale: Locale;
 }
 
@@ -51,8 +49,7 @@ function figuresOf(code: string, { domainId, indicatorId, frame }: Pick<Compared
 }
 
 /** The countries side by side on what the map shows, in place of the figures of one alone */
-export const ComparedCountries = memo(function ComparedCountries({ codes, main, domainId, indicatorId, frame, onPick, onHold, locale }: ComparedCountriesProps) {
-  const list = useHoldCountry<HTMLDivElement>(onHold);
+export const ComparedCountries = memo(function ComparedCountries({ codes, main, domainId, indicatorId, frame, onPick, locale }: ComparedCountriesProps) {
   const { playing } = useContext(MotionContext);
   const definition = domainId ? getDomain(domainId)?.definition : undefined;
   const indicator = definition?.indicators.find(({ id }) => id === indicatorId);
@@ -72,7 +69,7 @@ export const ComparedCountries = memo(function ComparedCountries({ codes, main, 
       <div className={cn(ROW, '!min-h-[20px] text-2xs text-text-muted')} aria-hidden="true">
         <span /><span /><span className={FIGURE}>{ui('gap', locale)}</span><span className={FIGURE}>{ui('rank', locale)}</span>
       </div>
-      <div ref={list}>
+      <div>
         {rows.map(({ code, name, tone, value, period, position }) => {
           const isMain = code === main;
           const gap = isMain || value === null || own.value === null ? null : value - own.value;
@@ -108,8 +105,8 @@ export const ComparedCountries = memo(function ComparedCountries({ codes, main, 
             </>
           );
           return isMain
-            ? <div key={code} data-country={code} className={cn(ROW, 'relative bg-elevated')}>{cells}</div>
-            : <button key={code} data-country={code} onClick={() => onPick(code)} className={cn(ROW, 'relative hover:bg-elevated/60 transition-colors')}>{cells}</button>;
+            ? <div key={code} className={cn(ROW, 'relative bg-elevated')}>{cells}</div>
+            : <button key={code} onClick={() => onPick(code)} className={cn(ROW, 'relative hover:bg-elevated/60 transition-colors')}>{cells}</button>;
         })}
       </div>
       <p className={cn('px-4 pt-1.5 text-2xs text-text-muted', playing && 'invisible')}>{ui('compareHelp', locale)}</p>
