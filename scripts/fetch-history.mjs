@@ -3,6 +3,7 @@
  *
  *   node scripts/fetch-history.mjs current.json           # report only
  *   node scripts/fetch-history.mjs current.json --write
+ *   node scripts/fetch-history.mjs current.json --write employment_rate,gini_coefficient   # these only
  *
  * current.json: { indicatorId: { ISO2: [value, period] } }, the figures now on the site
  * (scripts/export-current.mts prints them). Each series is compared with them for the same year:
@@ -17,7 +18,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
-const [, , currentFile, flag] = process.argv;
+const [, , currentFile, flag, only] = process.argv;
 const current = JSON.parse(fs.readFileSync(currentFile, 'utf8'));
 const THIS_YEAR = new Date().getFullYear();
 
@@ -198,7 +199,11 @@ const SERIES = {
       (r) => Number(r.OBS_VALUE) > 0)],
   gdp_per_capita: ['Banque mondiale', 'https://data.worldbank.org/indicator/NY.GDP.PCAP.PP.CD',
     async () => (await wb('NY.GDP.PCAP.PP.CD')()).map(([c, y, v]) => [c, y, v === null ? null : v / 1000]), 'currentPrices'],
+  employment_rate: WB('SL.EMP.TOTL.SP.ZS'),
   unemployment_rate: WB('SL.UEM.TOTL.ZS'),
+  // Left out: over 20 points away from the IMF's figure for the same year (Burundi 2025: 47.8 / 12.9)
+  national_savings_gdp: ['Banque mondiale', 'https://data.worldbank.org/indicator/NY.GNS.ICTR.ZS',
+    async () => (await wb('NY.GNS.ICTR.ZS')()).filter(([c]) => !['BI', 'GN', 'KG'].includes(c))],
   services_share: WB('NV.SRV.TOTL.ZS'),
   manufacturing_share: WB('NV.IND.MANF.ZS'),
   energy_import_dependence: ['Banque mondiale', 'https://data.worldbank.org/indicator/EG.IMP.CONS.ZS',
@@ -247,9 +252,10 @@ const SERIES = {
 };
 
 const compact = (v) => Number(v.toPrecision(4));
-const index = {};
+const wanted = only?.split(',') ?? Object.keys(SERIES);
+const index = only ? JSON.parse(fs.readFileSync('lib/data/history-index.json', 'utf8')) : {};
 
-const results = await Promise.all(Object.entries(SERIES).map(async ([id, [source, url, load, note]]) => {
+const results = await Promise.all(Object.entries(SERIES).filter(([id]) => wanted.includes(id)).map(async ([id, [source, url, load, note]]) => {
   try { return { id, source, url, note, rows: await load() }; } catch (error) { return { id, error }; }
 }));
 
