@@ -3,7 +3,7 @@
  * Kept for this tab only: whoever opens the site afresh starts from the address.
  */
 import { readMarks, MARK_SEPARATOR } from '@/lib/marks';
-import type { NavState } from '@/lib/domains/types';
+import type { NavState, SheetSize } from '@/lib/domains/types';
 import { ANGLE_PARAM, VIEW_PARAM, currentAngle, currentView } from '@/lib/mapView';
 
 export interface Camera {
@@ -19,8 +19,7 @@ export const INFO_TABS = ['tabMap', 'tabAbout', 'tabHow', 'tabMore'] as const;
 export const INFO_PAGES = ['method', 'domains', 'sources', 'guide'] as const;
 export type InfoPage = (typeof INFO_PAGES)[number];
 
-/** Part of the map, all of it but the year dial, or the whole screen */
-export type SheetSize = 'part' | 'dial' | 'full';
+export type { SheetSize };
 
 /** The information panel as it was left */
 export interface InfoMemory {

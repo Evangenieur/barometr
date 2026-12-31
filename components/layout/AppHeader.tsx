@@ -1,8 +1,9 @@
 'use client';
 
 import { forwardRef } from 'react';
-import { ChevronDown, Share2, Info } from 'lucide-react';
+import { ChevronDown, Info } from 'lucide-react';
 import { LanguageMenu } from '@/components/ui/LanguageMenu';
+import { ShareIcon } from '@/components/ui/ShareIcon';
 import { Toast } from '@/components/ui/Toast';
 import { useShareLink } from '@/lib/useShareLink';
 import { cn } from '@/lib/utils/cn';
@@ -42,10 +43,10 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
   menuButtonRef
 ) {
   const { locale } = useNavigation();
-  const { share, isCopied, hasMoves, dismiss } = useShareLink();
+  const { share, isCopied, message, isSending, dismiss } = useShareLink();
 
-  const handleShare = async () => {
-    await share();
+  const handleShare = async (button: Element) => {
+    await share(button);
     onShareClick?.();
   };
 
@@ -87,8 +88,8 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
             <Info size={17} aria-hidden="true" />
           </button>
 
-          <button onClick={handleShare} data-keeps-replay className={action} aria-label={ui('share', locale)} title={ui('share', locale)}>
-            <Share2 size={16} aria-hidden="true" />
+          <button onClick={(e) => { void handleShare(e.currentTarget); }} data-keeps-replay className={action} aria-label={ui('share', locale)} title={ui('share', locale)}>
+            <ShareIcon size={16} isMain isSending={isSending} locale={locale} />
           </button>
 
           <LanguageMenu className={action} />
@@ -97,7 +98,7 @@ export const AppHeader = forwardRef<HTMLButtonElement, AppHeaderProps>(function 
 
       {isCopied && (
         <Toast
-          message={ui(hasMoves ? 'linkCopiedMoves' : 'linkCopied', locale)}
+          message={ui(message, locale)}
           type="success"
           duration={2000}
           onDismiss={dismiss}

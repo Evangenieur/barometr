@@ -1,28 +1,53 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { recordingIn, writeLinkRanking } from '@/lib/linkFavorites';
 import { decodeReplay } from '@/lib/replay/codec';
 import { recorder } from '@/lib/replay/recorder';
+import { flyToShare } from '@/lib/shareFlight';
 import { CARD_PARAM, writeCard } from '@/lib/share-params';
+
+const LABEL_MS = 1600;
 
 /** Shares the address of the current view: the phone's own share sheet, a copied link elsewhere */
 export function useShareLink() {
   const [isCopied, setIsCopied] = useState(false);
-  /** The link shows again what the visitor did while the years played */
-  const [hasMoves, setHasMoves] = useState(false);
+  /** What the link shows besides the view: what the visitor did while the years played, their favourites */
+  const [message, setMessage] = useState('linkCopied');
 
-  const share = useCallback(async () => {
+  /** It leaves with an animation, which the button says */
+  const [isSending, setSending] = useState(false);
+  const isBusy = useRef(false);
+
+  /** `button`: where the dots of the keyframes go */
+  const share = useCallback(async (button: Element) => {
+    if (isBusy.current) return;
     const address = new URL(window.location.href);
     // Without one, the address keeps the replay it came with
-    address.hash = recorder.hash() ?? address.hash;
-    setHasMoves(address.hash !== '');
+    const recording = recorder.hash() ?? recordingIn(address.hash);
+    const stacks = decodeReplay(recording)?.stacks ?? [];
+    const favorites = writeLinkRanking(recording !== '', stacks.some(({ nav }) => nav.ranking));
+    address.hash = [recording, favorites].filter(Boolean).join('&');
+    setMessage(!favorites ? (recording ? 'linkCopiedMoves' : 'linkCopied') : recording ? 'linkCopiedBoth' : 'linkCopiedFavorites');
     // Social networks never see what follows the # sign: the last country shown on the way is told apart, with its circled figures
     const shown = address.searchParams.has('country') ? undefined
-      : decodeReplay(address.hash)?.stacks.findLast(({ nav }) => nav.countryCode !== null)?.nav;
+      : stacks.findLast(({ nav }) => nav.countryCode !== null)?.nav;
     if (shown) address.searchParams.set(CARD_PARAM, writeCard(shown));
     else address.searchParams.delete(CARD_PARAM);
     const url = address.href;
+    let flight = 0;
+    if (recording && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      flight = flyToShare(button, false);
+      setSending(true);
+      setTimeout(() => setSending(false), LABEL_MS);
+    }
     if (typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches) {
+      // The share sheet needs a tap still fresh, which half a second leaves it: only where the browser can tell
+      if (flight > 0 && navigator.userActivation) {
+        isBusy.current = true;
+        await new Promise((done) => setTimeout(done, flight));
+        isBusy.current = false;
+      }
       try {
         await navigator.share({ url });
         return;
@@ -40,5 +65,5 @@ export function useShareLink() {
   }, []);
 
   const dismiss = useCallback(() => setIsCopied(false), []);
-  return { share, isCopied, hasMoves, dismiss };
+  return { share, isCopied, message, isSending, dismiss };
 }

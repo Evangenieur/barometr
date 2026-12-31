@@ -31,6 +31,8 @@ interface MobileSheetProps {
   followsDial?: boolean;
   startSize?: SheetSize;
   onResize?: (size: SheetSize) => void;
+  /** Decided by the page rather than here */
+  held?: { size: SheetSize; setSize: (size: SheetSize) => void };
   /** On a low screen, only its tab shows, at the edge of the map */
   isTucked: boolean;
   onTuck: (isTucked: boolean) => void;
@@ -41,8 +43,9 @@ interface MobileSheetProps {
 }
 
 /** Floats over the bottom of the map: the year dial and part of the map stay in view, until it fills the screen */
-export function MobileSheet({ label, share = SHEET_SHARE, followsDial = true, startSize = 'part', onResize, isTucked, onTuck, tab, children, locale }: MobileSheetProps) {
-  const [size, setSize] = useState<SheetSize>(startSize);
+export function MobileSheet({ label, share = SHEET_SHARE, followsDial = true, startSize = 'part', onResize, held, isTucked, onTuck, tab, children, locale }: MobileSheetProps) {
+  const [ownSize, setOwnSize] = useState<SheetSize>(startSize);
+  const { size, setSize } = held ?? { size: ownSize, setSize: setOwnSize };
   useEffect(() => { onResize?.(size); }, [size, onResize]);
   const { quarter, isLow } = useContext(OrientationContext);
   const ref = useRef<HTMLElement>(null);
@@ -56,14 +59,14 @@ export function MobileSheet({ label, share = SHEET_SHARE, followsDial = true, st
   }, []);
 
   const sizes: SheetSize[] = followsDial ? ['part', 'dial', 'full'] : ['part', 'full'];
-  const step = (by: number) => setSize((now) => sizes[Math.max(0, Math.min(sizes.length - 1, sizes.indexOf(now) + by))]!);
+  const step = (by: number) => setSize(sizes[Math.max(0, Math.min(sizes.length - 1, sizes.indexOf(size) + by))]!);
   const toggle = () => (size === 'part' ? step(1) : setSize('part'));
   const isFull = size === 'full';
   const panelSize = useMemo(() => ({
     isFull,
     toggleFull: () => setSize(isFull ? 'part' : 'full'),
     showMap: () => { setSize('part'); return size !== 'part'; },
-  }), [isFull, size]);
+  }), [isFull, size, setSize]);
 
   const isBeside = isLow && !isFull;
   const isAway = isBeside && isTucked;

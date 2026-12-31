@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 
 const KEY = 'barometr.favorites';
 const EMPTY: string[] = [];
@@ -37,7 +37,20 @@ export function useFavorites(): string[] {
 export function toggleFavorite(geoCode: string): void {
   // From memory, so that the list also works when storage is blocked
   const current = favorites ?? load();
-  favorites = current.includes(geoCode) ? current.filter((c) => c !== geoCode) : [...current, geoCode];
+  save(current.includes(geoCode) ? current.filter((c) => c !== geoCode) : [...current, geoCode]);
+}
+
+/** Those of a link, kept: they show at once */
+export function addFavorites(geoCodes: string[]): void {
+  save([...new Set([...(favorites ?? load()), ...geoCodes])]);
+  keepOpen(true);
+}
+
+/** As they are at this moment */
+export const readFavorites = (): { codes: string[]; isOpen: boolean } => ({ codes: favorites ?? load(), isOpen: loadOpen() });
+
+function save(next: string[]): void {
+  favorites = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(favorites));
   } catch { /* storage blocked: the list lasts for this visit */ }
@@ -49,18 +62,20 @@ let isOpen = false;
 
 /** Whether the favourites are unfolded in the rankings: folded at first, then as last left on this device */
 export function useFavoritesOpen(): [boolean, () => void] {
-  const [open, setOpen] = useState(() => {
-    try {
-      isOpen = localStorage.getItem(OPEN_KEY) === '1';
-    } catch { /* storage blocked: the choice lasts for this visit */ }
-    return isOpen;
-  });
-  const toggle = () => {
-    isOpen = !open;
-    setOpen(isOpen);
-    try {
-      localStorage.setItem(OPEN_KEY, isOpen ? '1' : '0');
-    } catch { /* storage blocked: the choice lasts for this visit */ }
-  };
-  return [open, toggle];
+  const open = useSyncExternalStore(subscribe, loadOpen, () => false);
+  return [open, () => keepOpen(!open)];
+}
+
+function loadOpen(): boolean {
+  try {
+    isOpen = localStorage.getItem(OPEN_KEY) === '1';
+  } catch { /* storage blocked: the choice lasts for this visit */ }
+  return isOpen;
+}
+function keepOpen(open: boolean): void {
+  isOpen = open;
+  try {
+    localStorage.setItem(OPEN_KEY, open ? '1' : '0');
+  } catch { /* storage blocked: the choice lasts for this visit */ }
+  listeners.forEach((l) => l());
 }

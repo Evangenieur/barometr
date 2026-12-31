@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Star, X } from 'lucide-react';
 import { DistributionBar } from '@/components/ui/DistributionBar';
 import { ScoreDial } from '@/components/ui/ScoreDial';
 import { Flag } from '@/components/ui/Flag';
@@ -9,6 +9,7 @@ import { CountryRankingList } from '@/components/panels/CountryRankingList';
 import { AGGREGATE_DATA, isWholeSeries } from '@/lib/aggregate';
 import { getDomain, getDomainForIndicator } from '@/lib/domains/registry';
 import { useFavorites, useFavoritesOpen } from '@/lib/favorites';
+import { leaveLinkFavorites, toggleLinkFavorites, useLinkFavorites, useLinkFavoritesOpen } from '@/lib/linkFavorites';
 import { cn } from '@/lib/utils/cn';
 import { countryName } from '@/lib/utils/countries';
 import { formatValue } from '@/lib/utils/format';
@@ -84,8 +85,14 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
   const [showRanking, setShowRanking] = useState(true);
 
   // Starred countries, best rank first; those without a figure here stay listed, at the end
-  const favoriteCodes = useFavorites();
-  const [showFavorites, toggleFavorites] = useFavoritesOpen();
+  const ownCodes = useFavorites();
+  const own = useFavoritesOpen();
+  // Those of whoever shared the link come in their place, until the visitor keeps them or goes back to their own
+  const linkCodes = useLinkFavorites();
+  const isLinkOpen = useLinkFavoritesOpen();
+  const favoriteCodes = linkCodes ?? ownCodes;
+  const [showFavorites, toggleFavorites] = linkCodes ? [isLinkOpen, toggleLinkFavorites] : own;
+  const favoritesLabel = ui(linkCodes ? 'linkFavorites' : 'favorites', locale);
   const favorites = [
     ...rankedCountries.filter((c) => favoriteCodes.includes(c.geoCode)),
     ...AGGREGATE_DATA
@@ -179,16 +186,42 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
           <div className="py-1">
             {rankingNote && <p className="px-4 pt-1 pb-0.5 text-2xs text-text-muted first-letter:uppercase">{rankingNote}</p>}
             {favorites.length > 0 && (
-              <div className="mb-1 border-b border-border-subtle bg-base" role="group" aria-label={ui('favorites', locale)}>
+              <div className="mb-1 border-b border-border-subtle bg-base" role="group" aria-label={favoritesLabel}>
+                <div className="flex items-stretch">
                 <button
                   onClick={toggleFavorites}
-                  className="w-full h-[34px] flex items-center gap-2 px-4 text-left text-xs text-text-secondary hover:bg-elevated hover:text-text-primary transition-colors"
+                  className="flex-1 min-w-0 h-[34px] flex items-center gap-2 px-4 text-left text-xs text-text-secondary hover:bg-elevated hover:text-text-primary transition-colors"
                   aria-expanded={showFavorites}
                 >
-                  {ui('favorites', locale)}
+                  <span className="truncate">{favoritesLabel}</span>
                   <span className="text-text-muted tabular-nums">{favorites.length}</span>
                   <ChevronDown size={14} className={cn('text-text-muted transition-transform', !showFavorites && '-rotate-90')} aria-hidden="true" />
                 </button>
+                {linkCodes && (
+                  // The replay goes on meanwhile
+                  <>
+                    {linkCodes.some((code) => !ownCodes.includes(code)) && (
+                      <button
+                        data-keeps-replay
+                        onClick={() => leaveLinkFavorites(true)}
+                        className="flex-shrink-0 flex items-center gap-1.5 px-2.5 text-xs font-medium text-text-primary hover:bg-elevated transition-colors"
+                      >
+                        <Star size={13} className="text-score-fair" aria-hidden="true" />
+                        {ui('keepFavorites', locale)}
+                      </button>
+                    )}
+                    <button
+                      data-keeps-replay
+                      onClick={() => leaveLinkFavorites(false)}
+                      className="w-[40px] flex-shrink-0 flex items-center justify-center text-text-muted hover:bg-elevated hover:text-text-primary transition-colors"
+                      aria-label={ui('ownFavorites', locale)}
+                      title={ui('ownFavorites', locale)}
+                    >
+                      <X size={15} aria-hidden="true" />
+                    </button>
+                  </>
+                )}
+                </div>
                 {showFavorites && (
                   <div className="pb-1">
                     <CountryRankingList
