@@ -1,4 +1,4 @@
-import { BANDS, MAP_GRADIENT_CSS, WEATHER_CONFIG } from '@/lib/scoring';
+import { BANDS, MAP_GRADIENT_CSS, NEUTRAL_GRADIENT_CSS, WEATHER_CONFIG } from '@/lib/scoring';
 import { t, ui } from '@/lib/utils/i18n';
 import { formatValue } from '@/lib/utils/format';
 import type { IndicatorDefinition, Locale } from '@/lib/domains/types';
@@ -34,8 +34,9 @@ export function MapLegend({ title, indicator, ranked, locale }: MapLegendProps) 
     : [0, 20, 40, 60, 80, 100].map((v) => ({ at: v, label: String(v) }));
 
   const unit = ranked !== null ? ui('rank', locale) : indicator ? t(indicator.unitLabel, locale) : ui('score100', locale);
-  const worst = t(WEATHER_CONFIG[BANDS[0]!.band].label, locale);
-  const best = t(WEATHER_CONFIG[BANDS[BANDS.length - 1]!.band].label, locale);
+  const isNeutral = indicator?.neutral === true;
+  const worst = isNeutral ? ui('lowest', locale) : t(WEATHER_CONFIG[BANDS[0]!.band].label, locale);
+  const best = isNeutral ? ui('highest', locale) : t(WEATHER_CONFIG[BANDS[BANDS.length - 1]!.band].label, locale);
 
   return (
     <section
@@ -47,7 +48,7 @@ export function MapLegend({ title, indicator, ranked, locale }: MapLegendProps) 
       <p className="text-xs text-text-secondary">{unit}</p>
 
       {/* A scale reads from left to right in every language, like the dial of the panels */}
-      <div className="h-[8px] rounded-sm mt-2" style={{ background: MAP_GRADIENT_CSS }} aria-hidden="true" />
+      <div className="h-[8px] rounded-sm mt-2" style={{ background: isNeutral ? NEUTRAL_GRADIENT_CSS : MAP_GRADIENT_CSS }} aria-hidden="true" />
       <div dir="ltr" className="relative h-[18px] text-2xs text-text-secondary tabular-nums">
         {ticks.map(({ at, label }) => (
           <span

@@ -130,5 +130,26 @@ export const MAP_COLOR_STOPS: ReadonlyArray<readonly [score: number, color: stri
   [100, BAND_COLORS.excellent],
 ];
 
-/** The map scale as a CSS gradient, worst on the left */
-export const MAP_GRADIENT_CSS = `linear-gradient(to right, ${MAP_COLOR_STOPS.map(([v, c]) => `${c} ${v}%`).join(', ')})`;
+/** Same scale for a figure that is neither good nor bad: from a little to a lot, clear of the grey of 'no data' */
+export const NEUTRAL_COLOR_STOPS: typeof MAP_COLOR_STOPS = [
+  [0,   '#35509A'],
+  [50,  '#6B9BE0'],
+  [100, '#D3E6FF'],
+];
+
+const gradient = (stops: typeof MAP_COLOR_STOPS) => `linear-gradient(to right, ${stops.map(([v, c]) => `${c} ${v}%`).join(', ')})`;
+/** The map scales as CSS gradients, worst (or least) on the left */
+export const MAP_GRADIENT_CSS = gradient(MAP_COLOR_STOPS);
+export const NEUTRAL_GRADIENT_CSS = gradient(NEUTRAL_COLOR_STOPS);
+
+/** Colour of a score on a scale of the map */
+export function mapColor(score: number, isNeutral = false): string {
+  if (score < 0) return BAND_COLORS.nodata;
+  const stops = isNeutral ? NEUTRAL_COLOR_STOPS : MAP_COLOR_STOPS;
+  const i = stops.findIndex(([stop]) => stop >= score);
+  const to = stops[i]!;
+  const from = stops[Math.max(0, i - 1)]!;
+  const ratio = to[0] === from[0] ? 0 : (score - from[0]) / (to[0] - from[0]);
+  const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16);
+  return `rgb(${[1, 3, 5].map((at) => Math.round(channel(from[1], at) * (1 - ratio) + channel(to[1], at) * ratio)).join(',')})`;
+}

@@ -16,6 +16,8 @@ export interface IndicatorDefinition {
   direction: Direction;
   /** Relative weight within the domain, normalized automatically; 0 = shown and ranked but not scored */
   weight: number;
+  /** Neither good nor bad: blue scale, no weather band, no cup. Goes with weight 0 and higher_is_better. */
+  neutral?: true;
   thresholds: {
     excellent: number;
     good: number;

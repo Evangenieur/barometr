@@ -37,6 +37,8 @@ interface CountryRankingListProps {
   onCountryOpen: (geoCode: string) => void;
   /** The figures of this indicator never have decimals */
   isWhole?: boolean;
+  /** Neither good nor bad: no cup, nor green or red */
+  isNeutral?: boolean;
   /** What is ranked */
   view: string;
   locale: Locale;
@@ -50,11 +52,12 @@ type RankRowProps = Omit<RankEntry, 'rawValue'> & {
   onCountrySelect: CountryRankingListProps['onCountrySelect'];
   onCountryOpen: CountryRankingListProps['onCountryOpen'];
   isWhole: boolean;
+  isNeutral: boolean;
   locale: Locale;
 };
 
 /** Drawn again only when its own figures change, and laid out only when in view: there are some 170, for each year */
-const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue, place, isActive, index, onCountrySelect, onCountryOpen, isWhole, locale }: RankRowProps) {
+const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue, place, isActive, index, onCountrySelect, onCountryOpen, isWhole, isNeutral, locale }: RankRowProps) {
   const name = countryName(geoCode, geoName, locale);
   const isFollowed = isActive && index !== null;
   const figure = rawValue ?? score;
@@ -86,7 +89,7 @@ const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue,
           <span className="text-xs text-text-muted flex-shrink-0">{ui('noData', locale)}</span>
         ) : (
           <>
-            <ScoreBar score={score} className="w-[44px] flex-shrink-0" />
+            <ScoreBar score={score} isNeutral={isNeutral} className="w-[44px] flex-shrink-0" />
             <span className="min-w-[30px] text-end font-semibold text-text-primary tabular-nums flex-shrink-0">
               {isActive
                 ? <Rolling value={figure} format={(v, isSettled) => (isSettled ? formatValue(v, locale) : formatTurning(v, figure, isWhole || rawValue === undefined, locale))} />
@@ -111,10 +114,10 @@ const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue,
   );
 });
 
-export function CountryRankingList({ entries, isMain = false, ranking = entries, activeCountryCode, onCountrySelect, onCountryOpen, isWhole = false, view, locale }: CountryRankingListProps) {
+export function CountryRankingList({ entries, isMain = false, ranking = entries, activeCountryCode, onCountrySelect, onCountryOpen, isWhole = false, isNeutral = false, view, locale }: CountryRankingListProps) {
   const ref = useRef<HTMLOListElement>(null);
   useRankGlide(ref);
-  useRankMoves(ref, entries, ranking, view);
+  useRankMoves(ref, entries, ranking, view, !isNeutral);
   const ties = new Map<number, number>();
   for (const { rank } of ranking) if (rank !== null) ties.set(rank, (ties.get(rank) ?? 0) + 1);
   const total = ranking.filter(({ rank }) => rank !== null).length;
@@ -128,12 +131,13 @@ export function CountryRankingList({ entries, isMain = false, ranking = entries,
           score={score}
           rank={rank}
           rawValue={rawValue}
-          place={rank === null ? null : placeOf({ rank, total, ties: ties.get(rank)! })}
+          place={rank === null || isNeutral ? null : placeOf({ rank, total, ties: ties.get(rank)! })}
           isActive={geoCode === activeCountryCode}
           index={isMain ? i : null}
           onCountrySelect={onCountrySelect}
           onCountryOpen={onCountryOpen}
           isWhole={isWhole}
+          isNeutral={isNeutral}
           locale={locale}
         />
       ))}

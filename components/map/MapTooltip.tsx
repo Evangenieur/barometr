@@ -71,7 +71,7 @@ export function MapTooltip({ x, y, countryName, countryCode, score, rank, totalR
                 {score}<span className="text-xs font-normal text-text-muted"> /100</span>
               </span>
             )}
-            <WeatherBadge score={score} locale={locale} className="self-center" />
+            {!indicator?.neutral && <WeatherBadge score={score} locale={locale} className="self-center" />}
           </div>
           {year !== undefined && <p className="text-xs text-text-muted tabular-nums mt-0.5">{year}</p>}
           {rank > 0 && (

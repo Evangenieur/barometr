@@ -63,10 +63,11 @@ const fiscalModule: DomainModule = {
         },
         unit: 'percent',
         unitLabel: { fr: '% PIB', en: '% GDP', es: '% PIB' },
-        // Ranked from the highest: the colour tells how much is spent, not how well
+        // Ranked from the highest
         direction: 'higher_is_better',
-        // Not scored: spending a lot is neither good nor bad in itself
+        // Spending a lot is neither good nor bad in itself
         weight: 0,
+        neutral: true,
         thresholds: { excellent: 50, good: 40, fair: 30, poor: 20 },
         minValue: 0,
         maxValue: 110,

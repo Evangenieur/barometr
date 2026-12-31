@@ -207,9 +207,9 @@ export const INDICATOR_NOTES: Record<string, Text> = {
     es: 'Barometr puntúa mejor unos impuestos bajos: es una elección, que ignora los servicios que financian.',
   },
   public_expenditure_gdp: {
-    fr: 'Ici, le vert veut dire « dépense beaucoup », pas « fait mieux ». Un petit PIB gonfle le chiffre : la guerre en Ukraine, ou le pétrole du Timor oriental, que son PIB ne compte pas. Pour certains pays, la dernière année est encore une estimation du FMI.',
-    en: 'Here green means “spends a lot”, not “does better”. A small GDP inflates the figure: war in Ukraine, or oil in Timor-Leste, which its GDP leaves out. For some countries, the latest year is still an IMF estimate.',
-    es: 'Aquí el verde significa «gasta mucho», no «lo hace mejor». Un PIB pequeño infla la cifra: la guerra en Ucrania, o el petróleo de Timor Oriental, que su PIB no cuenta. Para algunos países, el último año es todavía una estimación del FMI.',
+    fr: 'La couleur dit combien un pays dépense, pas s’il fait mieux. Un petit PIB gonfle le chiffre : la guerre en Ukraine, ou le pétrole du Timor oriental, que son PIB ne compte pas. Pour certains pays, la dernière année est encore une estimation du FMI.',
+    en: 'The colour tells how much a country spends, not whether it does better. A small GDP inflates the figure: war in Ukraine, or oil in Timor-Leste, which its GDP leaves out. For some countries, the latest year is still an IMF estimate.',
+    es: 'El color indica cuánto gasta un país, no si lo hace mejor. Un PIB pequeño infla la cifra: la guerra en Ucrania, o el petróleo de Timor Oriental, que su PIB no cuenta. Para algunos países, el último año es todavía una estimación del FMI.',
   },
   budget_balance_gdp: {
     fr: 'Une seule année peut tromper : une crise ou une recette exceptionnelle suffit à le faire bouger.',

@@ -25,7 +25,7 @@ import { SCROLLER, usePanelScroll } from '@/lib/panelScroll';
 import { markMember, mixId } from '@/lib/mix';
 import { MotionContext } from '@/lib/motion';
 import { isTied, placeOf, rankColor } from '@/lib/standing';
-import { getScoreColor } from '@/lib/scoring';
+import { getScoreColor, mapColor } from '@/lib/scoring';
 import { localeInfo } from '@/lib/i18n/locales';
 import { t, ui } from '@/lib/utils/i18n';
 import { formatChange, formatHeadline, formatPeriod, formatTurning, formatValue, hasRaisedOrdinals, ordinalSuffix } from '@/lib/utils/format';
@@ -42,6 +42,8 @@ const DISPLAY_KEY = 'barometr.display';
 
 interface RankProps {
   position: Position | null;
+  /** Neither good nor bad: no colour, cup nor mark of the last */
+  isNeutral?: boolean;
   locale: Locale;
 }
 
@@ -64,11 +66,11 @@ function Placed({ place, locale, children }: { place: Place | null; locale: Loca
 }
 
 /** '25e/170', in the colour of its place. null: the last one stays, for the time it takes to fade. */
-function Rank({ position, locale }: RankProps) {
+function Rank({ position, isNeutral = false, locale }: RankProps) {
   return (
     <span dir="ltr">
-      <span className={cn('font-semibold text-text-primary', COLOR_GLIDE)} style={{ color: rankColor(position) }}>
-        <LastMark place={placeOf(position)} locale={locale}><RollingRank rank={position?.rank ?? null} bare locale={locale} /></LastMark>
+      <span className={cn('font-semibold text-text-primary', COLOR_GLIDE)} style={{ color: isNeutral ? undefined : rankColor(position) }}>
+        <LastMark place={isNeutral ? null : placeOf(position)} locale={locale}><RollingRank rank={position?.rank ?? null} bare locale={locale} /></LastMark>
       </span>
       {/* Fixed width: the slashes line up from one row to the next */}
       <span className="inline-block w-[26px] text-start text-2xs font-normal text-text-secondary">
@@ -79,8 +81,8 @@ function Rank({ position, locale }: RankProps) {
 }
 
 /** Cup of a line that says a rank, and whether other countries share it. Neither moves anything around it. */
-function CupAndTie({ position, size, className, locale }: RankProps & { size: number; className: string }) {
-  const place = placeOf(position);
+function CupAndTie({ position, isNeutral = false, size, className, locale }: RankProps & { size: number; className: string }) {
+  const place = isNeutral ? null : placeOf(position);
   return (
     <span className={cn('relative inline-block', className)}>
       <PlaceIcon place={place} size={size} className="align-top" locale={locale} />
@@ -233,8 +235,11 @@ export const CountryPanel = memo(function CountryPanel({
         setExpandedDomains((open) => new Set([...open, ...getDomainsWith([own])]));
       }
       const next = isOn ? members.filter((m) => m !== id) : [...members, id];
-      const only = next.length === 1 ? markMember(next[0]!) : null;
-      if (next.length > 1) onFigureSelect(mixId(next), null);
+      // A figure that is neither good nor bad has no score to average: it stays circled beside the others
+      const scored = next.filter((m) => !markMember(m)?.indicator?.neutral);
+      const averaged = scored.length > 0 ? scored : next.slice(-1);
+      const only = averaged.length === 1 ? markMember(averaged[0]!) : null;
+      if (averaged.length > 1) onFigureSelect(mixId(averaged), null);
       else onFigureSelect(only?.domain?.id ?? null, only?.indicator?.id ?? null);
       // The global score alone has its own gauge at the top
       setMarks(next.length === 1 && next[0] === 'global' ? ['score'] : next, showsValues);
@@ -381,6 +386,7 @@ export const CountryPanel = memo(function CountryPanel({
     return {
       title: t((indicator ?? definition).label, locale),
       score,
+      isNeutral: indicator?.neutral === true,
       value: value ?? null,
       isWhole: indicator !== undefined && isWholeSeries(indicator.id),
       unit: indicator ? t(indicator.unitLabel, locale) : null,
@@ -434,13 +440,13 @@ export const CountryPanel = memo(function CountryPanel({
                       <RankText
                         rank={activeView.position?.rank ?? null}
                         total={activeView.position?.total ?? null}
-                        place={placeOf(activeView.position)}
+                        place={activeView.isNeutral ? null : placeOf(activeView.position)}
                         rankClassName={cn('font-semibold text-text-primary', COLOR_GLIDE)}
-                        rankStyle={{ color: rankColor(activeView.position) }}
+                        rankStyle={{ color: activeView.isNeutral ? undefined : rankColor(activeView.position) }}
                         locale={locale}
                       />
                       </Markable>
-                      <CupAndTie position={activeView.position} size={20} className="ms-4 align-[-4px]" locale={locale} />
+                      <CupAndTie position={activeView.position} isNeutral={activeView.isNeutral} size={20} className="ms-4 align-[-4px]" locale={locale} />
                     </p>
                   )}
                   {/* The change from the year before means nothing at this pace: it comes back once the dial stops */}
@@ -453,7 +459,7 @@ export const CountryPanel = memo(function CountryPanel({
                     </p>
                   )}
                 </div>
-                {(keepsPlace || activeView.score !== -1) && (
+                {!activeView.isNeutral && (keepsPlace || activeView.score !== -1) && (
                   <div className={cn('flex-shrink-0', whenShown(activeView.score !== -1))}><ScoreDial score={activeView.score} locale={locale} compact mark={<Markable id="score" fills />} /></div>
                 )}
               </div>
@@ -629,7 +635,7 @@ export const CountryPanel = memo(function CountryPanel({
                           const previous = aggregate.previous[ind.id];
                           const isIndActive = activeIndicatorId === ind.id;
                           const indPosition = rawValue !== undefined ? getCountryRank(countryCode, definition.id, ind.id, pastInd ?? undefined) : null;
-                          const indPlace = placeOf(indPosition);
+                          const indPlace = ind.neutral ? null : placeOf(indPosition);
                           const isWhole = isWholeSeries(ind.id);
                           const value = (
                             <Rolling
@@ -654,7 +660,7 @@ export const CountryPanel = memo(function CountryPanel({
                                 onClick={() => onFigureSelect(definition.id, ind.id)}
                                 className="flex items-start gap-2 flex-1 min-w-0 ps-4 py-1.5 text-start">
                               <span className="relative w-[15px] flex justify-center pt-[5px] flex-shrink-0">
-                                <span className="w-[7px] h-[7px] rounded-[2px]" style={{ backgroundColor: getScoreColor(indScore) }} aria-hidden="true" />
+                                <span className="w-[7px] h-[7px] rounded-[2px]" style={{ backgroundColor: ind.neutral ? mapColor(indScore, true) : getScoreColor(indScore) }} aria-hidden="true" />
                               </span>
                               <span className="flex-1 min-w-0 text-text-secondary">
                                 {t(ind.label, locale)}
@@ -673,7 +679,7 @@ export const CountryPanel = memo(function CountryPanel({
                                   <span className={cn('block', whenShown(hasFigure))} title={hasFigure ? undefined : missing}>
                                     <Markable id={indicatorMark(ind.id)} isRow>
                                     {display === 'rank' ? (
-                                      <Placed place={indPlace} locale={locale}><Rank position={indPosition} locale={locale} /></Placed>
+                                      <Placed place={indPlace} locale={locale}><Rank position={indPosition} isNeutral={ind.neutral === true} locale={locale} /></Placed>
                                     ) : (
                                       <>
                                         <Placed place={indPlace} locale={locale}><LastMark place={indPlace} locale={locale}><span className="font-semibold text-text-primary">{value}</span></LastMark></Placed>
@@ -693,7 +699,7 @@ export const CountryPanel = memo(function CountryPanel({
                                 )}
                               </button>
                               <span className="py-1.5 w-[14px] flex-shrink-0"><TrendBadge
-                                trend={(pastYear === null && !playing && aggregate.indicatorTrends[ind.id]) || 'nodata'}
+                                trend={(pastYear === null && !playing && !ind.neutral && aggregate.indicatorTrends[ind.id]) || 'nodata'}
                                 locale={locale}
                                 since={previous && `${formatValue(previous.value, locale)} (${formatPeriod(previous.period, locale)})`}
                               /></span>

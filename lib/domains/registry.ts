@@ -155,3 +155,8 @@ export function getDomainsByGroup(): Map<string, DomainModule[]> {
   // Remove empty groups
   return new Map([...result].filter(([, v]) => v.length > 0));
 }
+
+const NEUTRAL = new Set([...DOMAIN_REGISTRY.values()].flatMap((m) => m.definition.indicators.filter((i) => i.neutral).map((i) => i.id)));
+
+/** Shown without a verdict: more is neither better nor worse */
+export const isNeutral = (indicatorId: string | null | undefined): boolean => !!indicatorId && NEUTRAL.has(indicatorId);

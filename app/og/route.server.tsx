@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import * as flags from 'country-flag-icons/string/3x2';
 import shareMap from '@/lib/data/share-map.json';
-import { BANDS, BAND_COLORS, MAP_COLOR_STOPS, MAP_GRADIENT_CSS, WEATHER_CONFIG, getScoreColor, getWeatherBand } from '@/lib/scoring';
+import { BANDS, BAND_COLORS, MAP_GRADIENT_CSS, NEUTRAL_GRADIENT_CSS, WEATHER_CONFIG, getScoreColor, getWeatherBand, mapColor } from '@/lib/scoring';
 import { isTied } from '@/lib/standing';
 import { loadCatalog } from '@/lib/i18n/catalog';
 import { localeInfo, readLocale } from '@/lib/i18n/locales';
@@ -50,18 +50,8 @@ const fit = (text: string, sizes: Array<[maxLength: number, size: number]>, smal
 
 // ─── Drawings ─────────────────────────────────────────────────────────────────
 
-function mapColor(score: number): string {
-  if (score < 0) return BAND_COLORS.nodata;
-  const i = MAP_COLOR_STOPS.findIndex(([stop]) => stop >= score);
-  const to = MAP_COLOR_STOPS[i]!;
-  const from = MAP_COLOR_STOPS[Math.max(0, i - 1)]!;
-  const ratio = to[0] === from[0] ? 0 : (score - from[0]) / (to[0] - from[0]);
-  const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16);
-  return `rgb(${[1, 3, 5].map((at) => Math.round(channel(from[1], at) * (1 - ratio) + channel(to[1], at) * ratio)).join(',')})`;
-}
-
-function worldMap({ scores }: ShareView): string {
-  const paths = (shareMap.shapes as Array<[string, string]>).map(([id, d]) => `<path d="${d}" fill="${mapColor(scores[id] ?? -1)}"/>`).join('');
+function worldMap({ scores, isNeutral }: ShareView): string {
+  const paths = (shareMap.shapes as Array<[string, string]>).map(([id, d]) => `<path d="${d}" fill="${mapColor(scores[id] ?? -1, isNeutral)}"/>`).join('');
   return svgUrl(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${shareMap.width} ${shareMap.height}"><g stroke="${COLORS.void}" stroke-width=".5" stroke-linejoin="round" fill-rule="evenodd">${paths}</g></svg>`
   );
@@ -330,7 +320,7 @@ function RankingCard({ view }: { view: ShareView }) {
         </div>
         <div style={{ ...row, justifyContent: 'space-between', width: 390, marginTop: 16, paddingTop: 16, borderTop: `2px solid ${COLORS.border}` }}>
           <Text {...text} size={26} color={COLORS.secondary}>{ui('worldAvg', locale)}</Text>
-          <span style={{ fontSize: 26, color: COLORS.secondary }}>{`${view.average}/100`}</span>
+          <Text {...text} size={26} color={COLORS.secondary}>{view.averageText}</Text>
         </div>
       </div>
       <img src={worldMap(view)} width={680} height={Math.round((680 * shareMap.height) / shareMap.width)} />
@@ -359,7 +349,7 @@ export async function GET(request: Request) {
           </div>
           {view.country ? <CountryCard view={view} country={view.country} /> : <RankingCard view={view} />}
         </div>
-        <div style={{ display: 'flex', height: 12, backgroundImage: MAP_GRADIENT_CSS }} />
+        <div style={{ display: 'flex', height: 12, backgroundImage: view.isNeutral ? NEUTRAL_GRADIENT_CSS : MAP_GRADIENT_CSS }} />
       </div>
     ),
     {

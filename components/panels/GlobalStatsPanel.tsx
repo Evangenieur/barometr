@@ -3,8 +3,9 @@
 import { memo, useState } from 'react';
 import { ChevronDown, Star, X } from 'lucide-react';
 import { Roomy } from '@/components/ui/Roomy';
-import { DistributionBar } from '@/components/ui/DistributionBar';
+import { DistributionBar, valueSlices } from '@/components/ui/DistributionBar';
 import { ScoreDial } from '@/components/ui/ScoreDial';
+import { Rolling } from '@/components/ui/Rolling';
 import { Flag } from '@/components/ui/Flag';
 import { CountryRankingList } from '@/components/panels/CountryRankingList';
 import { AGGREGATE_DATA, isWholeSeries } from '@/lib/aggregate';
@@ -113,6 +114,11 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
   const entries = missing ? [...rankedCountries, { geoCode: missing.geoCode, geoName: missing.geoName, score: -1, rank: null }] : rankedCountries;
   const isWhole = activeIndicatorId !== null && isWholeSeries(activeIndicatorId);
 
+  // More is neither better nor worse: the average of the figures takes the place of the score
+  const activeIndicator = activeIndicatorId === null ? undefined : getDomainForIndicator(activeIndicatorId)?.definition.indicators.find((i) => i.id === activeIndicatorId);
+  const neutral = activeIndicator?.neutral ? activeIndicator : undefined;
+  const figures = neutral ? rankedCountries.flatMap((c) => c.rawValue ?? []) : [];
+
   const avgScore = 'worldAvgScore' in stats ? stats.worldAvgScore : stats.avgScore;
   const avgLabel = ui(mode === 'global' ? 'worldAvg' : mode === 'domain' ? 'domainAvg' : 'indicatorAvg', locale);
 
@@ -164,7 +170,16 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
       )}
 
       <div className="px-4 pt-4 pb-5">
-        <ScoreDial score={avgScore} locale={locale} />
+        {neutral ? (
+          <p className="text-center text-sm text-text-secondary tabular-nums">
+            <Rolling
+              value={figures.length > 0 ? figures.reduce((sum, v) => sum + v, 0) / figures.length : null}
+              format={(v) => formatValue(Math.round(v * 10) / 10, locale)}
+              className="text-[32px] leading-none font-bold text-text-primary"
+            />{' '}
+            {t(neutral.unitLabel, locale)}
+          </p>
+        ) : <ScoreDial score={avgScore} locale={locale} />}
         <p className="text-center text-xs text-text-muted mt-1">
           {avgLabel} · {ui('nCountries', locale, { n: stats.totalCountries })}
         </p>
@@ -172,13 +187,13 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
 
       <section className="px-4 pb-5">
         <h3 className="text-xs text-text-muted mb-2">{ui('distribution', locale)}</h3>
-        <DistributionBar distribution={stats.distribution} total={stats.totalCountries} locale={locale} />
+        <DistributionBar distribution={stats.distribution} slices={neutral && valueSlices(figures, neutral, locale)} total={stats.totalCountries} locale={locale} />
       </section>
 
       <div className="grid grid-cols-2 border-y border-border-subtle divide-x rtl:divide-x-reverse divide-border-subtle">
         {/* From the ranking, which settles ties on the raw value */}
-        <Extreme label={ui('best', locale)} country={rankedCountries[0]} onSelect={onCountrySelect} locale={locale} />
-        <Extreme label={ui('worst', locale)} country={rankedCountries[rankedCountries.length - 1]} onSelect={onCountrySelect} locale={locale} />
+        <Extreme label={ui(neutral ? 'highest' : 'best', locale)} country={rankedCountries[0]} onSelect={onCountrySelect} locale={locale} />
+        <Extreme label={ui(neutral ? 'lowest' : 'worst', locale)} country={rankedCountries[rankedCountries.length - 1]} onSelect={onCountrySelect} locale={locale} />
       </div>
 
       {/* In the sheet of small screens, what the trophy button promises comes first */}
@@ -248,6 +263,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
                       onCountrySelect={onCountryFollow}
                       onCountryOpen={onCountrySelect}
                       isWhole={isWhole}
+                      isNeutral={neutral !== undefined}
                       view={`${activeDomainId}/${activeIndicatorId}`}
                       locale={locale}
                     />
@@ -263,6 +279,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
               onCountrySelect={onCountryFollow}
               onCountryOpen={onCountrySelect}
               isWhole={isWhole}
+              isNeutral={neutral !== undefined}
               view={`${activeDomainId}/${activeIndicatorId}`}
               locale={locale}
             />
