@@ -37,9 +37,12 @@ import { getDomain } from '@/lib/domains/registry';
 import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
 import { getCurrentYears, getSeriesInfo, GLOBAL_PAST, loadArchive, pastShareOfMix } from '@/lib/history';
 import { MotionContext } from '@/lib/motion';
+import { viewOf } from '@/lib/replay/carry';
 import { recorder } from '@/lib/replay/recorder';
 import { useRecorder } from '@/lib/replay/useRecorder';
 import { useReplay } from '@/lib/replay/useReplay';
+import { useWork } from '@/lib/replay/useWork';
+import { openWork } from '@/lib/address';
 import { useInstalledApp } from '@/lib/useInstalledApp';
 import { useTimeline } from '@/lib/useTimeline';
 import type { HistoryFrame } from '@/lib/history';
@@ -83,7 +86,10 @@ function MapAppInner() {
   const [linkView] = useState(() => (left ? null : openingView()));
   // Or what someone did while the years played, shown again before the map settles on that part
   const showPanel = useRef<(nav: NavState) => void>(() => {});
-  const replay = useReplay(left === null, {
+  // What they recorded themselves, when the page was loaded again
+  const [work] = useState(() => openWork(left !== null));
+  const [opened] = useState(() => readNav(window.location.search));
+  const replay = useReplay(left === null && !work, work, {
     onPanel: (next) => showPanel.current(next),
     changeNav,
     onStart: () => {
@@ -279,11 +285,20 @@ function MapAppInner() {
   const isCovered = isMobileSidebarOpen || !isMapReady || !isDetailReady;
   // Past years: played when a map opens, once it is drawn and the menu no longer covers it
   const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isCovered, { year: nav.year, setYear },
-    left && left.year !== null ? { view: `${left.nav.domainId ?? ''}/${left.nav.indicatorId ?? ''}`, year: left.year, isPlaying: left.isPlaying } : null,
+    // On the year it was on, without playing
+    work && !left ? { view: viewOf(opened), year: opened.year ?? Infinity, isPlaying: false }
+      : left && left.year !== null ? { view: `${left.nav.domainId ?? ''}/${left.nav.indicatorId ?? ''}`, year: left.year, isPlaying: left.isPlaying && !work } : null,
     { isDriven: () => replay.isOn || (!reducedMotion && recorder.awaits()), heldYear: () => recorder.opensOn, rests: recorder.rests });
   replay.live.current = { nav: seenNav, timeline, status: historyStatus, isReady: isReady && isMapReady };
+  useWork();
   const [isAwaited, setAwaited] = useRecorder(timeline, seenNav, replay);
-  const { play: playAgain, leave: leaveMap, isOn: isReplaying } = replay;
+  const { play: playAgain, leave: leaveMap, isOn: isReplaying, takeBack } = replay;
+  const isBackAtWork = useRef(work === null);
+  useEffect(() => {
+    if (isBackAtWork.current || !timeline || !isReady || !isMapReady) return;
+    isBackAtWork.current = true;
+    takeBack();
+  }, [timeline, isReady, isMapReady, takeBack]);
   // Recorded on another map, played on this one as the years of a map do when it opens
   useEffect(() => {
     if (!isAwaited || !timeline || isCovered) return;

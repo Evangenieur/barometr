@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { reopenApp, writeAddress } from '@/lib/address';
 import { openingView } from '@/lib/mapView';
 import { addressReplay, holdAddress, isAddressHeld } from '@/lib/replay/address';
 import { loadCatalog } from '@/lib/i18n/catalog';
@@ -82,6 +83,7 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
       if (left) setNav(left);
       return setLocale(readLocale(new URLSearchParams(window.location.search).get('lang')) ?? keptLocale() ?? 'fr');
     };
+    reopenApp();
     openingView();
     const opened = read();
     // The link holds the view a replay ends on: the page opens on the one it starts from
@@ -109,13 +111,8 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
   // Sync state → URL
   useEffect(() => {
     if (!isReady || isAddressHeld()) return;
-    const newUrl = window.location.pathname + navSearch(isAbout() ? null : nav, locale) + window.location.hash;
-    if (shouldPushRef.current) {
-      window.history.pushState(null, '', newUrl);
-      shouldPushRef.current = false;
-    } else {
-      window.history.replaceState(null, '', newUrl);
-    }
+    writeAddress(window.location.pathname + navSearch(isAbout() ? null : nav, locale), { isNew: shouldPushRef.current });
+    shouldPushRef.current = false;
   }, [nav, locale, isReady]);
 
   const changeNav = useCallback((change: (nav: NavState) => NavState) => setNav(change), []);

@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadArchive } from '@/lib/history';
 import { yearAt } from '@/lib/clock';
+import { cameFromOutside } from '@/lib/address';
 import { rankingIn } from '@/lib/linkFavorites';
 import { readNav } from '@/lib/mapMemory';
 import { restingBearing } from '@/lib/orientation';
 import { currentAngle, openingView } from '@/lib/mapView';
-import { addressReplay, dropReplay, holdAddress } from '@/lib/replay/address';
+import { addressReplay, beginLinkReplay, claimReplay, holdAddress } from '@/lib/replay/address';
 import { showsSame } from '@/lib/replay/edit';
 import { poseAt } from '@/lib/replay/path';
 import { recorder } from '@/lib/replay/recorder';
 import type { NavState } from '@/lib/domains/types';
 import type { Bounds } from '@/lib/mapView';
-import type { Place } from '@/lib/replay/recorder';
+import type { Aside, Place } from '@/lib/replay/recorder';
+import type { Work } from '@/lib/address';
 import type { FrameSize, Replay, Stack } from '@/lib/replay/codec';
 import type { Pose } from '@/lib/replay/path';
 import type { Clock } from '@/lib/clock';
@@ -61,7 +63,8 @@ const isSameView = (a: NavState, b: NavState): boolean => a.domainId === b.domai
  * Plays again what a shared link recorded. The year on the dial sets the pace: the map and the panels
  * follow it, and wait with it when a view takes time to load. The visitor takes over as soon as they touch the map, the dial or a button.
  */
-export function useReplay(isAllowed: boolean, hands: Hands) {
+/** `work`: the visitor's own, found again */
+export function useReplay(isAllowed: boolean, work: Work | null, hands: Hands) {
   const [replay, setReplay] = useState<Replay | null>(() => (isAllowed ? addressReplay() : null));
   /** The view it ends on */
   const [ending, setEnding] = useState(() => {
@@ -91,7 +94,12 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
   const [pilot, setPilot] = useState<Pilot | null>(() => (replay ? pilotOf(replay, at) : null));
 
   // Shown again by the button of the dial, whatever the visitor does in between
-  useEffect(() => { if (replay) recorder.adopt(window.location.hash, replay); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (replay) {
+      beginLinkReplay();
+      recorder.adopt(window.location.hash, replay);
+    } else if (work) recorder.takeBack(work.recording, (work.aside as Aside | undefined) ?? null);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Shows what was recorded. `from`: the year it goes on from, null for the first one of the dial and the view the recording started on. */
   const show = useCallback((from: number | null, isJoining: boolean) => {
@@ -144,7 +152,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     }
     isOnRef.current = false;
     holdAddress(false);
-    dropReplay();
+    claimReplay();
     setReplay(null);
     setPilot(null);
     // Another object, so that the address is written
@@ -277,6 +285,16 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     leaveSoon();
     return true;
   }, [lead, leaveSoon, showStack]);
+
+  /** The page was loaded again: the map as it was recorded for the year it stands on, to go on from there */
+  const takeBack = useCallback(() => {
+    const { timeline } = live.current;
+    if (!timeline || !recorder.saved) return;
+    const { year } = timeline.frames[timeline.index]!;
+    scrubbed.current = null;
+    scrub(year, true);
+    if (timeline.isLatest) recorder.finish(year);
+  }, [scrub]);
 
   /** The years stop on this one, with what was recorded for it. `isStill`: the dial already stood there. */
   const halt = useCallback((year: number, isStill: boolean) => {
@@ -421,7 +439,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
 
   // The same address with another replay, pasted over this one: the browser does not load the page again
   useEffect(() => {
-    const open = () => { if (addressReplay() || rankingIn(window.location.hash)) window.location.reload(); };
+    const open = () => { if (!cameFromOutside()) return; if (addressReplay() || rankingIn(window.location.hash)) window.location.reload(); };
     window.addEventListener('hashchange', open);
     return () => {
       window.removeEventListener('hashchange', open);
@@ -429,7 +447,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     };
   }, []);
 
-  return { replay, isOn, pilot, isLed, live, play, amend, shift, scrub, halt, leave, isAsked };
+  return { replay, isOn, pilot, isLed, live, play, amend, shift, scrub, halt, leave, isAsked, takeBack };
 }
 
 /** What the address does not say */

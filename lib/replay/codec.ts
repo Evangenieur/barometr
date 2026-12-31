@@ -7,7 +7,7 @@ import { MAX_REST_S } from '@/lib/clock';
 import { cleanNote, MAX_NOTE } from '@/lib/notes';
 import { getAllDomains } from '@/lib/domains/registry';
 import { MARK_SEPARATOR } from '@/lib/marks';
-import { recordingIn } from '@/lib/linkFavorites';
+import { recordingIn } from '@/lib/address';
 import { SCROLL_HEAD, SCROLL_PARTS } from '@/lib/panelScroll';
 import { isSamePanel } from '@/lib/replay/edit';
 import { BitReader, BitWriter } from '@/lib/replay/bits';

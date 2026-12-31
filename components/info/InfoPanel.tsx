@@ -9,6 +9,7 @@ import { InfoHow } from '@/components/info/InfoHow';
 import { InfoMap } from '@/components/info/InfoMap';
 import { InfoMore } from '@/components/info/InfoMore';
 import { PanelSizeButton } from '@/components/panels/PanelSize';
+import { writeAddress } from '@/lib/address';
 import { hasInfoCatalog, loadInfoCatalog } from '@/lib/i18n/catalog';
 import { infoText } from '@/lib/info/infoText';
 import { useNavigation } from '@/lib/context/NavigationContext';
@@ -93,7 +94,7 @@ export default function InfoPanel({ view, domainId, indicatorId, countryCode, on
 
   // The browser's Back, or a swipe, leaves a long text before it leaves the map
   const openPage = (next: InfoPage) => {
-    window.history.pushState(null, '', window.location.href);
+    writeAddress(window.location.pathname + window.location.search, { isNew: true });
     setPage(next);
   };
   const { nav } = useNavigation();
@@ -108,7 +109,7 @@ export default function InfoPanel({ view, domainId, indicatorId, countryCode, on
     const leave = (e: PopStateEvent) => {
       // Only the text goes: the year or the language may have changed since it was opened
       e.stopImmediatePropagation();
-      window.history.replaceState(null, '', address.current());
+      writeAddress(address.current());
       if (isClosing.current) closePanel.current();
       else setPage(null);
     };

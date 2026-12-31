@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import { recordingIn, writeLinkRanking } from '@/lib/linkFavorites';
+import { isOwnWork, recordingIn } from '@/lib/address';
+import { writeLinkRanking } from '@/lib/linkFavorites';
 import { decodeReplay } from '@/lib/replay/codec';
 import { recorder } from '@/lib/replay/recorder';
 import { flyToShare } from '@/lib/shareFlight';
@@ -23,8 +24,8 @@ export function useShareLink() {
   const share = useCallback(async (button: Element) => {
     if (isBusy.current) return;
     const address = new URL(window.location.href);
-    // Without one, the address keeps the replay it came with
-    const recording = recorder.hash() ?? recordingIn(address.hash);
+    // Without one, the address keeps the replay it came with, if any
+    const recording = recorder.hash() ?? (isOwnWork() ? '' : recordingIn(address.hash));
     const stacks = decodeReplay(recording)?.stacks ?? [];
     const favorites = writeLinkRanking(recording !== '', stacks.some(({ nav }) => nav.ranking));
     address.hash = [recording, favorites].filter(Boolean).join('&');

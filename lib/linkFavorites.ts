@@ -4,18 +4,16 @@
  * They only serve on this link: the visitor's own stay as they are.
  */
 import { useSyncExternalStore } from 'react';
+import { FAVORITES_PARAM as PARAM, writeAddress } from '@/lib/address';
 import { addFavorites, readFavorites } from '@/lib/favorites';
 import type { SheetSize } from '@/lib/mapMemory';
 
-const PARAM = 'f=';
 const SIZES: SheetSize[] = ['part', 'dial', 'full'];
 /** A list that long says nothing any more, and makes a long link */
 const MAX = 60;
 
 interface LinkRanking { codes: string[]; opensAt: SheetSize | null }
 
-/** The parts of what follows the # sign */
-export const recordingIn = (hash: string): string => hash.replace(/^#/, '').split('&').find((part) => !part.startsWith(PARAM)) ?? '';
 export function rankingIn(hash: string): LinkRanking | null {
   const text = hash.replace(/^#/, '').split('&').find((part) => part.startsWith(PARAM))?.slice(PARAM.length);
   if (!text || !/^([A-Z]{2})+(\.[0-2])?$/.test(text)) return null;
@@ -46,10 +44,7 @@ export function leaveLinkFavorites(keeps: boolean): void {
   const codes = linkRanking()?.codes ?? [];
   held = null;
   if (keeps) addFavorites(codes);
-  const recording = recordingIn(window.location.hash);
-  if (rankingIn(window.location.hash)) {
-    window.history.replaceState(null, '', window.location.pathname + window.location.search + (recording && `#${recording}`));
-  }
+  if (rankingIn(window.location.hash)) writeAddress(window.location.pathname + window.location.search, { dropsFavorites: true });
   tell();
 }
 
