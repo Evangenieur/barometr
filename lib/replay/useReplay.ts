@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadArchive } from '@/lib/history';
+import { yearAt } from '@/lib/clock';
 import { rankingIn } from '@/lib/linkFavorites';
 import { readNav } from '@/lib/mapMemory';
 import { restingBearing } from '@/lib/orientation';
@@ -13,7 +14,8 @@ import type { Bounds } from '@/lib/mapView';
 import type { Place } from '@/lib/replay/recorder';
 import type { FrameSize, Replay, Stack } from '@/lib/replay/codec';
 import type { Pose } from '@/lib/replay/path';
-import type { Clock, Timeline, TimelineState } from '@/lib/useTimeline';
+import type { Clock } from '@/lib/clock';
+import type { Timeline, TimelineState } from '@/lib/useTimeline';
 
 /** Leads the map while a replay is on */
 export interface Pilot {
@@ -91,8 +93,8 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
 
   /** Shows what was recorded. `from`: the year it goes on from, null for the first one of the dial and the view the recording started on. */
   const show = useCallback((from: number | null, isJoining: boolean) => {
-    const { stacks, keys } = restful(recorder.saved!);
-    const replay = { stacks, keys };
+    const { stacks, keys, rests } = restful(recorder.saved!);
+    const replay = { stacks, keys, rests };
     const next = from === null ? 1 : Math.max(1, stacks.findLastIndex(({ year }) => year <= from) + 1);
     const start = stacks[next - 1]!;
     begin.current = { next, year: from, isJoining };
@@ -271,6 +273,18 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     return true;
   }, [lead, leaveSoon, showStack]);
 
+  /** The years stop on this one, with what was recorded for it. `isStill`: the dial already stood there. */
+  const halt = useCallback((year: number, isStill: boolean) => {
+    if (isOnRef.current) takeOver();
+    if (isStill) return;
+    const { timeline } = live.current;
+    const index = timeline?.frames.findIndex((f) => f.year === year) ?? -1;
+    if (index === -1) return;
+    timeline!.seek(index);
+    scrubbed.current = null;
+    scrub(year, true);
+  }, [scrub, takeOver]);
+
   useEffect(() => {
     if (!replay || !ending || state !== 'on') return;
     const { stacks } = replay;
@@ -338,7 +352,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
 
       const { clock } = timeline ?? { clock: null };
       if (step === 'playing' && clock) {
-        at.current = Math.max(at.current, clock.from + Math.max(0, now - clock.startedAt) / clock.yearMs);
+        at.current = Math.max(at.current, yearAt(clock, now));
       } else if (step === 'playing' && !timeline?.isPlaying && !isPaused(timeline)) {
         step = 'over';
       }
@@ -410,7 +424,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     };
   }, []);
 
-  return { replay, isOn, pilot, isLed, live, play, amend, shift, scrub, leave };
+  return { replay, isOn, pilot, isLed, live, play, amend, shift, scrub, halt, leave };
 }
 
 /** What the address does not say */
@@ -420,9 +434,9 @@ const placeAt = (replay: Replay, year: number): Place => ({ pose: poseAt(replay.
 const turnsOf = ({ keys }: Replay): boolean => keys.some(({ bearing }) => Math.abs(bearing) >= LAID_BEARING);
 
 /** The map ends straight when it was nearly so, as when a hand lets go of it */
-function restful({ stacks, keys }: Replay): Replay {
+function restful({ stacks, keys, rests }: Replay): Replay {
   const last = keys[keys.length - 1]!;
-  return { stacks, keys: [...keys.slice(0, -1), { ...last, bearing: restingBearing(last.bearing, true) }] };
+  return { stacks, rests, keys: [...keys.slice(0, -1), { ...last, bearing: restingBearing(last.bearing, true) }] };
 }
 
 /** From a place to another that may move meanwhile */

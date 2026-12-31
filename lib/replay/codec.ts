@@ -3,6 +3,7 @@
  * after the # sign: it never reaches the server. The rest of the address is the view they ended on.
  * Links live longer than code: never change what a VERSION means, add another one.
  */
+import { MAX_REST_S } from '@/lib/clock';
 import { getAllDomains } from '@/lib/domains/registry';
 import { MARK_SEPARATOR } from '@/lib/marks';
 import { recordingIn } from '@/lib/linkFavorites';
@@ -10,6 +11,7 @@ import { SCROLL_HEAD, SCROLL_PARTS } from '@/lib/panelScroll';
 import { isSamePanel } from '@/lib/replay/edit';
 import { BitReader, BitWriter } from '@/lib/replay/bits';
 import { rounded, STEP, worldPx } from '@/lib/replay/path';
+import type { Rest } from '@/lib/clock';
 import type { NavState, SheetSize } from '@/lib/domains/types';
 import type { Key, Pose } from '@/lib/replay/path';
 
@@ -20,6 +22,8 @@ const VERSION_PANEL = 2;
 const VERSION_START = 3;
 /** The panel always follows, with the height of its sheet; the start says whether it is a keyframe */
 const VERSION_SIZE = 4;
+/** Says whether the start is a keyframe, whether the panel follows, whether its height does; ends with the pauses */
+const VERSION_REST = 5;
 const SIZES: SheetSize[] = ['part', 'dial', 'full'];
 const SIZE_BITS = 2;
 const PARAM = 'r=';
@@ -34,6 +38,8 @@ export interface Replay {
   /** The first one is the start; each holds the whole view, whatever changed that year */
   stacks: Stack[];
   keys: Key[];
+  /** Years the animation stops on for a while, in order */
+  rests: Rest[];
   /** The visitor chose the start themselves: it is a keyframe like the others */
   hasStart?: boolean | undefined;
 }
@@ -189,12 +195,17 @@ const isSameNav = (a: NavState, b: NavState) =>
 
 const EMPTY: NavState = { domainId: null, indicatorId: null, countryCode: null, year: null, marks: [], showsValues: false };
 
-function write({ stacks, keys: placed, hasStart }: Replay): string {
+function write({ stacks, keys: placed, rests, hasStart }: Replay): string {
   const out = new BitWriter();
   const hasPanel = stacks.some(({ nav }) => !isSamePanel(nav, EMPTY));
   const hasSize = stacks.some(({ nav }) => (nav.size ?? 'part') !== 'part');
-  out.bits(hasSize ? VERSION_SIZE : hasStart ? VERSION_START : hasPanel ? VERSION_PANEL : VERSION, 3);
-  if (hasSize) out.flag(hasStart ?? false);
+  const hasRests = rests.length > 0;
+  out.bits(hasRests ? VERSION_REST : hasSize ? VERSION_SIZE : hasStart ? VERSION_START : hasPanel ? VERSION_PANEL : VERSION, 3);
+  if (hasRests) {
+    out.flag(hasStart ?? false);
+    out.flag(hasPanel || hasSize);
+    if (hasPanel || hasSize) out.flag(hasSize);
+  } else if (hasSize) out.flag(hasStart ?? false);
   else if (hasStart) out.flag(hasPanel);
   const { year: first, nav: start } = stacks[0]!;
   out.signed(first - BASE_YEAR, 5);
@@ -230,11 +241,20 @@ function write({ stacks, keys: placed, hasStart }: Replay): string {
     out.flag(stack !== undefined);
     if (stack) {
       writeNav(out, stack.nav, nav);
-      if (hasPanel) writePanel(out, stack.nav, nav, hasSize);
+      if (hasPanel || hasSize) writePanel(out, stack.nav, nav, hasSize);
       nav = stack.nav;
       const isResized = !isSameFrame(stack.frame, frame);
       out.flag(isResized);
       if (isResized) writeFrame(out, frame = stack.frame);
+    }
+  }
+  if (hasRests) {
+    out.natural(rests.length, 0);
+    let before = first - 1;
+    for (const rest of rests) {
+      out.natural(rest.year - before - 1, 2);
+      out.natural(rest.seconds - 1, 1);
+      before = rest.year;
     }
   }
   return out.toString();
@@ -249,12 +269,14 @@ export function decodeReplay(hash: string): Replay | null {
   try {
     const input = new BitReader(text.slice(PARAM.length));
     const version = input.bits(3);
-    if (version < VERSION || version > VERSION_SIZE) return null;
-    const hasSize = version === VERSION_SIZE;
-    const hasStart = hasSize ? input.flag() : version === VERSION_START;
-    const hasPanel = hasSize || (hasStart ? input.flag() : version === VERSION_PANEL);
+    if (version < VERSION || version > VERSION_REST) return null;
+    const hasRests = version === VERSION_REST;
+    const hasStart = hasRests || version === VERSION_SIZE ? input.flag() : version === VERSION_START;
+    const hasPanel = version === VERSION_SIZE || (hasRests || hasStart ? input.flag() : version === VERSION_PANEL);
+    const hasSize = version === VERSION_SIZE || (hasRests && hasPanel && input.flag());
     let year = BASE_YEAR + input.signed(5);
     const startYear = input.flag() ? year : null;
+    const first = year;
     year--;
     const stacks: Stack[] = [];
     const keys: Key[] = [];
@@ -280,7 +302,13 @@ export function decodeReplay(hash: string): Replay | null {
         stacks.push({ year, nav, frame });
       }
     }
-    return keys.length > 0 && stacks.length > 0 ? { stacks, keys, hasStart } : null;
+    const rests: Rest[] = [];
+    let before = first - 1;
+    for (let left = hasRests ? input.natural(0) : 0; left > 0; left--) {
+      before += input.natural(2) + 1;
+      rests.push({ year: before, seconds: Math.min(MAX_REST_S, input.natural(1) + 1) });
+    }
+    return keys.length > 0 && stacks.length > 0 ? { stacks, keys, rests, hasStart } : null;
   } catch {
     return null;
   }
