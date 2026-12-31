@@ -18,6 +18,7 @@ import { circlesRank, markOfView } from '@/lib/marks';
 import { mixesGlobal } from '@/lib/mix';
 import { linkRanking, shownRanking } from '@/lib/linkFavorites';
 import { currentScroll, FOLLOW } from '@/lib/panelScroll';
+import { mapColor } from '@/lib/scoring';
 import { rankScore } from '@/lib/standing';
 import { MapNote } from '@/components/map/MapNote';
 import { MapTimeline, MapYear } from '@/components/map/MapTimeline';
@@ -307,12 +308,26 @@ function MapAppInner() {
   const [writingFor, setWritingFor] = useState<HistoryFrame | null>(null);
   const dialFrame = timeline?.frames[timeline.index] ?? null;
   if (writingFor && (writingFor !== dialFrame || timeline?.isPlaying)) setWritingFor(null);
-  // The figures of the selected country, under the graduations of the dial
+  // A circled rank: the map takes the colour of each country's rank
+  const isRankMap = nav.countryCode !== null && circlesRank(nav.marks, nav.showsValues, markOfView(nav.domainId, nav.indicatorId));
+  const isNeutralMap = activeIndicator?.neutral === true;
+  // The graduations of the dial rise to the figures of the selected country
   const dialFrames = timeline?.frames;
   const curve = useMemo(() => {
     const isLatestApart = nav.indicatorId === null && (nav.domainId === null || mixesGlobal(nav.domainId) || pastShareOfMix(nav.domainId) !== null);
-    return dialFrames && nav.countryCode !== null ? curveOf(dialFrames, nav.countryCode, isLatestApart) : null;
-  }, [dialFrames, nav.countryCode, nav.domainId, nav.indicatorId]);
+    const code = nav.countryCode;
+    if (!dialFrames || code === null) return null;
+    return curveOf(dialFrames, code, {
+      isIndicator: nav.indicatorId !== null,
+      isLatestApart,
+      // As on the map: that of its rank once one is circled
+      colorOf: (frame) => {
+        const past = frame === dialFrames[dialFrames.length - 1] ? undefined : frame;
+        const rank = isRankMap ? rankScore(getCountryRank(code, nav.domainId, nav.indicatorId, past)) : null;
+        return mapColor(rank ?? frame.scores[code] ?? -1, isNeutralMap);
+      },
+    });
+  }, [dialFrames, nav.countryCode, nav.domainId, nav.indicatorId, isRankMap, isNeutralMap]);
   // Its place stays while the years of another map download: the year would jump up, then down again
   const hasCurveRoom = curve !== null || (nav.countryCode !== null && historyStatus === 'loading');
   const latestFrame = timeline?.frames[timeline.frames.length - 1];
@@ -353,8 +368,6 @@ function MapAppInner() {
   /** For the country under the pointer */
   const rankOf = (code: string) => getCountryRank(code, nav.domainId, nav.indicatorId, pastFrame ?? undefined);
 
-  // A circled rank: the map takes the colour of each country's rank
-  const isRankMap = nav.countryCode !== null && circlesRank(nav.marks, nav.showsValues, markOfView(nav.domainId, nav.indicatorId));
   const shownScores = pastFrame?.scores ?? scoreMap;
   const rankMap = useMemo(() => {
     if (!isRankMap) return null;
