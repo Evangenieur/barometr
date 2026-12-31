@@ -1,6 +1,6 @@
 import {
   Activity, Armchair, CloudFog, Cpu, Droplets, Eye, Factory, Fuel, GraduationCap, HandCoins,
-  HeartPulse, Landmark, Leaf, Percent, Scale, ShieldCheck, ShoppingCart, Smile, Swords,
+  HeartPulse, Landmark, Leaf, LineChart, Percent, Scale, ShieldCheck, ShoppingCart, Smile, Swords,
   ThermometerSun, TrainFront, Users, Vote,
   type LucideIcon,
 } from 'lucide-react';
@@ -40,7 +40,7 @@ interface DomainIconProps {
 
 /** Line icon of a domain. A domain without one here falls back to the emoji of its definition. */
 export function DomainIcon({ definition, size = 16, className }: DomainIconProps) {
-  const Icon = ICONS[definition.id];
+  const Icon = definition.group === 'outlook' ? LineChart : ICONS[definition.id];
   if (!Icon) {
     return <span className={className} style={{ fontSize: size, lineHeight: 1 }} aria-hidden="true">{definition.icon}</span>;
   }

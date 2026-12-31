@@ -405,6 +405,12 @@ function MapAppInner() {
     setInfoOpen(false);
   }, [setCountry]);
 
+  /** From the search */
+  const handleViewSelect = useCallback((domainId: string, indicatorId: string | null) => {
+    setView(domainId, indicatorId, null);
+    setMobileSidebarOpen(false);
+  }, [setView]);
+
   /** From its row in the ranking. Once the panel was scrolled elsewhere, a tap comes back to it; the next one lets it go. */
   const isFollowedRow = scroll === FOLLOW;
   const followCountry = useCallback((code: string) => {
@@ -627,6 +633,7 @@ function MapAppInner() {
             onDomainSelect={setDomain}
             onIndicatorSelect={setIndicator}
             onCountrySelect={handleCountrySelect}
+            onViewSelect={handleViewSelect}
             locale={locale}
           />
         </div>
@@ -751,6 +758,7 @@ function MapAppInner() {
               onDomainSelect={(id) => { setDomain(id); }}
               onIndicatorSelect={(id) => { setIndicator(id); if (id !== null) setMobileSidebarOpen(false); }}
               onCountrySelect={(code) => { handleCountrySelect(code); setMobileSidebarOpen(false); }}
+              onViewSelect={handleViewSelect}
               locale={locale}
             />
           </nav>
