@@ -121,7 +121,7 @@ export class Recorder {
   play(clock: Clock, isFromStart: boolean, nav: NavState): void {
     const { from } = clock;
     this.undoing = null;
-    this.isOver = false;
+    this.isOver = this.hasEnded = false;
     const isAfresh = isFromStart || !this.isOn || !this.tape || from < this.tape.first;
     if (isAfresh) this.save();
     if (isAfresh && !isFromStart && this.kept && from > this.kept.replay.stacks[0]!.year) {
@@ -159,11 +159,24 @@ export class Recorder {
   /** What was recorded has been shown to its end, on that year */
   finish(year: number): void {
     this.resume(year, null, null, true);
-    this.isOver = true;
+    this.isOver = this.hasEnded = true;
     this.tell();
   }
   /** It is about to be shown */
-  start(): void { this.isOver = false; }
+  start(): void { this.isOver = this.hasEnded = false; }
+
+  /** The years have just played to their end, not turned there by hand */
+  private hasEnded = false;
+  isAtEnd = (): boolean => this.hasEnded;
+  /** The recording already shown leaving for the share button, as written in the address: once is enough, until it changes */
+  private told: string | null = null;
+  /** true: this recording has not left yet; now it has */
+  tells(): boolean {
+    this.settle();
+    if (!this.kept || this.kept.hash === this.told) return false;
+    this.told = this.kept.hash;
+    return true;
+  }
 
   /** Ends the recording, to show it again. false: there is none. */
   save(): boolean {
@@ -184,6 +197,7 @@ export class Recorder {
   /** The recording of a link: it can be shown and shared again like the visitor's own. */
   adopt(hash: string, replay: Replay): void {
     this.kept = { hash: recordingIn(hash), replay, marks: NONE, isRaw: true };
+    this.told = this.kept.hash;
     if (this.years) this.setYears(this.years);
     this.tell();
   }
@@ -245,6 +259,7 @@ export class Recorder {
     const next: Carried = { whole, view: viewOf(nav), end, shown: null };
     const replay = bring(next, nav, years);
     const moved = this.keep(toKeyframes(replay, years, marksOf(replay)));
+    if (kept.hash === this.told) this.told = moved?.hash ?? null;
     this.carried = next;
     next.shown = { hash: moved?.hash ?? null, first: years[0]!, last: years[years.length - 1]! };
     if (!this.tape) { this.kept = moved; return false; }
@@ -277,6 +292,8 @@ export class Recorder {
   heldYear: number | null = null;
   /** For the dial of the next map: on its first year when it stood on the first one here */
   get opensOn(): number | null { return this.startsThere && this.heldYear !== null ? -Infinity : this.heldYear; }
+  /** What goes from one map to the other had left for the share button: it is the same, written otherwise */
+  private wasTold = false;
   /** The other map was asked for on the first year: it is the start the visitor wants */
   private startsThere = false;
 
@@ -287,6 +304,7 @@ export class Recorder {
     const { isOver } = this;
     this.save();
     const { kept, carried } = this;
+    this.wasTold = kept !== null && kept.hash === this.told;
     const end = this.years?.[this.years.length - 1] ?? 0;
     if (carried?.shown) {
       if ((kept?.hash ?? null) !== carried.shown.hash) {
@@ -322,6 +340,7 @@ export class Recorder {
       replay.hasStart = true;
     } else if (!carried) return false;
     this.kept = this.keep(toKeyframes(replay, years, marksOf(replay)));
+    if (this.wasTold && !startsThere) this.told = this.kept?.hash ?? null;
     if (carried) carried.shown = { hash: this.kept?.hash ?? null, first: years[0]!, last: years[years.length - 1]! };
     if (heldYear === null && nav.year === null) return true;
     if (this.kept) this.resume(year, null, null, true);
@@ -454,6 +473,7 @@ export class Recorder {
 
   /** The dial stopped, or was turned by hand */
   stop(year: number, isEnd: boolean): void {
+    if (isEnd && this.clock) this.hasEnded = true;
     this.clock = null;
     this.year = year;
     if (!this.isOn) return;

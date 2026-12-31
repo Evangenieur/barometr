@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { OrientationContext, pointIn } from '@/lib/orientation';
+import { EraseAll } from '@/components/map/EraseButton';
 import { recorder } from '@/lib/replay/recorder';
 import { dialDots } from '@/lib/shareFlight';
 import { cn } from '@/lib/utils/cn';
@@ -424,23 +425,26 @@ export function YearDial({ frames, index, onSeek, onScrub, onShift, onKeyframe, 
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center">
-        <span className="flex justify-end pe-2.5">{children}</span>
-        <span
-          {...hold}
-          className="pointer-events-auto touch-none cursor-grab active:cursor-grabbing flex overflow-hidden text-[44px] md:text-[56px] low:text-[34px] font-extrabold tabular-nums text-text-primary select-none [text-shadow:none] [mask-image:linear-gradient(transparent,#000_16%,#000_84%,transparent)]"
-          style={{ height: `${DIGIT_EM}em`, lineHeight: DIGIT_EM }}
-          aria-hidden="true"
-        >
-          {PLACES.map((place, i) => (
-            <span
-              key={place}
-              ref={(el) => { wheelsRef.current[i] = el; }}
-              className="block"
-              style={{ transform: `translateY(${-wheelPosition(position.current, place) * DIGIT_EM}em)` }}
-            >
-              {DIGITS.map((digit, k) => <span key={k} className="block">{digit}</span>)}
-            </span>
-          ))}
+        <span className={cn('flex justify-end pe-2.5 transition-opacity duration-150', isThreatened && 'opacity-0')}>{children}</span>
+        <span className="relative">
+          <span
+            {...hold}
+            className={cn('pointer-events-auto touch-none cursor-grab active:cursor-grabbing flex overflow-hidden text-[44px] md:text-[56px] low:text-[34px] font-extrabold tabular-nums text-text-primary select-none [text-shadow:none] [mask-image:linear-gradient(transparent,#000_16%,#000_84%,transparent)] transition-opacity duration-150', isThreatened && 'opacity-0')}
+            style={{ height: `${DIGIT_EM}em`, lineHeight: DIGIT_EM }}
+            aria-hidden="true"
+          >
+            {PLACES.map((place, i) => (
+              <span
+                key={place}
+                ref={(el) => { wheelsRef.current[i] = el; }}
+                className="block"
+                style={{ transform: `translateY(${-wheelPosition(position.current, place) * DIGIT_EM}em)` }}
+              >
+                {DIGITS.map((digit, k) => <span key={k} className="block">{digit}</span>)}
+              </span>
+            ))}
+          </span>
+          {isThreatened && <EraseAll locale={locale} />}
         </span>
         <span className="flex ps-2.5">{side}</span>
       </div>

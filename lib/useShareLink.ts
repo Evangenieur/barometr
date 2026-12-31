@@ -37,12 +37,12 @@ export function useShareLink() {
     const url = address.href;
     let flight = 0;
     if (recording && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      flight = flyToShare(button, false);
+      flight = flyToShare(button, 'share');
       setSending(true);
       setTimeout(() => setSending(false), LABEL_MS);
     }
     if (typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches) {
-      // The share sheet needs a tap still fresh, which half a second leaves it: only where the browser can tell
+      // The share sheet needs a tap still fresh, which less than a second leaves it: only where the browser can tell
       if (flight > 0 && navigator.userActivation) {
         isBusy.current = true;
         await new Promise((done) => setTimeout(done, flight));

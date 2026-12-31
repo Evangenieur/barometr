@@ -450,6 +450,7 @@
   "Simple average of the chosen scores, for the countries that have them all.": "বাছাই করা স্কোরগুলোর সরল গড়, যেসব দেশের সবগুলো আছে তাদের জন্য।",
   "Erase the moves of {years}": "{years}-এর নড়াচড়া মুছুন",
   "Hold: erase everything": "চেপে ধরে রাখুন: সব মুছুন",
+  "Erase everything": "সব মুছুন",
   "Undo erase": "মোছা বাতিল করুন",
   "Undo move": "সরানো বাতিল করুন",
   "Link copied, with your favourites": "লিংক কপি হয়েছে, আপনার প্রিয় দেশসহ",

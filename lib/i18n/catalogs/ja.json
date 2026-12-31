@@ -450,6 +450,7 @@
   "Simple average of the chosen scores, for the countries that have them all.": "選んだスコアの単純平均。すべてのスコアがそろう国のみが対象です。",
   "Erase the moves of {years}": "{years} の操作を消去",
   "Hold: erase everything": "長押し：すべて消去",
+  "Erase everything": "すべて消去",
   "Undo erase": "消去を取り消す",
   "Undo move": "移動を取り消す",
   "Hold a dot to move it to another year": "点を長押しすると別の年へ移動できます",

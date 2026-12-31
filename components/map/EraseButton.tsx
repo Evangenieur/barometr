@@ -26,17 +26,27 @@ function countHints(add: number): number {
   return hintsGiven;
 }
 
-/** Fills with red from the bottom, over `fill` ms; 'tried' starts to, then empties, on its own */
-export function Bin({ size, fill }: { size: number; fill: number | null | 'tried' }) {
+/** Fills with red from the bottom, over `fill` ms; 'tried' starts to, then empties, on its own; 'held' fills up as soon as it is there */
+export function Bin({ size, fill }: { size: number; fill: number | null | 'tried' | 'held' }) {
   return (
     <span className="relative block" aria-hidden="true">
       <Trash2 size={size} strokeWidth={1.75} className={ICON} />
       <Trash2
         size={size}
         strokeWidth={1.75}
-        className={cn('absolute inset-0 text-[#F0445A] fill-[#F0445A]/40', fill === 'tried' ? 'bin-tried' : 'transition-[clip-path] ease-linear')}
-        style={fill === 'tried' ? undefined : { clipPath: `inset(${fill === null ? 100 : 0}% 0 0 0)`, transitionDuration: `${fill ?? 150}ms` }}
+        className={cn('absolute inset-0 text-[#F0445A] fill-[#F0445A]/40', fill === 'tried' ? 'bin-tried' : fill === 'held' ? 'bin-held' : 'transition-[clip-path] ease-linear')}
+        style={fill === 'tried' ? undefined : fill === 'held' ? { animationDuration: `${HOLD_MS - TAP_MS}ms` } : { clipPath: `inset(${fill === null ? 100 : 0}% 0 0 0)`, transitionDuration: `${fill ?? 150}ms` }}
       />
+    </span>
+  );
+}
+
+/** The finger is on the bin: a large one fills up beside it, in place of the year. The dots about to go are just above. */
+export function EraseAll({ locale }: { locale: Locale }) {
+  return (
+    <span className="erase-all absolute inset-y-0 end-0 flex items-center gap-2 whitespace-nowrap text-text-primary pointer-events-none" aria-hidden="true">
+      <span className="text-sm font-semibold [text-shadow:0_0_4px_#0B1219]" dir="auto">{ui('eraseAll', locale)}</span>
+      <Bin size={38} fill="held" />
     </span>
   );
 }

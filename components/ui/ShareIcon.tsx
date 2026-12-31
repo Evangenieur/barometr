@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
 
+const WAIT_MS = 6000;
+
 interface ShareIconProps {
   size: number;
   /** The first keyframe flies to it */
@@ -25,17 +27,40 @@ export function ShareIcon({ size, isMain = false, isSending, locale }: ShareIcon
     if (!hasMoves) { setLanded(false); return; }
     // Came with the link: it is there already
     const isOwn = recordingIn(window.location.hash) === '';
-    const ms = isMain && isOwn && ref.current ? flyToShare(ref.current, true) : 0;
-    const timer = setTimeout(() => setLanded(true), ms);
+    if (!isMain || !isOwn) { setLanded(true); return; }
+    // Once the hand has left the map: under a gesture, nobody would see it
+    const since = performance.now();
+    let timer: ReturnType<typeof setTimeout>;
+    const leave = () => {
+      if ((recorder.isBusy() || recorder.marks.length === 0) && performance.now() - since < WAIT_MS) { timer = setTimeout(leave, 100); return; }
+      timer = setTimeout(() => setLanded(true), ref.current ? flyToShare(ref.current, 'first') : 0);
+    };
+    leave();
     return () => clearTimeout(timer);
   }, [hasMoves, isMain]);
+
+  // Played to the end, all of them go into the link, those of the dial staying where they are
+  const isAtEnd = useSyncExternalStore(recorder.subscribe, recorder.isAtEnd, () => false);
+  const [landings, setLandings] = useState(0);
+  useEffect(() => {
+    if (!isMain || !isAtEnd) return;
+    const since = performance.now();
+    let timer: ReturnType<typeof setTimeout>;
+    const leave = () => {
+      if (recorder.isBusy() && performance.now() - since < WAIT_MS) { timer = setTimeout(leave, 100); return; }
+      if (!recorder.tells() || !ref.current) return;
+      timer = setTimeout(() => { setLanded(true); setLandings((n) => n + 1); }, flyToShare(ref.current, 'end'));
+    };
+    timer = setTimeout(leave, 300);
+    return () => clearTimeout(timer);
+  }, [isAtEnd, isMain]);
 
   return (
     <span ref={ref} className="relative flex">
       <Share2 size={size} aria-hidden="true" />
       {hasMoves && isLanded && (
         <span
-          key={String(isSending)}
+          key={`${isSending} ${landings}`}
           data-share-dot
           className="share-dot absolute -top-[3px] -end-[4px] w-[7px] h-[7px] rounded-full bg-[#F0445A] ring-[1.5px] ring-void"
           style={isSending ? { animationDelay: '260ms' } : undefined}

@@ -8,11 +8,9 @@ export interface Point { x: number; y: number }
 export const dialDots: { current: (() => Point[]) | null } = { current: null };
 
 const COLOR = '#F0445A';
-const SIZE_PX = 9;
-/** The first one, alone, takes its time; together they leave one after the other */
-const ALONE_MS = 750;
-const FLIGHT_MS = 300;
-const ALL_LEAVE_MS = 160;
+const SIZE_PX = 14;
+/** The first one, alone, takes its time; together they leave one after the other, faster when the phone's share sheet waits for them */
+const FLIGHTS = { first: { lasts: 1200, leave: 0 }, end: { lasts: 1000, leave: 500 }, share: { lasts: 600, leave: 250 } };
 const MAX_DOTS = 12;
 
 const middleOf = (target: Element): Point => {
@@ -21,20 +19,20 @@ const middleOf = (target: Element): Point => {
 };
 
 /** Returns when the last one lands, in ms; 0 when nothing flies */
-export function flyToShare(target: Element, isAlone: boolean): number {
+export function flyToShare(target: Element, when: keyof typeof FLIGHTS): number {
   const all = dialDots.current?.() ?? [];
   if (all.length === 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0;
-  const dots = isAlone ? all.slice(0, 1) : all.slice(0, MAX_DOTS);
+  const dots = when === 'first' ? all.slice(0, 1) : all.slice(0, MAX_DOTS);
   const to = middleOf(target);
-  const duration = isAlone ? ALONE_MS : FLIGHT_MS;
-  const gap = dots.length > 1 ? Math.min(45, ALL_LEAVE_MS / (dots.length - 1)) : 0;
+  const { lasts: duration, leave } = FLIGHTS[when];
+  const gap = dots.length > 1 ? Math.min(90, leave / (dots.length - 1)) : 0;
   dots.forEach((from, i) => {
     const dot = document.createElement('span');
     dot.setAttribute('aria-hidden', 'true');
     dot.dataset.flight = '';
     Object.assign(dot.style, {
       position: 'fixed', zIndex: '190', left: `${-SIZE_PX / 2}px`, top: `${-SIZE_PX / 2}px`, width: `${SIZE_PX}px`, height: `${SIZE_PX}px`,
-      borderRadius: '50%', background: COLOR, boxShadow: '0 0 0 1.5px #FFFFFF, 0 0 12px 2px rgba(240, 68, 90, 0.7)', pointerEvents: 'none',
+      borderRadius: '50%', background: COLOR, boxShadow: '0 0 0 2px #FFFFFF, 0 0 18px 5px rgba(240, 68, 90, 0.8)', pointerEvents: 'none',
     });
     document.body.append(dot);
     // Dips away from the button first, then swings to it
@@ -43,7 +41,7 @@ export function flyToShare(target: Element, isAlone: boolean): number {
     const frames = Array.from({ length: steps + 1 }, (_, k) => {
       const t = k / steps;
       const at = (axis: 'x' | 'y') => (1 - t) ** 2 * from[axis] + 2 * t * (1 - t) * bend[axis] + t * t * to[axis];
-      return { transform: `translate(${at('x')}px, ${at('y')}px) scale(${1 + 0.8 * Math.sin(Math.PI * t) - 0.3 * t})` };
+      return { transform: `translate(${at('x')}px, ${at('y')}px) scale(${0.7 + 0.9 * Math.sin(Math.PI * t) - 0.1 * t})` };
     });
     dot.animate(frames, { duration, delay: i * gap, easing: 'cubic-bezier(0.45, 0, 0.6, 1)', fill: 'both' }).onfinish = () => dot.remove();
   });
