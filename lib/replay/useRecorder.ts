@@ -36,16 +36,16 @@ export function useRecorder(timeline: Timeline | null, nav: NavState, isReplayin
     const before = seen.current;
     seen.current = { clock, frames, year };
     if (isReplaying || !frames || year === null) return;
-    const now = performance.now();
     if (clock) {
       if (clock !== before.clock) recorder.play(clock, clock.from === frames[0]!.year, navRef.current);
     } else if (before.frames !== frames) {
       // Another view, on the year it opens on
     } else if (before.clock) {
-      recorder.stop(now, year, isLatest);
+      recorder.stop(year, isLatest);
     } else if (year !== before.year && !isPlaying) {
-      recorder.stop(now, year, isLatest);
+      recorder.stop(year, isLatest);
     }
+    if (!clock && !isPlaying) recorder.arm(frames[0]!.year, year, navRef.current);
   }, [clock, frames, year, isLatest, isPlaying, isReplaying]);
 
   useEffect(() => () => recorder.forget(), []);

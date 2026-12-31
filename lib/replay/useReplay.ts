@@ -48,6 +48,7 @@ const HELD = '.maplibregl-canvas-container, [data-year-strip], [role="slider"]';
 const LAID_BEARING = 60;
 /** Time the map takes to a recorded place it was away from */
 const GLIDE_MS = 600;
+const JOIN_MS = 60;
 
 /**
  * Plays again what a shared link recorded. The year on the dial sets the pace: the map and the panels
@@ -67,20 +68,66 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
   /** Year on the dial, with its fraction */
   const at = useRef(replay?.stacks[0]!.year ?? 0);
   /** Where the replay starts: the year asked of the dial, and the first stack still to come */
-  const begin = useRef({ next: 1, year: null as number | null });
+  const begin = useRef({ next: 1, year: null as number | null, isJoining: false });
   /** While the page itself leads the map: where it is, and what the hand on the dial asks for */
   const led = useRef<Place | null>(null);
   const scrubbed = useRef<{ replay: Replay; year: number } | null>(null);
   const leadTimer = useRef<ReturnType<typeof setTimeout>>();
+  const joinTimer = useRef<ReturnType<typeof setInterval>>();
+  /** Fingers and buttons down */
+  const pointers = useRef(new Set<number>());
   const [pilot, setPilot] = useState<Pilot | null>(() => (replay ? pilotOf(replay, at) : null));
 
   // Shown again by the button of the dial, whatever the visitor does in between
   useEffect(() => { if (replay) recorder.adopt(window.location.hash, replay); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Shows what was recorded. `from`: the year it goes on from, null for the first one of the dial and the view the recording started on. */
+  const show = useCallback((from: number | null, isJoining: boolean) => {
+    const { stacks, keys } = restful(recorder.saved!);
+    const replay = { stacks, keys };
+    const next = from === null ? 1 : Math.max(1, stacks.findLastIndex(({ year }) => year <= from) + 1);
+    const start = stacks[next - 1]!;
+    begin.current = { next, year: from, isJoining };
+    clearTimeout(leadTimer.current);
+    clearInterval(joinTimer.current);
+    isOnRef.current = true;
+    recorder.start();
+    setReplay(replay);
+    setEnding({ nav: { ...stacks[stacks.length - 1]!.nav, year: null }, isOfLink: false });
+    at.current = from ?? start.year;
+    holdAddress(true);
+    const { now, turns, landing } = pilotOf(replay, at);
+    const place = recorder.place;
+    // From where a hand left the map, without a jump
+    setPilot({ now: isJoining && place ? blend(place, now) : now, turns, landing });
+    if (!isJoining) {
+      handsRef.current.onStart();
+      handsRef.current.changeNav((now) => ({ ...start.nav, year: from === null ? null : now.year }));
+    }
+    setState('on');
+  }, []);
+
+  /** false: there is nothing to show again */
+  const play = useCallback((from: number | null): boolean => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    if ((from !== null && !recorder.goesOn(from)) || !recorder.save()) return false;
+    show(from, false);
+    return true;
+  }, [show]);
+
   const takeOver = useCallback(() => {
     if (isOnRef.current) {
       const { nav, timeline } = live.current;
       recorder.resume(Number.isFinite(at.current) ? at.current : timeline?.frames[timeline.index]?.year ?? 0, timeline?.clock ?? null, nav);
+      // The years go on meanwhile. Once the hand is off the map, so does what was recorded for those to come.
+      clearInterval(joinTimer.current);
+      joinTimer.current = setInterval(() => {
+        const isPlaying = live.current.timeline?.clock && recorder.saved;
+        if (isPlaying && (pointers.current.size > 0 || recorder.isBusy())) return;
+        clearInterval(joinTimer.current);
+        const year = isPlaying ? recorder.join() : null;
+        if (year !== null) show(year, true);
+      }, JOIN_MS);
     }
     isOnRef.current = false;
     holdAddress(false);
@@ -89,28 +136,20 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     setPilot(null);
     // Another object, so that the address is written
     handsRef.current.changeNav((nav) => ({ ...nav }));
-  }, []);
+  }, [show]);
 
-  /** From this year on, or when null from the first year of the dial and the view the recording started on, with all that was recorded. false: there is nothing to show again. */
-  const play = useCallback((from: number | null): boolean => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-    if (from !== null && !recorder.goesOn(from)) return false;
-    if (!recorder.save()) return false;
-    const { stacks, keys } = restful(recorder.saved!);
-    const replay = { stacks, keys };
-    const next = from === null ? 1 : Math.max(1, stacks.findLastIndex(({ year }) => year <= from) + 1);
-    const start = stacks[next - 1]!;
-    begin.current = { next, year: from };
-    clearTimeout(leadTimer.current);
-    setReplay(replay);
-    setEnding({ nav: { ...stacks[stacks.length - 1]!.nav, year: null }, isOfLink: false });
-    at.current = from ?? start.year;
-    holdAddress(true);
-    handsRef.current.onStart();
-    handsRef.current.changeNav((now) => ({ ...start.nav, year: from === null ? null : now.year }));
-    setPilot(pilotOf(replay, at));
-    setState('on');
-    return true;
+  useEffect(() => {
+    const down = (e: PointerEvent) => { pointers.current.add(e.pointerId); };
+    const up = (e: PointerEvent) => { pointers.current.delete(e.pointerId); };
+    document.addEventListener('pointerdown', down, true);
+    document.addEventListener('pointerup', up, true);
+    document.addEventListener('pointercancel', up, true);
+    return () => {
+      document.removeEventListener('pointerdown', down, true);
+      document.removeEventListener('pointerup', up, true);
+      document.removeEventListener('pointercancel', up, true);
+      clearInterval(joinTimer.current);
+    };
   }, []);
 
   /** The map goes to where `target` says and follows it, until `leave` */
@@ -118,23 +157,8 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     clearTimeout(leadTimer.current);
     const from = led.current ?? recorder.place;
     if (!from) return;
-    const since = performance.now();
-    const isBrief = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setPilot({
-      now: () => {
-        const t = isBrief ? 1 : Math.min(1, (performance.now() - since) / GLIDE_MS);
-        const share = t * t * (3 - 2 * t);
-        const mix = (a: number, b: number) => a + (b - a) * share;
-        const { pose, frame } = target();
-        led.current = {
-          pose: { x: mix(from.pose.x, pose.x), y: mix(from.pose.y, pose.y), zoom: mix(from.pose.zoom, pose.zoom), bearing: mix(from.pose.bearing, pose.bearing) },
-          frame: { width: mix(from.frame.width, frame.width), height: mix(from.frame.height, frame.height) },
-        };
-        return led.current;
-      },
-      turns,
-      landing: null,
-    });
+    const now = blend(from, target);
+    setPilot({ now: () => (led.current = now()), turns, landing: null });
   }, []);
   const leave = useCallback(() => {
     clearTimeout(leadTimer.current);
@@ -178,8 +202,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     shown.year = year >= timeline.frames[timeline.frames.length - 1]!.year ? Infinity : year;
     showStack(stackAt(shown.replay, shown.year), Math.round(year), isStill);
     if (!isStill) return;
-    if (shown.year === Infinity) recorder.save();
-    else if (recorder.isOn) recorder.resume(year, null, null, recorder.isRecording());
+    recorder.resume(year, null, null, true);
     leaveSoon();
   }, [lead, leaveSoon, showStack]);
 
@@ -228,7 +251,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
     let { next } = begin.current;
     let view = viewOf(start.nav);
     /** view: another map loads. dial: it goes to its year. clock: the years are about to pass. */
-    let step: 'view' | 'dial' | 'clock' | 'playing' | 'over' = 'view';
+    let step: 'view' | 'dial' | 'clock' | 'playing' | 'over' = begin.current.isJoining ? 'playing' : 'view';
     const isPaused = (timeline: Timeline | null) => !!timeline && !timeline.isPlaying && !timeline.isLatest;
     let since = 0;
     let index = 0;
@@ -306,6 +329,7 @@ export function useReplay(isAllowed: boolean, hands: Hands) {
         return null;
       });
       setState('done');
+      if (timeline) recorder.finish(final.year ?? timeline.frames[timeline.frames.length - 1]!.year);
       holdAddress(false);
       if (final.year !== null && timeline) timeline.seek(Math.max(0, timeline.frames.findLastIndex((f) => f.year <= final.year!)));
       // The latest year of another map: without one, it would play from its first
@@ -364,6 +388,22 @@ const turnsOf = ({ keys }: Replay): boolean => keys.some(({ bearing }) => Math.a
 function restful({ stacks, keys }: Replay): Replay {
   const last = keys[keys.length - 1]!;
   return { stacks, keys: [...keys.slice(0, -1), { ...last, bearing: restingBearing(last.bearing, true) }] };
+}
+
+/** From a place to another that may move meanwhile */
+function blend(from: Place, target: () => Place): () => Place {
+  const since = performance.now();
+  const isBrief = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return () => {
+    const t = isBrief ? 1 : Math.min(1, (performance.now() - since) / GLIDE_MS);
+    const share = t * t * (3 - 2 * t);
+    const mix = (a: number, b: number) => a + (b - a) * share;
+    const { pose, frame } = target();
+    return {
+      pose: { x: mix(from.pose.x, pose.x), y: mix(from.pose.y, pose.y), zoom: mix(from.pose.zoom, pose.zoom), bearing: mix(from.pose.bearing, pose.bearing) },
+      frame: { width: mix(from.frame.width, frame.width), height: mix(from.frame.height, frame.height) },
+    };
+  };
 }
 
 function pilotOf(replay: Replay, at: { current: number }): Pilot {
