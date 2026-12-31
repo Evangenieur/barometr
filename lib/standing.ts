@@ -22,6 +22,20 @@ export function placeOf(position: Position | null): Place | null {
   return position.rank + position.ties - 1 === position.total ? 'last' : null;
 }
 
+/**
+ * Places of a few countries among themselves, from their ranks in the world, null without a figure. Three cups, and the
+ * last one's mark for the fourth: with two or three countries, a cup says enough. Nothing when they are all equal.
+ */
+export function placesAmong(ranks: (number | null)[]): (Place | null)[] {
+  const known = ranks.filter((rank) => rank !== null);
+  if (new Set(known).size < 2) return ranks.map(() => null);
+  return ranks.map((rank) => {
+    if (rank === null) return null;
+    const place = 1 + known.filter((other) => other < rank).length;
+    return place <= 3 ? (place as Place) : 'last';
+  });
+}
+
 /** A rank on the map's scale, from 0 for the last to 100 for the first; null: too few countries to rank */
 export function rankScore(position: Position | null): number | null {
   if (!position || position.total < MIN_COUNTRIES) return null;

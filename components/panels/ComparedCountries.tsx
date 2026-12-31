@@ -1,11 +1,14 @@
-import { memo, useContext } from 'react';
+import { memo, useContext, useRef } from 'react';
 import { Flag } from '@/components/ui/Flag';
 import { Markable } from '@/components/ui/Markable';
+import { PlaceIcon } from '@/components/ui/PlaceIcon';
 import { Rolling, RollingRank, wholeNumber, wholeYear } from '@/components/ui/Rolling';
 import { AGGREGATE_DATA, getCountryRank, isWholeSeries } from '@/lib/aggregate';
 import { COMPARE_COLORS } from '@/lib/compare';
 import { getDomain } from '@/lib/domains/registry';
 import { MotionContext } from '@/lib/motion';
+import { useRankGlide } from '@/lib/rankGlide';
+import { placesAmong } from '@/lib/standing';
 import { cn } from '@/lib/utils/cn';
 import { countryName } from '@/lib/utils/countries';
 import { formatChange, formatHeadline, formatPeriod, formatTurning, formatValue } from '@/lib/utils/format';
@@ -29,8 +32,9 @@ interface ComparedCountriesProps {
 const BIG = 1000;
 const show = (value: number, locale: Locale) => (Math.abs(value) < BIG ? formatHeadline : formatValue)(value, locale);
 
-/** Same grid for all the rows: the figures line up */
-const ROW = 'grid grid-cols-[minmax(0,1fr)_64px_60px_54px] items-center gap-x-1.5 w-full min-h-[38px] ps-4 pe-4 text-start';
+/** Same grid for all the rows: the figures line up. Same height: they slide by whole rows. */
+const COMPARED_PX = 38;
+const ROW = 'grid grid-cols-[minmax(0,1fr)_82px_56px_54px] items-center gap-x-1.5 w-full h-[38px] ps-4 pe-4 text-start';
 const FIGURE = 'text-end tabular-nums whitespace-nowrap';
 
 function figuresOf(code: string, { domainId, indicatorId, frame }: Pick<ComparedCountriesProps, 'domainId' | 'indicatorId' | 'frame'>) {
@@ -57,6 +61,11 @@ export const ComparedCountries = memo(function ComparedCountries({ codes, main, 
   const unit = indicator ? t(indicator.unitLabel, locale) : '/100';
   const isWhole = !indicator || isWholeSeries(indicator.id);
   const rows = codes.map((code) => ({ code, name: countryName(code, code, locale), tone: COMPARE_COLORS[codes.indexOf(code)], ...figuresOf(code, { domainId, indicatorId, frame }) }));
+  // A ranking of their own, by their rank in the world; without a figure, below. Equal, in the order they were chosen.
+  const places = placesAmong(rows.map(({ position }) => position?.rank ?? null));
+  const ranked = rows.map((row, i) => ({ ...row, place: places[i]! })).sort((a, b) => (a.position?.rank ?? Infinity) - (b.position?.rank ?? Infinity) || 0);
+  const list = useRef<HTMLDivElement>(null);
+  useRankGlide(list, COMPARED_PX);
   const own = rows.find(({ code }) => code === main)!;
 
   return (
@@ -66,11 +75,11 @@ export const ComparedCountries = memo(function ComparedCountries({ codes, main, 
         {/* Some names say it already */}
         {!title.includes(unit) && <span className="font-normal text-text-muted"> · {indicator ? unit : <bdi dir="ltr">{unit}</bdi>}</span>}
       </p>
-      <div className={cn(ROW, '!min-h-[20px] text-2xs text-text-muted')} aria-hidden="true">
+      <div className={cn(ROW, '!h-[20px] text-2xs text-text-muted')} aria-hidden="true">
         <span /><span /><span className={FIGURE}>{ui('gap', locale)}</span><span className={FIGURE}>{ui('rank', locale)}</span>
       </div>
-      <div>
-        {rows.map(({ code, name, tone, value, period, position }) => {
+      <div ref={list}>
+        {ranked.map(({ code, name, tone, value, period, position, place }) => {
           const isMain = code === main;
           const gap = isMain || value === null || own.value === null ? null : value - own.value;
           const figure = (
@@ -93,6 +102,8 @@ export const ComparedCountries = memo(function ComparedCountries({ codes, main, 
                 </span>
               </span>
               <span className={cn(FIGURE, 'relative')}>
+                {/* Neither good nor bad: in order, no cups */}
+                {indicator?.neutral !== true && <PlaceIcon place={place} size={17} withLast className="align-[-3px] me-1.5" locale={locale} />}
                 {value === null && <span className="absolute end-0 text-text-muted">–</span>}
                 <span dir="ltr" className={cn(value === null && 'invisible')}>{isMain ? <Markable id={indicator ? 'value' : 'score'} isTight>{figure}</Markable> : figure}</span>
               </span>
@@ -105,8 +116,8 @@ export const ComparedCountries = memo(function ComparedCountries({ codes, main, 
             </>
           );
           return isMain
-            ? <div key={code} className={cn(ROW, 'relative bg-elevated')}>{cells}</div>
-            : <button key={code} onClick={() => onPick(code)} className={cn(ROW, 'relative hover:bg-elevated/60 transition-colors')}>{cells}</button>;
+            ? <div key={code} className={cn(ROW, 'relative z-[1] bg-elevated')}>{cells}</div>
+            : <button key={code} onClick={() => onPick(code)} className={cn(ROW, 'relative bg-surface hover:bg-elevated transition-colors')}>{cells}</button>;
         })}
       </div>
       <p className={cn('px-4 pt-1.5 text-2xs text-text-muted', playing && 'invisible')}>{ui('compareHelp', locale)}</p>

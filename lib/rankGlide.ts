@@ -36,7 +36,7 @@ export const slideOf = (row: Element): number | undefined => {
  * Rows slide to their new rank when the years reorder them. Each keeps its speed when the next year sends it elsewhere,
  * so that nothing jerks. The followed one sticks to the edges of the view (see `sticky` on it) rather than leave it.
  */
-export function useRankGlide(ref: RefObject<HTMLOListElement>): void {
+export function useRankGlide(ref: RefObject<HTMLElement>, rowPx = ROW_PX): void {
   const { ms } = useContext(MotionContext);
   const frame = useRef(0);
   const at = useRef(0);
@@ -49,7 +49,7 @@ export function useRankGlide(ref: RefObject<HTMLOListElement>): void {
     const rows = [...list.children] as HTMLElement[];
     let isMoving = false;
     rows.forEach((row, i) => {
-      const to = i * ROW_PX;
+      const to = i * rowPx;
       const slide = slides.get(row);
       if (!slide) { slides.set(row, { y: to, perSecond: 0, to, shift: 0 }); return; }
       slide.to = to;
@@ -63,7 +63,7 @@ export function useRankGlide(ref: RefObject<HTMLOListElement>): void {
     let top = 0;
     for (let el: HTMLElement | null = list; el && el !== box; el = el.offsetParent as HTMLElement | null) top += el.offsetTop;
     const height = box?.clientHeight ?? 0;
-    const end = (rows.length - 1) * ROW_PX;
+    const end = (rows.length - 1) * rowPx;
 
     const draw = (now: number): boolean => {
       const seconds = Math.max(0, now - at.current) / 1000;
@@ -85,7 +85,7 @@ export function useRankGlide(ref: RefObject<HTMLOListElement>): void {
       }
       box?.dispatchEvent(new CustomEvent(ROWS_MOVE, { detail: now }));
       const from = (box?.scrollTop ?? 0) - top;
-      const [low, high] = [from + HEAD_PX, from + height - ROW_PX];
+      const [low, high] = [from + HEAD_PX, from + height - rowPx];
       const held = (y: number) => Math.min(end, Math.max(0, Math.min(high, Math.max(low, y))));
       const isSeen = (y: number) => y > low - MARGIN_PX && y < high + MARGIN_PX;
       for (const row of rows) {
