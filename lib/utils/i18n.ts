@@ -159,6 +159,9 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   actions:          { fr: 'Actions',                 en: 'Actions',                es: 'Acciones'                },
   mapLabel:         { fr: 'Carte du monde interactive', en: 'Interactive world map', es: 'Mapa del mundo interactivo' },
   copyUrl:          { fr: 'Copier l’adresse',        en: 'Copy the address',       es: 'Copiar la dirección'     },
+  gap:              { fr: 'Écart',                   en: 'Gap',                    es: 'Diferencia'              },
+  holdToCompare:    { fr: 'Appui long sur un autre pays pour comparer', en: 'Long press another country to compare', es: 'Mantener pulsado otro país para comparar' },
+  compareHelp:      { fr: 'Appui long : ajouter ou retirer un pays', en: 'Long press: add or remove a country', es: 'Mantener pulsado: añadir o quitar un país' },
   siteTitle:        { fr: 'Barometr — Observatoire mondial des équilibres socio-économiques', en: 'Barometr — World observatory of socio-economic balances', es: 'Barometr — Observatorio mundial de los equilibrios socioeconómicos' },
   siteDescription:  { fr: 'Explorez et comparez les pays du monde sur des dimensions sociales, économiques et environnementales grâce à des scores météo lisibles.', en: 'Explore and compare the countries of the world on social, economic and environmental dimensions with easy-to-read weather scores.', es: 'Explore y compare los países del mundo en dimensiones sociales, económicas y ambientales con puntuaciones meteorológicas fáciles de leer.' },
 };

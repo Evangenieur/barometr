@@ -154,5 +154,7 @@
   "On a keyframe, tap the year in large type and write up to {max} characters. They show at that moment of the animation, signed by the author of the link. Tap them to change them.": "عند إطار رئيسي، اضغط على السنة المكتوبة بخط كبير واكتب حتى {max} حرفًا. تظهر الجملة في تلك اللحظة من الحركة، موقّعة باسم صاحب الرابط. اضغط عليها لتعديلها.",
   "Erase": "المسح",
   "Tap the bin beside the year. A long press erases all the keyframes. The arrow that takes its place undoes it.": "اضغط على سلة المهملات بجانب السنة. الضغطة المطولة تمسح كل الإطارات الرئيسية. والسهم الذي يحل محلها يتراجع عن المسح.",
-  "The animation is there on maps that have figures for several years.": "تتوفر الرسوم المتحركة في الخرائط التي لها أرقام لعدة سنوات."
+  "The animation is there on maps that have figures for several years.": "تتوفر الرسوم المتحركة في الخرائط التي لها أرقام لعدة سنوات.",
+  "Compare countries": "مقارنة البلدان",
+  "With a country open, long press another one, on the map or in the ranking: their curves are drawn together. Four countries at most; another long press removes one.": "عند فتح بلد، اضغط مطولًا على بلد آخر على الخريطة أو في الترتيب: تُرسم منحنياتهما معًا. أربعة بلدان كحد أقصى؛ والضغط المطول مرة أخرى يزيل البلد."
 }

@@ -7,6 +7,8 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapTooltip } from '@/components/map/MapTooltip';
 import countryCenters from '@/lib/data/country-centers.json';
+import { COMPARE_COLORS } from '@/lib/compare';
+import { isAdding, watchHold } from '@/lib/hold';
 import { BAND_COLORS, MAP_COLOR_STOPS, NEUTRAL_COLOR_STOPS } from '@/lib/scoring';
 import { countryName } from '@/lib/utils/countries';
 import { ui } from '@/lib/utils/i18n';
@@ -144,7 +146,11 @@ export interface MapLibreMapProps {
   /** The countries are drawn, in their colours */
   onReady?: () => void;
   onCountryClick?: (geoCode: string) => void;
+  /** A long press puts it beside the selected one, or takes it away */
+  onCountryHold?: (geoCode: string) => void;
   selectedCode: string | null;
+  /** Several countries side by side, the selected one included */
+  compared: string[];
   /** What is written over the top of the map, and the legend at its bottom: the countries can be moved clear of both */
   topRef: RefObject<HTMLElement>;
   bottomRef: RefObject<HTMLElement>;
@@ -180,7 +186,9 @@ export function MapLibreMap({
   rankOf,
   onReady,
   onCountryClick,
+  onCountryHold,
   selectedCode,
+  compared,
   topRef,
   bottomRef,
   coveredShare = 0,
@@ -236,6 +244,9 @@ export function MapLibreMap({
   const onCountryClickRef = useRef<((geoCode: string) => void) | undefined>(onCountryClick);
   useEffect(() => { onCountryClickRef.current = onCountryClick; }, [onCountryClick]);
 
+  const onCountryHoldRef = useRef(onCountryHold);
+  onCountryHoldRef.current = onCountryHold;
+
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
 
@@ -277,18 +288,15 @@ export function MapLibreMap({
   }, [colorMap, isNeutral]);
 
   // Outline the selected country
-  const selectedRef = useRef<string | null>(null);
+  const selectedRef = useRef<string[]>([]);
   const applySelection = useCallback(() => {
     const map = mapRef.current;
     if (!map || !geojsonLoaded.current) return;
-    if (selectedRef.current) {
-      map.setFeatureState({ source: 'countries', id: selectedRef.current }, { selected: false });
-    }
-    if (selectedCode) {
-      map.setFeatureState({ source: 'countries', id: selectedCode }, { selected: true });
-    }
-    selectedRef.current = selectedCode;
-  }, [selectedCode]);
+    for (const id of selectedRef.current) map.setFeatureState({ source: 'countries', id }, { selected: false, tone: 0 });
+    selectedRef.current = compared.length > 0 ? compared : selectedCode ? [selectedCode] : [];
+    // Each in its colour, the same as on the dial and in the panel
+    selectedRef.current.forEach((id, tone) => map.setFeatureState({ source: 'countries', id }, { selected: true, tone }));
+  }, [selectedCode, compared]);
 
   // The map finishes loading after the first render: it then needs the latest versions
   const applyRef = useRef({ applyScores, applySelection });
@@ -546,7 +554,7 @@ export function MapLibreMap({
         filter: INHABITED,
         layout: { 'line-join': 'round' },
         paint: {
-          'line-color': '#FFFFFF',
+          'line-color': ['match', ['coalesce', ['feature-state', 'tone'], 0], ...COMPARE_COLORS.flatMap((color, tone) => [tone, color]), COMPARE_COLORS[0]] as unknown as maplibregl.ExpressionSpecification,
           'line-width': [
             'case',
             ['boolean', ['feature-state', 'selected'], false], 2.25,
@@ -613,14 +621,25 @@ export function MapLibreMap({
       if (!feature) return;
       const id = feature.id as string | undefined;
       if (id) {
-        onCountryClickRef.current?.(id);
+        (isAdding(e.originalEvent) ? onCountryHoldRef : onCountryClickRef).current?.(id);
         setTooltip(null);
       }
+    });
+    const canvas = map.getCanvas();
+    const stopWatching = watchHold(canvas, (e) => {
+      if (!geojsonLoaded.current) return false;
+      const box = canvas.getBoundingClientRect();
+      const id = map.queryRenderedFeatures([e.clientX - box.left, e.clientY - box.top], { layers: ['countries-fill'] })[0]?.id;
+      if (typeof id !== 'string') return false;
+      onCountryHoldRef.current?.(id);
+      setTooltip(null);
+      return true;
     });
 
     const colours = fade.current;
     return () => {
       isRemoved = true;
+      stopWatching();
       stopWritingView();
       cancelAnimationFrame(colours.frame);
       colours.showsAbove = false;

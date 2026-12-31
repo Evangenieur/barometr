@@ -54,6 +54,8 @@ const CURVE_LEAST = 5;
 const CURVE_FOOT = 10;
 const CURVE_MARK = 8;
 const CURVE_FADE_MS = 300;
+/** Between two dots that touch */
+const CURVE_EDGE = '#0B1219';
 const INK = '#EAF0F6';
 const NEEDLE = '#5CA4F5';
 /** Keyframes, which the link will show again: on the free side of the graduations */
@@ -81,9 +83,12 @@ const EDGE_PX_PER_S = 170;
 export const TOP_STRIP = 'pointer-events-auto touch-none absolute -z-10 top-0 bottom-10 inset-x-0 md:mx-auto md:max-w-[552px]';
 /** On the parent of the dial and of the sheets: what the graduations take to rise to the figures of a country */
 export const CURVE_ROOM = '[--curve:18px] low:[--curve:10px]';
+/** Several countries: their lines need room to part */
+export const CURVES_ROOM = '[--curve:38px] low:[--curve:22px]';
 export const NO_CURVE_ROOM = '[--curve:0px]';
 /** DIAL_HEIGHT and that room */
 const CANVAS_HEIGHT = 'h-[48px] low:h-[40px]';
+const CANVAS_HEIGHT_MANY = 'h-[68px] low:h-[52px]';
 /** Height of one digit in the year, in em */
 const DIGIT_EM = 1.15;
 
@@ -140,7 +145,7 @@ export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKey
   const markYOf = useCallback((height: number) => MARK_Y + (height - CURVE_MARK - MARK_Y) * (curveRef.current ? blended() : 0), []);
 
   /** The graduations rise to the figures of the country, in its colours on the map. The years to come are fainter than those already past. */
-  const drawCurve = useCallback((ctx: CanvasRenderingContext2D, { runs, low, high }: Curve, width: number, height: number, published: Set<number>, shown: number) => {
+  const drawCurve = useCallback((ctx: CanvasRenderingContext2D, { runs, low, high, others = [] }: Curve, width: number, height: number, published: Set<number>, shown: number) => {
     const radius = width / 2;
     const angleOf = (y: number) => Math.max(-Math.PI / 2, Math.min(Math.PI / 2, ((y - position.current) * spacing(width)) / radius));
     const xOf = (y: number) => radius + radius * Math.sin(angleOf(y));
@@ -155,7 +160,7 @@ export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKey
       const x = xOf(y);
       const top = value === null ? base - 3 : base - (base - yOf(value)) * shown;
       ctx.fillStyle = value === null ? INK : colorOn({ runs }, y) ?? INK;
-      ctx.globalAlpha = Math.cos(angleOf(y)) * (value === null ? 0.3 : published.has(y) ? 0.75 : 0.3) * (y <= position.current + 0.01 ? 1 : 0.8);
+      ctx.globalAlpha = Math.cos(angleOf(y)) * (value === null ? 0.3 : (published.has(y) ? 0.75 : 0.3) * (others.length > 0 ? 0.35 : 1)) * (y <= position.current + 0.01 ? 1 : 0.8);
       ctx.fillRect(x - 0.75, top, 1.5, base - top);
       if (y % 5 !== 0) continue;
       ctx.fillStyle = INK;
@@ -165,7 +170,8 @@ export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKey
 
     ctx.lineCap = 'butt';
     ctx.lineWidth = 2.25;
-    for (const run of runs) {
+    // The country of the panel over the others
+    for (const run of [...others, { runs }].flatMap((one) => one.runs)) {
       run.forEach((to, i) => {
         const from = run[i - 1];
         if (!from) {
@@ -204,8 +210,20 @@ export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKey
     ctx.globalAlpha = shown;
     ctx.fillStyle = NEEDLE;
     ctx.fillRect(radius - 1.5, 0, 3, height - 2);
+    for (const other of others) {
+      const at = valueOn(other, position.current);
+      if (at === null) continue;
+      ctx.fillStyle = CURVE_EDGE;
+      ctx.beginPath();
+      ctx.arc(radius, yOf(at), 5.25, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.fillStyle = other.tone ?? INK;
+      ctx.beginPath();
+      ctx.arc(radius, yOf(at), 4, 0, 2 * Math.PI);
+      ctx.fill();
+    }
     const value = valueOn({ runs, low, high }, position.current);
-    if (value === null) return;
+    if (value === null) { ctx.globalAlpha = 1; return; }
     ctx.globalAlpha = shown;
     ctx.fillStyle = '#FFFFFF';
     ctx.beginPath();
@@ -579,7 +597,7 @@ export function YearDial({ frames, index, curve, onSeek, onScrub, onShift, onKey
       >
         {/* The place of the curve opens and closes; the canvas keeps its size */}
         <div data-dial={DIAL_HEIGHT} className="overflow-hidden transition-[height] duration-300 motion-reduce:transition-none" style={{ height: `calc(${DIAL_HEIGHT}px + var(--curve, 0px))` }}>
-          <canvas ref={canvasRef} className={cn('block w-full', CANVAS_HEIGHT)} />
+          <canvas ref={canvasRef} className={cn('block w-full', curveRef.current?.others ? CANVAS_HEIGHT_MANY : CANVAS_HEIGHT)} />
         </div>
       </div>
 

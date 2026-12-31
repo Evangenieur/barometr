@@ -3,6 +3,7 @@
  * until the change that brings it to the next begins: the year before a change is a key too, without being one
  * to the visitor. A gesture that lasts has one for each year that passes meanwhile.
  */
+import { isSameCompared } from '@/lib/compare';
 import { poseAt, STEP, worldPx } from '@/lib/replay/path';
 import type { NavState } from '@/lib/domains/types';
 import type { FrameSize, Replay, Stack } from '@/lib/replay/codec';
@@ -25,7 +26,7 @@ export const isSamePanel = (a: NavState, b: NavState): boolean =>
 export const showsSame = (a: NavState, b: NavState): boolean => isSameChoice(a, b) && isSamePanel(a, b);
 const isSameChoice = (a: NavState, b: NavState): boolean =>
   a.domainId === b.domainId && a.indicatorId === b.indicatorId && a.countryCode === b.countryCode
-  && a.showsValues === b.showsValues && a.marks.join() === b.marks.join();
+  && a.showsValues === b.showsValues && a.marks.join() === b.marks.join() && isSameCompared(a, b);
 
 const choicesOf = (stacks: Stack[]) => stacks.filter(({ nav }, i) => i > 0 && !showsSame(nav, stacks[i - 1]!.nav));
 
@@ -139,7 +140,7 @@ export function without({ stacks, keys, rests: allRests, notes: allNotes, hasSta
   const [start, ...others] = stacks;
   // The map has to start somewhere: the place stays, what was chosen there goes
   if (hasStart && year === start!.year) {
-    return { stacks: [{ ...start!, nav: { ...start!.nav, countryCode: null, marks: [], ranking: false, scroll: '', size: 'part' } }, ...others], keys, rests, notes };
+    return { stacks: [{ ...start!, nav: { ...start!.nav, countryCode: null, compared: [], marks: [], ranking: false, scroll: '', size: 'part' } }, ...others], keys, rests, notes };
   }
   const at = stacks.findIndex((stack, i) => i > 0 && stack.year === year);
   let after = at;
@@ -198,7 +199,7 @@ export function moved(replay: Replay, from: number, to: number, { home, lasts }:
   if (from === first) {
     choice = takeRooms(0, start);
     trip = { pose: place, lasts };
-    start = { ...start, frame: home.frame, nav: { ...start.nav, countryCode: null, marks: [], ranking: false, scroll: '', size: 'part' } };
+    start = { ...start, frame: home.frame, nav: { ...start.nav, countryCode: null, compared: [], marks: [], ranking: false, scroll: '', size: 'part' } };
     place = { ...home.pose, x: home.pose.x + Math.round(place.x - home.pose.x), year: first };
     starts = undefined;
   } else {

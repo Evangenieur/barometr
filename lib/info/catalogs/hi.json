@@ -154,5 +154,7 @@
   "On a keyframe, tap the year in large type and write up to {max} characters. They show at that moment of the animation, signed by the author of the link. Tap them to change them.": "मुख्य फ़्रेम पर बड़े अक्षरों वाले वर्ष पर टैप करें और अधिकतम {max} अक्षर लिखें। वाक्य एनिमेशन के उसी क्षण दिखता है, लिंक बनाने वाले के नाम से। बदलने के लिए उस पर टैप करें।",
   "Erase": "मिटाएँ",
   "Tap the bin beside the year. A long press erases all the keyframes. The arrow that takes its place undoes it.": "वर्ष के पास कूड़ेदान पर टैप करें। देर तक दबाने से सभी मुख्य फ़्रेम मिट जाते हैं। उसकी जगह आने वाला तीर इसे वापस लाता है।",
-  "The animation is there on maps that have figures for several years.": "एनिमेशन उन नक्शों पर है जिनमें कई वर्षों के आँकड़े हैं।"
+  "The animation is there on maps that have figures for several years.": "एनिमेशन उन नक्शों पर है जिनमें कई वर्षों के आँकड़े हैं।",
+  "Compare countries": "देशों की तुलना करें",
+  "With a country open, long press another one, on the map or in the ranking: their curves are drawn together. Four countries at most; another long press removes one.": "एक देश खुला हो तो मानचित्र या रैंकिंग में दूसरे देश को देर तक दबाएँ: उनकी रेखाएँ साथ-साथ बनती हैं। अधिकतम चार देश; फिर से देर तक दबाने पर देश हट जाता है।"
 }

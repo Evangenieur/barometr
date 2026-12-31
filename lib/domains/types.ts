@@ -147,6 +147,8 @@ export interface NavState {
   domainId: string | null;
   indicatorId: string | null;
   countryCode: string | null;
+  /** The countries side by side, that one included, see lib/compare.ts */
+  compared?: string[];
   /** Past year on the dial; null on the latest one */
   year: number | null;
   /** Figures circled in the country panel, see lib/marks.ts */

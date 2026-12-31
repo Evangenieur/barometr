@@ -4,6 +4,7 @@
  * Links live longer than code: never change what a VERSION means, add another one.
  */
 import { MAX_REST_S } from '@/lib/clock';
+import { comparedIn, isSameCompared, MAX_COMPARED } from '@/lib/compare';
 import { cleanNote, MAX_NOTE } from '@/lib/notes';
 import { getAllDomains } from '@/lib/domains/registry';
 import { MARK_SEPARATOR } from '@/lib/marks';
@@ -28,6 +29,9 @@ const VERSION_SIZE = 4;
 const VERSION_REST = 5;
 /** The same, there may be no pause; then the comments */
 const VERSION_NOTE = 6;
+/** The same, there may be no pause nor comment; each view says which countries are side by side. It is the last number that
+    3 bits can hold: another one follows, 0 so far, for the versions to come. */
+const VERSION_COMPARE = 7;
 const SIZES: SheetSize[] = ['part', 'dial', 'full'];
 const SIZE_BITS = 2;
 const PARAM = 'r=';
@@ -194,6 +198,21 @@ function readNavChange(input: BitReader, before: NavState, year: number | null):
   return { ...view, countryCode, year, showsValues, marks: toggleAll(before.marks, readNames(input)) };
 }
 
+/** In their order, which gives them their colours */
+function writeCompared(out: BitWriter, nav: NavState, before: NavState): void {
+  out.flag(!isSameCompared(nav, before));
+  if (isSameCompared(nav, before)) return;
+  const codes = comparedIn(nav);
+  out.natural(codes.length, 2);
+  codes.forEach((code) => writeCountry(out, code));
+}
+function readCompared(input: BitReader, before: NavState): string[] {
+  if (!input.flag()) return before.compared ?? [];
+  const length = input.natural(2);
+  if (length > MAX_COMPARED) throw new Error('Too many countries');
+  return Array.from({ length }, () => readCountry(input)).filter((code) => code !== null);
+}
+
 /** Its row by number in the ranking, by name in the country panel */
 function writePanel(out: BitWriter, nav: NavState, before: NavState, hasSize: boolean): void {
   out.flag(!isSamePanel(nav, before));
@@ -220,7 +239,7 @@ function readPanel(input: BitReader, before: NavState, hasSize: boolean): Pick<N
   return { ranking, scroll: `${name}.${part}`, size };
 }
 const isSameNav = (a: NavState, b: NavState) =>
-  isSameView(a, b) && a.countryCode === b.countryCode && a.showsValues === b.showsValues && togglesBetween(a.marks, b.marks).length === 0 && isSamePanel(a, b);
+  isSameView(a, b) && a.countryCode === b.countryCode && a.showsValues === b.showsValues && togglesBetween(a.marks, b.marks).length === 0 && isSamePanel(a, b) && isSameCompared(a, b);
 
 const EMPTY: NavState = { domainId: null, indicatorId: null, countryCode: null, year: null, marks: [], showsValues: false };
 
@@ -228,9 +247,11 @@ function write({ stacks, keys: placed, rests, notes, hasStart }: Replay): string
   const out = new BitWriter();
   const hasPanel = stacks.some(({ nav }) => !isSamePanel(nav, EMPTY));
   const hasSize = stacks.some(({ nav }) => (nav.size ?? 'part') !== 'part');
-  const hasNotes = notes.length > 0;
+  const hasCompared = stacks.some(({ nav }) => comparedIn(nav).length > 0);
+  const hasNotes = notes.length > 0 || hasCompared;
   const hasRests = rests.length > 0 || hasNotes;
-  out.bits(hasNotes ? VERSION_NOTE : hasRests ? VERSION_REST : hasSize ? VERSION_SIZE : hasStart ? VERSION_START : hasPanel ? VERSION_PANEL : VERSION, 3);
+  out.bits(hasCompared ? VERSION_COMPARE : hasNotes ? VERSION_NOTE : hasRests ? VERSION_REST : hasSize ? VERSION_SIZE : hasStart ? VERSION_START : hasPanel ? VERSION_PANEL : VERSION, 3);
+  if (hasCompared) out.natural(0, 0);
   if (hasRests) {
     out.flag(hasStart ?? false);
     out.flag(hasPanel || hasSize);
@@ -271,6 +292,7 @@ function write({ stacks, keys: placed, rests, notes, hasStart }: Replay): string
     out.flag(stack !== undefined);
     if (stack) {
       writeNav(out, stack.nav, nav);
+      if (hasCompared) writeCompared(out, stack.nav, nav);
       if (hasPanel || hasSize) writePanel(out, stack.nav, nav, hasSize);
       nav = stack.nav;
       const isResized = !isSameFrame(stack.frame, frame);
@@ -308,8 +330,11 @@ export function decodeReplay(hash: string): Replay | null {
   try {
     const input = new BitReader(text.slice(PARAM.length));
     const version = input.bits(3);
-    if (version < VERSION || version > VERSION_NOTE) return null;
-    const hasNotes = version === VERSION_NOTE;
+    if (version < VERSION || version > VERSION_COMPARE) return null;
+    const hasCompared = version === VERSION_COMPARE;
+    // Written by a later Barometr
+    if (hasCompared && input.natural(0) !== 0) return null;
+    const hasNotes = version === VERSION_NOTE || hasCompared;
     const hasRests = version === VERSION_REST || hasNotes;
     const hasStart = hasRests || version === VERSION_SIZE ? input.flag() : version === VERSION_START;
     const hasPanel = version === VERSION_SIZE || (hasRests || hasStart ? input.flag() : version === VERSION_PANEL);
@@ -337,6 +362,7 @@ export function decodeReplay(hash: string): Replay | null {
       if (input.flag()) {
         const before = nav;
         nav = readNavChange(input, nav, stacks.length === 0 ? startYear : year);
+        if (hasCompared) nav = { ...nav, compared: readCompared(input, before) };
         if (hasPanel) nav = { ...nav, ...readPanel(input, before, hasSize) };
         if (input.flag()) frame = readFrame(input);
         stacks.push({ year, nav, frame });

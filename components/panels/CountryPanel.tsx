@@ -11,6 +11,7 @@ import { Rolling, RollingRank, wholeNumber, wholeYear } from '@/components/ui/Ro
 import { ScoreBar } from '@/components/ui/ScoreBar';
 import { ScoreDial } from '@/components/ui/ScoreDial';
 import { TrendBadge } from '@/components/ui/TrendBadge';
+import { ComparedCountries } from '@/components/panels/ComparedCountries';
 import { OutlookSection } from '@/components/panels/OutlookSection';
 import { PanelSize } from '@/components/panels/PanelSize';
 import { OrientationContext, middleGap } from '@/lib/orientation';
@@ -23,6 +24,7 @@ import { useNavigation } from '@/lib/context/NavigationContext';
 import { domainMark, indicatorMark, isRowMark, markOfView, marksOfCountry } from '@/lib/marks';
 import { SCROLLER, usePanelScroll } from '@/lib/panelScroll';
 import { markMember, mixId } from '@/lib/mix';
+import { hintsOf } from '@/lib/hints';
 import { MotionContext } from '@/lib/motion';
 import { isTied, placeOf, rankColor } from '@/lib/standing';
 import { getScoreColor, mapColor } from '@/lib/scoring';
@@ -35,6 +37,8 @@ import type { PanelScroll } from '@/lib/panelScroll';
 import type { Archive, HistoryFrame } from '@/lib/history';
 import type { Place, Position } from '@/lib/standing';
 import type { Locale } from '@/lib/domains/types';
+
+const compareHints = hintsOf('barometr.compareHint', 3);
 
 type DisplayMode = 'rank' | 'value';
 const DISPLAY_MODES: DisplayMode[] = ['rank', 'value'];
@@ -100,6 +104,14 @@ const getDomainsWith = (marks: string[]) =>
 interface CountryPanelProps {
   countryCode: string;
   countryName: string;
+  /** The countries side by side, this one included; empty when it is alone */
+  compared: string[];
+  /** Past year on the map, for what the map shows */
+  viewFrame: HistoryFrame | null;
+  /** Another one of them becomes the country of the panel */
+  onCountryPick: (geoCode: string) => void;
+  /** Takes one away */
+  onCountryHold: (geoCode: string) => void;
   activeDomainId: string | null;
   activeIndicatorId: string | null;
   /** Year on the map's dial; null: this view has none */
@@ -127,6 +139,10 @@ interface CountryPanelProps {
 export const CountryPanel = memo(function CountryPanel({
   countryCode,
   countryName,
+  compared,
+  viewFrame,
+  onCountryPick,
+  onCountryHold,
   activeDomainId,
   activeIndicatorId,
   year,
@@ -144,6 +160,15 @@ export const CountryPanel = memo(function CountryPanel({
 }: CountryPanelProps) {
   const aggregate = AGGREGATE_DATA.find((a) => a.geoCode === countryCode);
   const position = getCountryRank(countryCode);
+
+  // Nothing on the screen says it: a line does, the first times
+  const [isHinted, setHinted] = useState(false);
+  const isAlone = compared.length === 0;
+  useEffect(() => {
+    if (!isAlone) compareHints.end();
+    else if (!isReplaying && compareHints.take()) setHinted(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAlone]);
 
   // Past years need every series: fetched once, when a country is open next to a dial
   const [archive, setArchive] = useState<Archive | null>(null);
@@ -415,6 +440,9 @@ export const CountryPanel = memo(function CountryPanel({
         onClickCapture={(e) => { hold(e); circle(e); }}
         onKeyDownCapture={(e) => { if (e.key === 'Enter' || e.key === ' ') circle(e); }}
       >
+        {compared.length > 0 ? (
+          <ComparedCountries codes={compared} main={countryCode} domainId={activeDomainId} indicatorId={activeIndicatorId} frame={viewFrame} onPick={onCountryPick} onHold={onCountryHold} locale={locale} />
+        ) : (
         <div className="px-4 pt-4 pb-4 border-b border-border-subtle">
           {activeView ? (
             <div aria-live={hasDial ? undefined : 'polite'}>
@@ -523,7 +551,9 @@ export const CountryPanel = memo(function CountryPanel({
               {globalNote && <p className="text-center text-2xs text-text-muted mt-1">{globalNote}</p>}
             </>
           )}
+          {isHinted && <p className="mt-2.5 text-2xs text-text-muted text-center">{ui('holdToCompare', locale)}</p>}
         </div>
+        )}
 
         <OutlookSection aggregate={aggregate} activeYear={getOutlookYear(activeDomainId)} onDomainSelect={onDomainSelect} locale={locale} />
 

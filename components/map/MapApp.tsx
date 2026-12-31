@@ -22,7 +22,7 @@ import { mapColor } from '@/lib/scoring';
 import { rankScore } from '@/lib/standing';
 import { MapNote } from '@/components/map/MapNote';
 import { MapTimeline, MapYear } from '@/components/map/MapTimeline';
-import { CURVE_ROOM, NO_CURVE_ROOM, TOP_STRIP } from '@/components/map/YearDial';
+import { CURVE_ROOM, CURVES_ROOM, NO_CURVE_ROOM, TOP_STRIP } from '@/components/map/YearDial';
 import {
   computeScoreMap,
   computeRawValueMap,
@@ -37,7 +37,8 @@ import { OutlookYearFilter } from '@/components/ui/OutlookYearFilter';
 import { getDomain } from '@/lib/domains/registry';
 import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
 import { getCurrentYears, getSeriesInfo, GLOBAL_PAST, loadArchive, pastShareOfMix } from '@/lib/history';
-import { curveOf } from '@/lib/curve';
+import { COMPARE_COLORS, comparedIn } from '@/lib/compare';
+import { curveOf, curvesOf } from '@/lib/curve';
 import { MotionContext } from '@/lib/motion';
 import { viewOf } from '@/lib/replay/carry';
 import { recorder } from '@/lib/replay/recorder';
@@ -76,7 +77,7 @@ const DESKTOP = '(min-width: 1024px) and (min-height: 500px)';
 // ─── Inner app (uses NavigationContext) ───────────────────────────────────────
 
 function MapAppInner() {
-  const { nav, setDomain, setIndicator, setView, setCountry, changeNav, setYear, locale, isReady } = useNavigation();
+  const { nav, setDomain, setIndicator, setView, setCountry, compareCountry, changeNav, setYear, locale, isReady } = useNavigation();
 
   // Back from the About page: everything as it was left, unless the address asks for another view
   const [left] = useState(() => {
@@ -328,10 +329,17 @@ function MapAppInner() {
   const isNeutralMap = activeIndicator?.neutral === true;
   // The graduations of the dial rise to the figures of the selected country
   const dialFrames = timeline?.frames;
+  // The same array for the same countries, though the address is read again
+  const comparedKey = comparedIn(nav).join('.');
+  const compared = useMemo(() => (comparedKey ? comparedKey.split('.') : []), [comparedKey]);
   const curve = useMemo(() => {
     const isLatestApart = nav.indicatorId === null && (nav.domainId === null || mixesGlobal(nav.domainId) || pastShareOfMix(nav.domainId) !== null);
     const code = nav.countryCode;
     if (!dialFrames || code === null) return null;
+    // Side by side, the colour says which country; that of its figure is on the map
+    if (compared.length > 0) {
+      return curvesOf(dialFrames, compared, code, (one) => COMPARE_COLORS[compared.indexOf(one)]!, { isIndicator: nav.indicatorId !== null, isLatestApart });
+    }
     return curveOf(dialFrames, code, {
       isIndicator: nav.indicatorId !== null,
       isLatestApart,
@@ -342,7 +350,7 @@ function MapAppInner() {
         return mapColor(rank ?? frame.scores[code] ?? -1, isNeutralMap);
       },
     });
-  }, [dialFrames, nav.countryCode, nav.domainId, nav.indicatorId, isRankMap, isNeutralMap]);
+  }, [dialFrames, nav.countryCode, nav.domainId, nav.indicatorId, isRankMap, isNeutralMap, compared]);
   // Its place stays while the years of another map download: the year would jump up, then down again
   const hasCurveRoom = curve !== null || (nav.countryCode !== null && historyStatus === 'loading');
   const latestFrame = timeline?.frames[timeline.frames.length - 1];
@@ -355,6 +363,9 @@ function MapAppInner() {
 
   /** Nothing is worked out for a ranking that is not on screen */
   const showsStats = isDesktop ? rightPanel === 'stats' : isMobileStatsOpen;
+  const showsRanking = useRef(showsStats);
+  showsRanking.current = showsStats;
+  const followRef = useRef<(code: string) => void>(() => {});
   // For the link: whether the favourites are there to be seen
   useEffect(() => {
     shownRanking.current = showsStats && !isInfoOpen ? { size: isDesktop ? null : size } : null;
@@ -471,6 +482,22 @@ function MapAppInner() {
     setInfoOpen(false);
   }, [setCountry]);
 
+  /** A long press puts a country beside the one that is open, or takes it away: on the map, in the ranking, in the panel */
+  const holdCountry = useCallback((code: string) => {
+    if (nav.countryCode === null) { handleCountryClick(code); return; }
+    if (code === nav.countryCode && compared.length === 0) return;
+    // Standing still, they are compared over all the years
+    recorder.chooseForAllYears();
+    // The first one taken away, the ranking stays on the screen
+    keepRanking.current = showsRanking.current && code === nav.countryCode;
+    compareCountry(code);
+  }, [nav.countryCode, compared, handleCountryClick, compareCountry]);
+  /** In the ranking, the first country chosen is followed */
+  const holdRow = useCallback((code: string) => {
+    if (nav.countryCode === null) followRef.current(code);
+    else holdCountry(code);
+  }, [nav.countryCode, holdCountry]);
+
   /** From the search */
   const handleViewSelect = useCallback((domainId: string, indicatorId: string | null) => {
     setView(domainId, indicatorId, null);
@@ -492,11 +519,15 @@ function MapAppInner() {
     setCountry(isLeft ? null : code);
   }, [nav.countryCode, isFollowedRow, setCountry]);
 
+  followRef.current = followCountry;
+
   const closeRanking = () => {
     setMobileStatsOpen(false);
-    if (isDesktop) setRightPanel(null);
+    // Chosen there to be compared: their figures come next
+    if (isDesktop) setRightPanel(compared.length > 0 ? 'country' : null);
     if (!isFollowing.current) return;
     isFollowing.current = false;
+    if (compared.length > 0) return;
     keepRanking.current = true;
     setCountry(null);
   };
@@ -622,6 +653,8 @@ function MapAppInner() {
           rankedCountries={rankedCountries}
           activeCountryCode={nav.countryCode}
           onCountryFollow={followCountry}
+          onCountryHold={holdRow}
+          compared={compared}
           onCountrySelect={handleCountrySelect}
           pastYears={pastYears}
           hasPast={timeline !== null}
@@ -637,9 +670,14 @@ function MapAppInner() {
 
   const countryPanel = nav.countryCode !== null && (
     <CountryPanel
-      key={nav.countryCode}
+      // Another one of the countries side by side: the figures turn, the panel stays
+      key={compared[0] ?? nav.countryCode}
       countryCode={nav.countryCode}
       countryName={countryName(nav.countryCode, nav.countryCode, locale)}
+      compared={compared}
+      viewFrame={panelFrame}
+      onCountryPick={setCountry}
+      onCountryHold={holdCountry}
       activeDomainId={nav.domainId}
       activeIndicatorId={nav.indicatorId}
       year={latestFrame ? panelFrame?.year ?? latestFrame.year : null}
@@ -708,7 +746,7 @@ function MapAppInner() {
         </div>
 
         {/* Map container */}
-        <div className={cn('flex-1 min-w-0 relative', hasCurveRoom ? CURVE_ROOM : NO_CURVE_ROOM, quarter === 0 && 'overflow-x-clip')}>
+        <div className={cn('flex-1 min-w-0 relative', hasCurveRoom ? (compared.length > 0 ? CURVES_ROOM : CURVE_ROOM) : NO_CURVE_ROOM, quarter === 0 && 'overflow-x-clip')}>
           <MapLibreMap
             scoreMap={shownScores}
             colorMap={rankMap?.colors ?? shownScores}
@@ -725,7 +763,9 @@ function MapAppInner() {
             yearOf={pastFrame ? (code) => pastFrame.valueYears[code] ?? pastFrame.year : undefined}
             onReady={showMap}
             onCountryClick={handleCountryClick}
+            onCountryHold={holdCountry}
             selectedCode={nav.countryCode}
+            compared={compared}
             startsAt={left?.camera ?? null}
             opensOn={replay.isOn ? null : linkView}
             pilot={replay.pilot}

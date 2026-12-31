@@ -17,6 +17,9 @@ export interface Curve {
   runs: CurvePoint[][];
   low: number;
   high: number;
+  /** Several countries, on the same scale: each in one colour. This one is drawn over the others. */
+  tone?: string;
+  others?: Curve[];
 }
 
 /** The curve fills its height from this share of the gap between countries: a tenth of a point must not look like a cliff */
@@ -67,6 +70,16 @@ export function curveOf(frames: HistoryFrame[], code: string, { isIndicator, isL
   return { runs, low: least - missing, high: most + missing };
 }
 
+/** The curves of several countries, all on the same scale. null: none has figures. */
+export function curvesOf(frames: HistoryFrame[], codes: string[], main: string, toneOf: (code: string) => string, options: Omit<CurveOptions, 'colorOf'>): Curve | null {
+  const curves = codes.map((code) => ({ code, curve: curveOf(frames, code, { ...options, colorOf: () => toneOf(code) }) }));
+  const found = curves.flatMap(({ curve }) => curve ?? []);
+  if (found.length === 0) return null;
+  const scale = { low: Math.min(...found.map(({ low }) => low)), high: Math.max(...found.map(({ high }) => high)) };
+  const on = ({ code, curve }: (typeof curves)[number]): Curve => ({ runs: curve?.runs ?? [], ...scale, tone: toneOf(code) });
+  return { ...on(curves.find(({ code }) => code === main)!), others: curves.filter(({ code }) => code !== main).map(on) };
+}
+
 /** Where the line stands at that moment of the years, null where there is none */
 export function valueOn({ runs }: Curve, year: number): number | null {
   for (const run of runs) {
@@ -83,7 +96,7 @@ export function valueOn({ runs }: Curve, year: number): number | null {
 
 /** Halfway between two colours written rgb(r,g,b), or as far as the share says */
 export function mixColors(from: string, to: string, share: number): string {
-  if (from === to) return from;
+  if (from === to || from.startsWith('#')) return from;
   const [a, b] = [from, to].map((color) => color.match(/\d+/g)!.map(Number)) as [number[], number[]];
   return `rgb(${a.map((v, i) => Math.round(v + (b[i]! - v) * share)).join(',')})`;
 }

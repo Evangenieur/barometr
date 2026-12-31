@@ -561,14 +561,14 @@ export class Recorder {
     const stacks = kept?.replay.stacks ?? [...tape.stacks.values()];
     const others = stacks.filter(({ year }, i) => i === 0 || year !== this.year);
     if (others.some((stack) => stack.nav.countryCode !== others[0]!.nav.countryCode)) return false;
-    const { countryCode, marks, showsValues, ranking = false, scroll = '', size = 'part' } = nav;
+    const { countryCode, compared = [], marks, showsValues, ranking = false, scroll = '', size = 'part' } = nav;
     const hasStart = countryCode !== null || (kept?.replay ?? tape).hasStart;
     const all = kept && this.keep({
       keys: kept.replay.keys,
       rests: kept.replay.rests,
       notes: kept.replay.notes,
       hasStart,
-      stacks: stacks.map((stack) => ({ ...stack, nav: { ...stack.nav, countryCode, marks, showsValues, ranking, scroll, size } })),
+      stacks: stacks.map((stack) => ({ ...stack, nav: { ...stack.nav, countryCode, compared, marks, showsValues, ranking, scroll, size } })),
     });
     if (all) this.swap(all);
     else {

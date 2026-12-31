@@ -473,5 +473,8 @@
   "Edit the comment": "মন্তব্য সম্পাদনা করুন",
   "A few words about {years}": "{years} সম্পর্কে একটি বাক্য",
   "Comment by the author of the link": "লিংক নির্মাতার মন্তব্য",
-  "Finish the comment": "মন্তব্য শেষ করুন"
+  "Finish the comment": "মন্তব্য শেষ করুন",
+  "Gap": "ব্যবধান",
+  "Long press another country to compare": "তুলনা করতে অন্য একটি দেশ চেপে ধরে রাখুন",
+  "Long press: add or remove a country": "চেপে ধরে রাখুন: দেশ যোগ করুন বা সরান"
 }
