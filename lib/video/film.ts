@@ -8,11 +8,13 @@ import { loadCountryShapes } from '@/lib/countryShapes';
 import { localeInfo } from '@/lib/i18n/locales';
 import { circlePath } from '@/lib/marks';
 import { yOfLat } from '@/lib/mapMargins';
+import { noteAt } from '@/lib/notes';
 import { poseAt, worldPx } from '@/lib/replay/path';
 import { BAND_COLORS, MAP_COLOR_STOPS, NEUTRAL_COLOR_STOPS } from '@/lib/scoring';
 import { t, ui } from '@/lib/utils/i18n';
 import { cardOf, indexAt, isRankMap, rowsOf, scoresOf, viewKey } from '@/lib/video/story';
 import type { HistoryFrame } from '@/lib/history';
+import type { Note } from '@/lib/notes';
 import type { Card, Row, Story, View } from '@/lib/video/story';
 
 /** Sizes below are in points; a point is SCALE pixels */
@@ -45,6 +47,8 @@ const FOOT = 52;
 const ROWS = 7;
 const ROW = 21;
 const LAID_BEARING = 60;
+const NOTE_WIDTH = 330;
+const NOTE_FADE_MS = 250;
 
 type Rgb = [number, number, number];
 const rgb = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
@@ -129,7 +133,7 @@ export interface Film {
 }
 
 export async function prepareFilm(story: Story): Promise<Film> {
-  const { replay: { stacks, keys, rests }, views, first, last, locale } = story;
+  const { replay: { stacks, keys, rests, notes }, views, first, last, locale } = story;
   const canvas = document.createElement('canvas');
   Object.assign(canvas, FILM_SIZE);
   // Opaque: nothing shows through a video
@@ -139,7 +143,14 @@ export async function prepareFilm(story: Story): Promise<Film> {
 
   const yearMs = Math.min(MAX_YEAR_MS, Math.max(MIN_YEAR_MS, DURATION_MS / Math.max(1, last - first)));
   const clock = { setAt: 0, startedAt: FIRST_MS, from: first, yearMs, rests: rests.filter(({ year }) => year >= first && year < last) };
-  const length = Math.round(((dueAt(clock, last) + END_MS) * FPS) / 1000);
+  const overAt = dueAt(clock, last);
+  /** Stays to the end, which waits for it to be read */
+  const lastNote = noteAt(notes, clock, overAt);
+  const length = Math.round((Math.max(overAt + END_MS, lastNote?.until ?? 0) * FPS) / 1000);
+  const noteOf = (image: number): Note | null => {
+    const ms = (image * 1000) / FPS;
+    return ms >= overAt ? lastNote : noteAt(notes, clock, ms);
+  };
   const yearOf = (image: number) => yearAt(clock, (image * 1000) / FPS);
 
   /** Once the years are over, what was done after them too */
@@ -286,6 +297,40 @@ export async function prepareFilm(story: Story): Promise<Film> {
     ctx.beginPath(); ctx.roundRect(from, 92, Math.max(3, room * Math.min(1, (year - first) / Math.max(1, last - first))), 3, 1.5); ctx.fill();
   };
 
+  /** In lines about as long as one another */
+  const wrapped = (text: string): string[] => {
+    // Chinese and Japanese go to the next line between any two signs
+    const words = text.split(/(?<=[\s\u3000-\u30FF\u4E00-\u9FFF\uFF00-\uFFEF])/u)
+      .flatMap((word) => (ctx.measureText(word).width > NOTE_WIDTH ? [...word] : word));
+    const fill = (room: number) => words.reduce<string[]>((lines, word) => {
+      const line = lines[lines.length - 1];
+      if (line !== undefined && ctx.measureText((line + word).trimEnd()).width <= room) return [...lines.slice(0, -1), line + word];
+      return [...lines, word];
+    }, []);
+    const { length: count } = fill(NOTE_WIDTH);
+    let room = NOTE_WIDTH;
+    while (room > 60 && fill(room - 10).length === count) room -= 10;
+    return fill(room).map((line) => line.trim());
+  };
+  /** What the author of the recording says of a year, always signed as such */
+  const drawNote = ({ year, text }: Note, opacity: number) => {
+    const [line, top] = [20, HEAD + 6];
+    font(15.5, 600);
+    const lines = wrapped(text);
+    let wide = Math.max(...lines.map((part) => ctx.measureText(part).width));
+    const signature = `${year} · ${ui('noteAuthor', locale)}`;
+    font(11);
+    wide = Math.max(wide, ctx.measureText(signature).width) + 28;
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = 'rgba(11, 18, 25, 0.9)';
+    ctx.beginPath(); ctx.roundRect((WIDTH - wide) / 2, top, wide, lines.length * line + 32, 10); ctx.fill();
+    write(signature, WIDTH / 2, top + lines.length * line + 22, FAINT, 'center');
+    font(15.5, 600);
+    lines.forEach((part, i) => write(part, WIDTH / 2, top + 21 + i * line, INK, 'center'));
+    ctx.restore();
+  };
+
   const drawFoot = (view: View, frame: HistoryFrame, byRank: boolean) => {
     const top = HEIGHT - FOOT;
     ctx.fillStyle = OCEAN;
@@ -367,6 +412,7 @@ export async function prepareFilm(story: Story): Promise<Film> {
 
   let height = -1;
   let drawn = '';
+  let noted: { note: Note; from: number } | null = null;
   const draw = (image: number) => {
     const year = Math.min(last, yearOf(image));
     const { nav } = stackAt(year);
@@ -378,8 +424,13 @@ export async function prepareFilm(story: Story): Promise<Film> {
     const wanted = rows ? ROWS * ROW + 16 : card ? cardHeight(card) : 0;
     height = height < 0 ? wanted : wanted + (height - wanted) * Math.exp(-1000 / FPS / EASE_MS);
 
-    // The start and the end stand still
-    const state = `${year}/${height.toFixed(2)}`;
+    const note = noteOf(image);
+    if (!note) noted = null;
+    else if (noted?.note.year !== note.year) noted = { note, from: image };
+    const opacity = noted ? Math.min(1, ((image - noted.from + 1) * 1000) / FPS / NOTE_FADE_MS) : 0;
+
+    // The start, the pauses and the end stand still
+    const state = `${year}/${height.toFixed(2)}/${note?.year ?? ''}/${opacity}`;
     if (state === drawn) return;
     drawn = state;
 
@@ -392,6 +443,7 @@ export async function prepareFilm(story: Story): Promise<Film> {
     if (rows) drawRows(rows, view, frame, byRank, HEIGHT - FOOT - height);
     else if (card) drawCard(card, HEIGHT - FOOT - height);
     drawFoot(view, frame, byRank);
+    if (note) drawNote(note, opacity);
   };
   return { canvas, length, draw };
 }

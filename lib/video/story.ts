@@ -64,7 +64,7 @@ export async function readStory(locale: Locale): Promise<Story> {
   const { place } = recorder;
   let replay = recorded();
   if (!replay && !place) throw new Error('No map to film');
-  replay ??= { stacks: [{ year: 0, nav, frame: place!.frame }], keys: [{ ...place!.pose, year: 0 }], rests: [] };
+  replay ??= { stacks: [{ year: 0, nav, frame: place!.frame }], keys: [{ ...place!.pose, year: 0 }], rests: [], notes: [] };
 
   const views = new Map<string, View>();
   const others = new Map<string, HistoryFrame[]>();
