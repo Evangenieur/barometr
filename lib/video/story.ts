@@ -54,7 +54,7 @@ function recorded(): Replay | null {
   if (!replay) return null;
   const last = replay.keys[replay.keys.length - 1]!;
   // As the site shows it: a map nearly straight ends up straight
-  return { stacks: replay.stacks, keys: [...replay.keys.slice(0, -1), { ...last, bearing: restingBearing(last.bearing, true) }] };
+  return { ...replay, keys: [...replay.keys.slice(0, -1), { ...last, bearing: restingBearing(last.bearing, true) }] };
 }
 
 export async function readStory(locale: Locale): Promise<Story> {
@@ -64,7 +64,7 @@ export async function readStory(locale: Locale): Promise<Story> {
   const { place } = recorder;
   let replay = recorded();
   if (!replay && !place) throw new Error('No map to film');
-  replay ??= { stacks: [{ year: 0, nav, frame: place!.frame }], keys: [{ ...place!.pose, year: 0 }] };
+  replay ??= { stacks: [{ year: 0, nav, frame: place!.frame }], keys: [{ ...place!.pose, year: 0 }], rests: [] };
 
   const views = new Map<string, View>();
   const others = new Map<string, HistoryFrame[]>();

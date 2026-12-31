@@ -3,12 +3,13 @@
  * Nothing here depends on the clock nor on the screen: a slow phone takes longer, and makes the same video.
  */
 import { legendTicks } from '@/components/map/MapLegend';
+import { dueAt, yearAt } from '@/lib/clock';
 import { loadCountryShapes } from '@/lib/countryShapes';
 import { localeInfo } from '@/lib/i18n/locales';
 import { circlePath } from '@/lib/marks';
 import { yOfLat } from '@/lib/mapMargins';
 import { poseAt, worldPx } from '@/lib/replay/path';
-import { BAND_COLORS, MAP_COLOR_STOPS } from '@/lib/scoring';
+import { BAND_COLORS, MAP_COLOR_STOPS, NEUTRAL_COLOR_STOPS } from '@/lib/scoring';
 import { t, ui } from '@/lib/utils/i18n';
 import { cardOf, indexAt, isRankMap, rowsOf, scoresOf, viewKey } from '@/lib/video/story';
 import type { HistoryFrame } from '@/lib/history';
@@ -47,13 +48,14 @@ const LAID_BEARING = 60;
 
 type Rgb = [number, number, number];
 const rgb = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
-const STOPS = MAP_COLOR_STOPS.map(([at, color]) => [at, rgb(color)] as const);
+type Stops = ReadonlyArray<readonly [at: number, color: Rgb]>;
+const [STOPS, NEUTRAL_STOPS] = [MAP_COLOR_STOPS, NEUTRAL_COLOR_STOPS].map((stops): Stops => stops.map(([at, color]) => [at, rgb(color)])) as [Stops, Stops];
 const NO_DATA = rgb(BAND_COLORS.nodata);
 const mix = (a: Rgb, b: Rgb, share: number): Rgb => [0, 1, 2].map((i) => a[i]! + (b[i]! - a[i]!) * share) as Rgb;
-function colorOf(score: number): Rgb {
+function colorOf(score: number, stops: Stops): Rgb {
   if (score < 0) return NO_DATA;
-  const i = Math.max(1, STOPS.findIndex(([at]) => at >= score));
-  const [[low, from], [high, to]] = [STOPS[i - 1]!, STOPS[i]!];
+  const i = Math.max(1, stops.findIndex(([at]) => at >= score));
+  const [[low, from], [high, to]] = [stops[i - 1]!, stops[i]!];
   return mix(from, to, (score - low) / (high - low));
 }
 
@@ -127,7 +129,7 @@ export interface Film {
 }
 
 export async function prepareFilm(story: Story): Promise<Film> {
-  const { replay: { stacks, keys }, views, first, last, locale } = story;
+  const { replay: { stacks, keys, rests }, views, first, last, locale } = story;
   const canvas = document.createElement('canvas');
   Object.assign(canvas, FILM_SIZE);
   // Opaque: nothing shows through a video
@@ -136,8 +138,9 @@ export async function prepareFilm(story: Story): Promise<Film> {
   const font = (size: number, weight = 400) => { ctx.font = `${weight} ${size}px ${family}`; };
 
   const yearMs = Math.min(MAX_YEAR_MS, Math.max(MIN_YEAR_MS, DURATION_MS / Math.max(1, last - first)));
-  const length = Math.round(((FIRST_MS + (last - first) * yearMs + END_MS) * FPS) / 1000);
-  const yearOf = (image: number) => first + Math.max(0, (image * 1000) / FPS - FIRST_MS) / yearMs;
+  const clock = { setAt: 0, startedAt: FIRST_MS, from: first, yearMs, rests: rests.filter(({ year }) => year >= first && year < last) };
+  const length = Math.round(((dueAt(clock, last) + END_MS) * FPS) / 1000);
+  const yearOf = (image: number) => yearAt(clock, (image * 1000) / FPS);
 
   /** Once the years are over, what was done after them too */
   const stackAt = (year: number) => stacks.findLast((stack) => stack.year <= (year >= last ? Infinity : year)) ?? stacks[0]!;
@@ -162,7 +165,7 @@ export async function prepareFilm(story: Story): Promise<Film> {
   const colorsOf = (view: View, frame: HistoryFrame, byRank: boolean) => {
     const key = `${view.domainId}/${view.indicatorId}/${frame.year}/${byRank}`;
     let known = colors.get(key);
-    if (!known) colors.set(key, (known = new Map(Object.entries(scoresOf(view, frame, byRank)).map(([code, score]) => [code, colorOf(score)]))));
+    if (!known) colors.set(key, (known = new Map(Object.entries(scoresOf(view, frame, byRank)).map(([code, score]) => [code, colorOf(score, view.indicator?.neutral ? NEUTRAL_STOPS : STOPS)]))));
     return known;
   };
 
@@ -291,7 +294,7 @@ export async function prepareFilm(story: Story): Promise<Film> {
     font(10.5);
     write(byRank ? ui('rank', locale) : view.indicator ? t(view.indicator.unitLabel, locale) : ui('score100', locale), PAD, top + 14, FAINT);
     const gradient = ctx.createLinearGradient(PAD, 0, PAD + width, 0);
-    for (const [at, color] of MAP_COLOR_STOPS) gradient.addColorStop(at / 100, color);
+    for (const [at, color] of view.indicator?.neutral ? NEUTRAL_COLOR_STOPS : MAP_COLOR_STOPS) gradient.addColorStop(at / 100, color);
     ctx.fillStyle = gradient;
     ctx.beginPath(); ctx.roundRect(PAD, top + 20, width, 7, 2); ctx.fill();
     const ranked = Object.values(frame.scores).filter((score) => score !== -1).length;
