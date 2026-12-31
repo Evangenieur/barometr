@@ -150,6 +150,8 @@
   "Hold the red dot, then slide it to another year.": "赤い点を長押しし、別の年までスライドします。",
   "Add a pause": "停止を追加する",
   "Hold the play button: the seconds go up. Let go at the length you want, up to {max} s.": "再生ボタンを長押しすると秒数が増えます。希望の長さで離します（最長{max}秒）。",
+  "Write a few words": "ひとことを書く",
+  "On a keyframe, tap the year in large type and write up to {max} characters. They show at that moment of the animation, signed by the author of the link. Tap them to change them.": "キーフレームで大きな年の表示をタップし、{max}文字以内で入力します。アニメーションのその時点で、リンク作成者のコメントとして表示されます。タップすると編集できます。",
   "Erase": "消去する",
   "Tap the bin beside the year. A long press erases all the keyframes. The arrow that takes its place undoes it.": "年の横のごみ箱をタップします。長押しするとすべてのキーフレームが消えます。代わりに現れる矢印で元に戻せます。",
   "The animation is there on maps that have figures for several years.": "アニメーションは、複数の年の数値がある地図で使えます。"

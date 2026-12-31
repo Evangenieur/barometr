@@ -468,5 +468,10 @@
   "Favourites from the link": "লিংকের প্রিয় দেশ",
   "Keep these": "রেখে দিন",
   "Back to my favourites": "আমার প্রিয় দেশে ফিরুন",
-  "Hold a dot to move it to another year": "কোনো বিন্দু অন্য বছরে সরাতে চেপে ধরে রাখুন"
+  "Hold a dot to move it to another year": "কোনো বিন্দু অন্য বছরে সরাতে চেপে ধরে রাখুন",
+  "Tap the year to add a few words": "বছরে ট্যাপ করুন: একটি বাক্য যোগ করুন",
+  "Edit the comment": "মন্তব্য সম্পাদনা করুন",
+  "A few words about {years}": "{years} সম্পর্কে একটি বাক্য",
+  "Comment by the author of the link": "লিংক নির্মাতার মন্তব্য",
+  "Finish the comment": "মন্তব্য শেষ করুন"
 }

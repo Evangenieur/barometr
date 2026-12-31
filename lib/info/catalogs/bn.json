@@ -150,6 +150,8 @@
   "Hold the red dot, then slide it to another year.": "লাল বিন্দুটি চেপে ধরে রাখুন, তারপর অন্য বছরে টেনে নিন।",
   "Add a pause": "বিরতি যোগ করুন",
   "Hold the play button: the seconds go up. Let go at the length you want, up to {max} s.": "চালান বোতাম চেপে ধরে রাখুন: সেকেন্ড বাড়তে থাকে। পছন্দের সময়ে ছেড়ে দিন, সর্বোচ্চ {max} সেকেন্ড।",
+  "Write a few words": "একটি বাক্য লিখুন",
+  "On a keyframe, tap the year in large type and write up to {max} characters. They show at that moment of the animation, signed by the author of the link. Tap them to change them.": "মূল ফ্রেমে বড় হরফের বছরটিতে ট্যাপ করে সর্বোচ্চ {max}টি অক্ষর লিখুন। বাক্যটি অ্যানিমেশনের সেই মুহূর্তে লিংক নির্মাতার মন্তব্য হিসেবে দেখা যায়। বদলাতে সেটিতে ট্যাপ করুন।",
   "Erase": "মুছুন",
   "Tap the bin beside the year. A long press erases all the keyframes. The arrow that takes its place undoes it.": "বছরের পাশের ঝুড়িতে ট্যাপ করুন। চেপে ধরে রাখলে সব মূল ফ্রেম মুছে যায়। তার জায়গায় আসা তীরটি তা ফিরিয়ে আনে।",
   "The animation is there on maps that have figures for several years.": "যেসব মানচিত্রে একাধিক বছরের পরিসংখ্যান আছে, সেগুলোতে অ্যানিমেশন আছে।"

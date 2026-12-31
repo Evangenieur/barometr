@@ -468,5 +468,10 @@
   "Favourites from the link": "链接中的收藏",
   "Keep these": "保留",
   "Back to my favourites": "返回我的收藏",
-  "Hold a dot to move it to another year": "长按圆点可将其移到其他年份"
+  "Hold a dot to move it to another year": "长按圆点可将其移到其他年份",
+  "Tap the year to add a few words": "点按年份：添加一句话",
+  "Edit the comment": "修改评论",
+  "A few words about {years}": "用一句话谈谈 {years} 年",
+  "Comment by the author of the link": "链接作者的评论",
+  "Finish the comment": "完成评论"
 }

@@ -150,6 +150,8 @@
   "Hold the red dot, then slide it to another year.": "Tekan lama titik merah, lalu geser ke tahun lain.",
   "Add a pause": "Tambah jeda",
   "Hold the play button: the seconds go up. Let go at the length you want, up to {max} s.": "Tekan lama tombol putar: detik terus bertambah. Lepaskan pada durasi yang diinginkan, hingga {max} dtk.",
+  "Write a few words": "Menulis kalimat",
+  "On a keyframe, tap the year in large type and write up to {max} characters. They show at that moment of the animation, signed by the author of the link. Tap them to change them.": "Pada bingkai utama, ketuk tahun yang berukuran besar dan tulis hingga {max} karakter. Kalimat itu muncul pada saat tersebut dalam animasi, atas nama pembuat tautan. Ketuk kalimatnya untuk mengubahnya.",
   "Erase": "Hapus",
   "Tap the bin beside the year. A long press erases all the keyframes. The arrow that takes its place undoes it.": "Ketuk tempat sampah di samping tahun. Tekan lama untuk menghapus semua bingkai utama. Panah yang menggantikannya membatalkan penghapusan.",
   "The animation is there on maps that have figures for several years.": "Animasi tersedia pada peta yang memiliki angka untuk beberapa tahun."

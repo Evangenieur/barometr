@@ -468,5 +468,10 @@
   "Favourites from the link": "البلدان المفضلة في الرابط",
   "Keep these": "احتفاظ",
   "Back to my favourites": "العودة إلى بلداني المفضلة",
-  "Hold a dot to move it to another year": "اضغط مطولاً على نقطة لنقلها إلى سنة أخرى"
+  "Hold a dot to move it to another year": "اضغط مطولاً على نقطة لنقلها إلى سنة أخرى",
+  "Tap the year to add a few words": "اضغط على السنة: إضافة جملة",
+  "Edit the comment": "تعديل التعليق",
+  "A few words about {years}": "جملة عن {years}",
+  "Comment by the author of the link": "تعليق من صاحب الرابط",
+  "Finish the comment": "إنهاء التعليق"
 }

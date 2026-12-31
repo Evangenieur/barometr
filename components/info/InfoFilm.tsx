@@ -1,6 +1,7 @@
 import { Hand, MoveHorizontal, Pause, Play, Share2, Trash2 } from 'lucide-react';
 import { MAX_REST_S } from '@/lib/clock';
 import { infoText } from '@/lib/info/infoText';
+import { MAX_NOTE } from '@/lib/notes';
 import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
 import type { ReactNode } from 'react';
@@ -53,6 +54,7 @@ export function InfoFilm({ locale }: { locale: Locale }) {
         <Act picture={<span className={DOT} />} title={tx('filmGo')} text={tx('filmGoText')} />
         <Act picture={<span className="flex flex-col items-center gap-[1px]"><span className={DOT} /><MoveHorizontal size={17} /></span>} title={tx('filmShift')} text={tx('filmShiftText')} />
         <Act picture={<Pause size={17} />} title={tx('filmRest')} text={tx('filmRestText', { max: MAX_REST_S })} />
+        <Act picture={<span className="text-[12px] font-extrabold tabular-nums">2020</span>} title={tx('filmNote')} text={tx('filmNoteText', { max: MAX_NOTE })} />
         <Act picture={<Trash2 size={17} strokeWidth={1.75} />} title={tx('filmErase')} text={tx('filmEraseText')} />
       </Acts>
       <p className="text-xs text-text-muted text-pretty">{tx('filmWhere')}</p>

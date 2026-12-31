@@ -150,6 +150,8 @@
   "Hold the red dot, then slide it to another year.": "Mantenha o ponto vermelho pressionado e deslize-o para outro ano.",
   "Add a pause": "Adicionar uma pausa",
   "Hold the play button: the seconds go up. Let go at the length you want, up to {max} s.": "Mantenha o botão de reprodução pressionado: os segundos aumentam. Solte na duração desejada, até {max} s.",
+  "Write a few words": "Escrever uma frase",
+  "On a keyframe, tap the year in large type and write up to {max} characters. They show at that moment of the animation, signed by the author of the link. Tap them to change them.": "Em um quadro-chave, toque no ano em destaque e escreva até {max} caracteres. A frase aparece nesse momento da animação, assinada pelo autor do link. Toque nela para alterá-la.",
   "Erase": "Apagar",
   "Tap the bin beside the year. A long press erases all the keyframes. The arrow that takes its place undoes it.": "Toque na lixeira ao lado do ano. Um toque longo apaga todos os quadros-chave. A seta que toma o lugar dela desfaz.",
   "The animation is there on maps that have figures for several years.": "A animação existe nos mapas que têm números de vários anos."

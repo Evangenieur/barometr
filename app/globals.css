@@ -413,6 +413,9 @@ html, body {
 .erase-all { animation: erase-all 160ms ease-out both; }
 @keyframes erase-all { from { opacity: 0; transform: scale(.6); } }
 .erase-all { transform-origin: right center; }
+.map-note { animation: map-note 220ms ease-out both; }
+@keyframes map-note { from { opacity: 0; translate: 0 -4px; } }
+@media (prefers-reduced-motion: reduce) { .map-note { animation: none; } }
 .bin-held { animation: bin-held linear both; }
 @keyframes bin-held { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
 .bin-tried { clip-path: inset(100% 0 0 0); animation: bin-tried 1100ms 200ms ease-in-out 2 both; }
