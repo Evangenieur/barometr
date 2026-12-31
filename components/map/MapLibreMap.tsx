@@ -509,7 +509,7 @@ export function MapLibreMap({
         filter: INHABITED,
         paint: {
           'line-color': OCEAN,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 5, 1.4],
+          'line-width': ['interpolate', ['linear'], ['zoom'], -0.5, 0.35, 1, 0.6, 5, 1.4],
         },
       }, firstLabel);
 

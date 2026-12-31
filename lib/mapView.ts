@@ -8,8 +8,8 @@ export type Bounds = [west: number, south: number, east: number, north: number];
 export const VIEW_PARAM = 'view';
 /** Bearing of the map in degrees, absent when north is up. The edges are those of the same part of the map set straight. */
 export const ANGLE_PARAM = 'angle';
-/** Beyond it, the map's projection has nothing to show */
-const MAX_LAT = 85;
+/** The projection draws nothing beyond 85, but the world zoomed out is less high than a phone: its edges are further */
+const MAX_LAT = 89.9;
 /** Safari refuses more than a hundred changes of address in thirty seconds */
 const WRITE_DELAY_MS = 350;
 
