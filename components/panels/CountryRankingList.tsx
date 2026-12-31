@@ -6,6 +6,7 @@ import { Flag } from '@/components/ui/Flag';
 import { Rolling, wholeNumber } from '@/components/ui/Rolling';
 import { ScoreBar } from '@/components/ui/ScoreBar';
 import { useRankGlide } from '@/lib/rankGlide';
+import { useRankMoves } from '@/lib/rankMoves';
 import { placeOf } from '@/lib/standing';
 import { cn } from '@/lib/utils/cn';
 import { countryName } from '@/lib/utils/countries';
@@ -36,6 +37,8 @@ interface CountryRankingListProps {
   onCountryOpen: (geoCode: string) => void;
   /** The figures of this indicator never have decimals */
   isWhole?: boolean;
+  /** What is ranked */
+  view: string;
   locale: Locale;
 }
 
@@ -71,7 +74,7 @@ const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue,
         aria-pressed={isActive}
       >
         {/* A cup and one digit, or three digits: the figures line up from one row to the next */}
-        <span className="w-[30px] flex items-center justify-end gap-1 text-xs text-text-muted tabular-nums flex-shrink-0">
+        <span data-rank="" className="rank-figure relative w-[30px] flex items-center justify-end gap-1 text-xs text-text-muted tabular-nums flex-shrink-0">
           {isCup(place) && <PlaceIcon place={place} size={17} locale={locale} />}
           {place === 'last' ? <LastMark place={place} locale={locale}>{rank}</LastMark>
             : isActive && rank !== null ? <Rolling value={rank} format={wholeNumber} />
@@ -108,9 +111,10 @@ const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue,
   );
 });
 
-export function CountryRankingList({ entries, isMain = false, ranking = entries, activeCountryCode, onCountrySelect, onCountryOpen, isWhole = false, locale }: CountryRankingListProps) {
+export function CountryRankingList({ entries, isMain = false, ranking = entries, activeCountryCode, onCountrySelect, onCountryOpen, isWhole = false, view, locale }: CountryRankingListProps) {
   const ref = useRef<HTMLOListElement>(null);
   useRankGlide(ref);
+  useRankMoves(ref, entries, ranking, view);
   const ties = new Map<number, number>();
   for (const { rank } of ranking) if (rank !== null) ties.set(rank, (ties.get(rank) ?? 0) + 1);
   const total = ranking.filter(({ rank }) => rank !== null).length;
