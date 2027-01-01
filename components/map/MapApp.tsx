@@ -10,6 +10,7 @@ import { MobileSheet, SHEET_SHARE, SIDE_SHEET, sideSheetWidth } from '@/componen
 import { ScrollBox } from '@/components/panels/ScrollBox';
 import { PanelSize } from '@/components/panels/PanelSize';
 import { PanelHeader } from '@/components/panels/PanelHeader';
+import { ShareButton } from '@/components/ui/ShareButton';
 import { GlobalStatsPanel } from '@/components/panels/GlobalStatsPanel';
 import { MapLibreMap } from '@/components/map/MapLibreMap';
 import { MapLegend } from '@/components/map/MapLegend';
@@ -654,6 +655,7 @@ function MapAppInner() {
           activeIndicator && activeDomain ? t(activeDomain.label, locale) : null,
           panelFrame ? panelFrame.year : timeline ? ui('latestFigures', locale) : null,
         ].filter((part) => part !== null).join(' · ') || undefined}
+        action={<ShareButton locale={locale} className="lg:hidden" />}
         onClose={onClose}
         locale={locale}
       />
