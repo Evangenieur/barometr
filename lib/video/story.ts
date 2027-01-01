@@ -204,7 +204,8 @@ function rivalsOf(view: View, frame: HistoryFrame, nav: NavState, locale: Locale
       value: figure === null ? '–' : (Math.abs(figure) < BIG ? formatHeadline : formatValue)(figure, locale),
       gap: code === nav.countryCode || figure === null || own === null ? '' : formatChange(figure - own, locale) ?? '=',
       rank: position ? String(position.rank) : '',
-      total: position ? `/${position.total}` : '',
+      // The invisible mark keeps the bar on the left in right-to-left text
+      total: position ? `\u200e/${position.total}` : '',
       place: indicator?.neutral ? null : place,
     }));
 }

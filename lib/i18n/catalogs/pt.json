@@ -477,5 +477,20 @@
   "Finish the comment": "Concluir o comentário",
   "Gap": "Diferença",
   "Tap another country to compare": "Toque em outro país para comparar",
-  "Tap a country on the map to add or remove it": "Toque em um país no mapa para adicioná-lo ou retirá-lo"
+  "Tap a country on the map to add or remove it": "Toque em um país no mapa para adicioná-lo ou retirá-lo",
+  "Share the link": "Compartilhar o link",
+  "Share as a video": "Compartilhar como vídeo",
+  "So that it plays in X or WhatsApp": "Para que seja reproduzido no X ou no WhatsApp",
+  "Share as an image": "Compartilhar como imagem",
+  "What is on screen, without the buttons": "O que está na tela, sem os botões",
+  "Image ready": "Imagem pronta",
+  "Send the image": "Enviar a imagem",
+  "The image could not be made": "Não foi possível criar a imagem",
+  "Download the image": "Baixar a imagem",
+  "Making the video… {percent}%": "Preparando o vídeo… {percent}%",
+  "Video ready": "Vídeo pronto",
+  "Made in {seconds} s · {size} MB": "Feito em {seconds} s · {size} MB",
+  "Send the video": "Enviar o vídeo",
+  "Comment by the author": "Comentário do autor",
+  "The video could not be made": "Não foi possível criar o vídeo"
 }

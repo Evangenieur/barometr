@@ -477,5 +477,20 @@
   "Finish the comment": "تبصرہ مکمل کریں",
   "Gap": "فرق",
   "Tap another country to compare": "موازنے کے لیے کسی دوسرے ملک پر ٹیپ کریں",
-  "Tap a country on the map to add or remove it": "شامل کرنے یا ہٹانے کے لیے نقشے پر کسی ملک پر ٹیپ کریں"
+  "Tap a country on the map to add or remove it": "شامل کرنے یا ہٹانے کے لیے نقشے پر کسی ملک پر ٹیپ کریں",
+  "Share the link": "لنک شیئر کریں",
+  "Share as a video": "ویڈیو کے طور پر شیئر کریں",
+  "So that it plays in X or WhatsApp": "تاکہ یہ X یا WhatsApp میں چلے",
+  "Share as an image": "تصویر کے طور پر شیئر کریں",
+  "What is on screen, without the buttons": "جو اسکرین پر ہے، بٹنوں کے بغیر",
+  "Image ready": "تصویر تیار ہے",
+  "Send the image": "تصویر بھیجیں",
+  "The image could not be made": "تصویر نہیں بن سکی",
+  "Download the image": "تصویر ڈاؤن لوڈ کریں",
+  "Making the video… {percent}%": "ویڈیو بن رہی ہے… {percent}%",
+  "Video ready": "ویڈیو تیار ہے",
+  "Made in {seconds} s · {size} MB": "{seconds} سیکنڈ میں بنی · {size} MB",
+  "Send the video": "ویڈیو بھیجیں",
+  "Comment by the author": "بنانے والے کا تبصرہ",
+  "The video could not be made": "ویڈیو نہیں بن سکی"
 }

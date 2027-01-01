@@ -477,5 +477,20 @@
   "Finish the comment": "Selesaikan komentar",
   "Gap": "Selisih",
   "Tap another country to compare": "Ketuk negara lain untuk membandingkan",
-  "Tap a country on the map to add or remove it": "Ketuk negara di peta untuk menambah atau menghapusnya"
+  "Tap a country on the map to add or remove it": "Ketuk negara di peta untuk menambah atau menghapusnya",
+  "Share the link": "Bagikan tautan",
+  "Share as a video": "Bagikan sebagai video",
+  "So that it plays in X or WhatsApp": "Agar dapat diputar di X atau WhatsApp",
+  "Share as an image": "Bagikan sebagai gambar",
+  "What is on screen, without the buttons": "Yang tampil di layar, tanpa tombol",
+  "Image ready": "Gambar siap",
+  "Send the image": "Kirim gambar",
+  "The image could not be made": "Gambar tidak dapat dibuat",
+  "Download the image": "Unduh gambar",
+  "Making the video… {percent}%": "Menyiapkan video… {percent}%",
+  "Video ready": "Video siap",
+  "Made in {seconds} s · {size} MB": "Dibuat dalam {seconds} dtk · {size} MB",
+  "Send the video": "Kirim video",
+  "Comment by the author": "Komentar pembuat",
+  "The video could not be made": "Video tidak dapat dibuat"
 }

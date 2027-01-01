@@ -477,5 +477,20 @@
   "Finish the comment": "टिप्पणी पूरी करें",
   "Gap": "अंतर",
   "Tap another country to compare": "तुलना के लिए किसी दूसरे देश पर टैप करें",
-  "Tap a country on the map to add or remove it": "जोड़ने या हटाने के लिए नक्शे पर किसी देश पर टैप करें"
+  "Tap a country on the map to add or remove it": "जोड़ने या हटाने के लिए नक्शे पर किसी देश पर टैप करें",
+  "Share the link": "लिंक शेयर करें",
+  "Share as a video": "वीडियो के रूप में शेयर करें",
+  "So that it plays in X or WhatsApp": "ताकि यह X या WhatsApp में चले",
+  "Share as an image": "चित्र के रूप में शेयर करें",
+  "What is on screen, without the buttons": "जो स्क्रीन पर है, बटनों के बिना",
+  "Image ready": "चित्र तैयार है",
+  "Send the image": "चित्र भेजें",
+  "The image could not be made": "चित्र नहीं बन सका",
+  "Download the image": "चित्र डाउनलोड करें",
+  "Making the video… {percent}%": "वीडियो बन रहा है… {percent}%",
+  "Video ready": "वीडियो तैयार है",
+  "Made in {seconds} s · {size} MB": "{seconds} सेकंड में बना · {size} MB",
+  "Send the video": "वीडियो भेजें",
+  "Comment by the author": "लेखक की टिप्पणी",
+  "The video could not be made": "वीडियो नहीं बन सका"
 }

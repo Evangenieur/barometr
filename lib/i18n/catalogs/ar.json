@@ -477,5 +477,20 @@
   "Finish the comment": "إنهاء التعليق",
   "Gap": "الفارق",
   "Tap another country to compare": "اضغط على بلد آخر للمقارنة",
-  "Tap a country on the map to add or remove it": "اضغط على بلد على الخريطة لإضافته أو إزالته"
+  "Tap a country on the map to add or remove it": "اضغط على بلد على الخريطة لإضافته أو إزالته",
+  "Share the link": "مشاركة الرابط",
+  "Share as a video": "مشاركة كفيديو",
+  "So that it plays in X or WhatsApp": "ليعمل داخل X أو WhatsApp",
+  "Share as an image": "مشاركة كصورة",
+  "What is on screen, without the buttons": "ما يظهر على الشاشة، دون الأزرار",
+  "Image ready": "الصورة جاهزة",
+  "Send the image": "إرسال الصورة",
+  "The image could not be made": "تعذّر إنشاء الصورة",
+  "Download the image": "تنزيل الصورة",
+  "Making the video… {percent}%": "جارٍ إعداد الفيديو… {percent}%",
+  "Video ready": "الفيديو جاهز",
+  "Made in {seconds} s · {size} MB": "أُنجز في {seconds} ث · {size} MB",
+  "Send the video": "إرسال الفيديو",
+  "Comment by the author": "تعليق من صاحبه",
+  "The video could not be made": "تعذّر إنشاء الفيديو"
 }

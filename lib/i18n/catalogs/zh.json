@@ -477,5 +477,20 @@
   "Finish the comment": "完成评论",
   "Gap": "差距",
   "Tap another country to compare": "点按另一个国家进行比较",
-  "Tap a country on the map to add or remove it": "点按地图上的国家即可添加或移除"
+  "Tap a country on the map to add or remove it": "点按地图上的国家即可添加或移除",
+  "Share the link": "分享链接",
+  "Share as a video": "以视频分享",
+  "So that it plays in X or WhatsApp": "可在 X 或 WhatsApp 中直接播放",
+  "Share as an image": "以图片分享",
+  "What is on screen, without the buttons": "屏幕上的内容，不含按钮",
+  "Image ready": "图片已就绪",
+  "Send the image": "发送图片",
+  "The image could not be made": "无法生成图片",
+  "Download the image": "下载图片",
+  "Making the video… {percent}%": "正在生成视频… {percent}%",
+  "Video ready": "视频已就绪",
+  "Made in {seconds} s · {size} MB": "用时 {seconds} 秒 · {size} MB",
+  "Send the video": "发送视频",
+  "Comment by the author": "作者的评论",
+  "The video could not be made": "无法生成视频"
 }

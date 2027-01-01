@@ -477,5 +477,20 @@
   "Animation included": "アニメーション付き",
   "Gap": "差",
   "Tap another country to compare": "別の国をタップすると比較できます",
-  "Tap a country on the map to add or remove it": "地図上の国をタップして追加・削除"
+  "Tap a country on the map to add or remove it": "地図上の国をタップして追加・削除",
+  "Share the link": "リンクを共有",
+  "Share as a video": "動画で共有",
+  "So that it plays in X or WhatsApp": "X や WhatsApp でそのまま再生できます",
+  "Share as an image": "画像で共有",
+  "What is on screen, without the buttons": "画面の内容（ボタンなし）",
+  "Image ready": "画像の準備ができました",
+  "Send the image": "画像を送信",
+  "The image could not be made": "画像を作成できませんでした",
+  "Download the image": "画像をダウンロード",
+  "Making the video… {percent}%": "動画を作成中… {percent}%",
+  "Video ready": "動画の準備ができました",
+  "Made in {seconds} s · {size} MB": "{seconds} 秒で作成 · {size} MB",
+  "Send the video": "動画を送信",
+  "Comment by the author": "作成者のコメント",
+  "The video could not be made": "動画を作成できませんでした"
 }

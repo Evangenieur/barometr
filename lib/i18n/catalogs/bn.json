@@ -477,5 +477,20 @@
   "Finish the comment": "মন্তব্য শেষ করুন",
   "Gap": "ব্যবধান",
   "Tap another country to compare": "তুলনা করতে অন্য একটি দেশে ট্যাপ করুন",
-  "Tap a country on the map to add or remove it": "যোগ করতে বা সরাতে মানচিত্রে কোনো দেশে ট্যাপ করুন"
+  "Tap a country on the map to add or remove it": "যোগ করতে বা সরাতে মানচিত্রে কোনো দেশে ট্যাপ করুন",
+  "Share the link": "লিংক শেয়ার করুন",
+  "Share as a video": "ভিডিও হিসেবে শেয়ার করুন",
+  "So that it plays in X or WhatsApp": "যাতে X বা WhatsApp-এ চলে",
+  "Share as an image": "ছবি হিসেবে শেয়ার করুন",
+  "What is on screen, without the buttons": "পর্দায় যা আছে, বোতাম ছাড়া",
+  "Image ready": "ছবি প্রস্তুত",
+  "Send the image": "ছবি পাঠান",
+  "The image could not be made": "ছবি তৈরি করা যায়নি",
+  "Download the image": "ছবি ডাউনলোড করুন",
+  "Making the video… {percent}%": "ভিডিও তৈরি হচ্ছে… {percent}%",
+  "Video ready": "ভিডিও প্রস্তুত",
+  "Made in {seconds} s · {size} MB": "{seconds} সেকেন্ডে তৈরি · {size} MB",
+  "Send the video": "ভিডিও পাঠান",
+  "Comment by the author": "নির্মাতার মন্তব্য",
+  "The video could not be made": "ভিডিও তৈরি করা যায়নি"
 }
