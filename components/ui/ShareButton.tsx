@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
 
-/** For the panels that cover the header, and its own share button, on small screens */
+/** For the ranking, which covers the header and its own share button on small screens */
 export function ShareButton({ locale, className }: { locale: Locale; className?: string }) {
   const { share, isShown, isFailed, message, isSending, dismiss } = useShareLink();
   return (
