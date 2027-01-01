@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import { recordingIn, writeLinkRanking } from '@/lib/linkFavorites';
+import { copyText } from '@/lib/copy';
+import { isOwnWork, recordingIn } from '@/lib/address';
+import { writeLinkRanking } from '@/lib/linkFavorites';
 import { decodeReplay } from '@/lib/replay/codec';
 import { recorder } from '@/lib/replay/recorder';
 import { flyToShare } from '@/lib/shareFlight';
@@ -12,7 +14,9 @@ const LABEL_MS = 1600;
 
 /** Shares the address of the current view: the phone's own share sheet, a copied link elsewhere */
 export function useShareLink() {
-  const [isCopied, setIsCopied] = useState(false);
+  /** Says what became of the link */
+  const [isShown, setIsShown] = useState(false);
+  const [isFailed, setFailed] = useState(false);
   /** What the link shows besides the view: what the visitor did while the years played, their favourites */
   const [message, setMessage] = useState('linkCopied');
 
@@ -24,8 +28,8 @@ export function useShareLink() {
   const shareLink = useCallback(async (button: Element) => {
     if (isBusy.current) return;
     const address = new URL(window.location.href);
-    // Without one, the address keeps the replay it came with
-    const recording = recorder.hash() ?? recordingIn(address.hash);
+    // Without one, the address keeps the replay it came with, if any
+    const recording = recorder.hash() ?? (isOwnWork() ? '' : recordingIn(address.hash));
     const stacks = decodeReplay(recording)?.stacks ?? [];
     const favorites = writeLinkRanking(recording !== '', stacks.some(({ nav }) => nav.ranking));
     address.hash = [recording, favorites].filter(Boolean).join('&');
@@ -57,12 +61,13 @@ export function useShareLink() {
         if (error instanceof DOMException && error.name === 'AbortError') return;
       }
     }
-    try {
-      await navigator.clipboard.writeText(url);
-      setIsCopied(true);
-    } catch {
-      // Clipboard blocked: the address bar still holds the link
+    const isDone = await copyText(url);
+    if (!isDone) {
+      setSending(false);
+      setMessage('linkNotCopied');
     }
+    setFailed(!isDone);
+    setIsShown(true);
   }, []);
 
   const share = useCallback(async (button: Element) => {
@@ -70,6 +75,6 @@ export function useShareLink() {
     else await shareLink(button);
   }, [shareLink]);
 
-  const dismiss = useCallback(() => setIsCopied(false), []);
-  return { share, isCopied, message, isSending, dismiss };
+  const dismiss = useCallback(() => setIsShown(false), []);
+  return { share, isShown, isFailed, message, isSending, dismiss };
 }

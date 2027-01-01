@@ -3,6 +3,7 @@
   "Country or indicator…": "País ou indicador…",
   "Share": "Compartilhar",
   "Link copied!": "Link copiado!",
+  "The link was not copied. You will find it in the address bar.": "O link não foi copiado. Ele está na barra de endereço.",
   "moves recorded for the link": "gestos gravados para o link",
   "Link copied, with your moves": "Link copiado, com seus gestos",
   "About": "Sobre",
@@ -473,5 +474,8 @@
   "Edit the comment": "Editar o comentário",
   "A few words about {years}": "Uma frase sobre {years}",
   "Comment by the author of the link": "Comentário do autor do link",
-  "Finish the comment": "Concluir o comentário"
+  "Finish the comment": "Concluir o comentário",
+  "Gap": "Diferença",
+  "Tap another country to compare": "Toque em outro país para comparar",
+  "Tap a country on the map to add or remove it": "Toque em um país no mapa para adicioná-lo ou retirá-lo"
 }

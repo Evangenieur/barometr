@@ -48,6 +48,7 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   notePlaceholder:  { fr: 'Une phrase sur {years}', en: 'A few words about {years}', es: 'Una frase sobre {years}' },
   noteAuthor:       { fr: 'Commentaire de l’auteur du lien', en: 'Comment by the author of the link', es: 'Comentario del autor del enlace' },
   noteDone:         { fr: 'Valider le commentaire', en: 'Finish the comment', es: 'Terminar el comentario' },
+  linkNotCopied:    { fr: 'Le lien n’a pas été copié. Il est dans la barre d’adresse.', en: 'The link was not copied. You will find it in the address bar.', es: 'El enlace no se ha copiado. Está en la barra de direcciones.' },
   linkCopiedMoves:  { fr: 'Lien copié, avec vos gestes', en: 'Link copied, with your moves', es: 'Enlace copiado, con tus gestos' },
   linkCopiedFavorites: { fr: 'Lien copié, avec vos favoris', en: 'Link copied, with your favourites', es: 'Enlace copiado, con tus favoritos' },
   linkCopiedBoth:   { fr: 'Lien copié, avec vos gestes et vos favoris', en: 'Link copied, with your moves and favourites', es: 'Enlace copiado, con tus gestos y favoritos' },
@@ -174,6 +175,9 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   actions:          { fr: 'Actions',                 en: 'Actions',                es: 'Acciones'                },
   mapLabel:         { fr: 'Carte du monde interactive', en: 'Interactive world map', es: 'Mapa del mundo interactivo' },
   copyUrl:          { fr: 'Copier l’adresse',        en: 'Copy the address',       es: 'Copiar la dirección'     },
+  gap:              { fr: 'Écart',                   en: 'Gap',                    es: 'Diferencia'              },
+  tapToCompare:     { fr: 'Touchez un autre pays pour comparer', en: 'Tap another country to compare', es: 'Toque otro país para comparar' },
+  compareHelp:      { fr: 'Touchez un pays sur la carte pour l’ajouter ou le retirer', en: 'Tap a country on the map to add or remove it', es: 'Toque un país en el mapa para añadirlo o quitarlo' },
   siteTitle:        { fr: 'Barometr — Observatoire mondial des équilibres socio-économiques', en: 'Barometr — World observatory of socio-economic balances', es: 'Barometr — Observatorio mundial de los equilibrios socioeconómicos' },
   siteDescription:  { fr: 'Explorez et comparez les pays du monde sur des dimensions sociales, économiques et environnementales grâce à des scores météo lisibles.', en: 'Explore and compare the countries of the world on social, economic and environmental dimensions with easy-to-read weather scores.', es: 'Explore y compare los países del mundo en dimensiones sociales, económicas y ambientales con puntuaciones meteorológicas fáciles de leer.' },
 };

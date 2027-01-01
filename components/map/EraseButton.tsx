@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Trash2, Undo2 } from 'lucide-react';
+import { feel } from '@/lib/haptics';
 import { hintsOf } from '@/lib/hints';
 import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
@@ -89,6 +90,7 @@ export function EraseButton({ year, mode, undoes, count, onAmend, onHint, onThre
         onThreat(false);
         onHint(null);
         hints.end();
+        feel('done');
         onAmend('eraseAll');
       }, HOLD_MS),
     ];

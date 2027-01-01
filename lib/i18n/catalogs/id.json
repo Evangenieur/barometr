@@ -3,6 +3,7 @@
   "Country or indicator…": "Negara atau indikator…",
   "Share": "Bagikan",
   "Link copied!": "Tautan disalin!",
+  "The link was not copied. You will find it in the address bar.": "Tautan tidak tersalin. Tautannya ada di bilah alamat.",
   "moves recorded for the link": "gerakan direkam untuk tautan",
   "Link copied, with your moves": "Tautan disalin, beserta gerakan Anda",
   "About": "Tentang",
@@ -473,5 +474,8 @@
   "Edit the comment": "Ubah komentar",
   "A few words about {years}": "Satu kalimat tentang {years}",
   "Comment by the author of the link": "Komentar dari pembuat tautan",
-  "Finish the comment": "Selesaikan komentar"
+  "Finish the comment": "Selesaikan komentar",
+  "Gap": "Selisih",
+  "Tap another country to compare": "Ketuk negara lain untuk membandingkan",
+  "Tap a country on the map to add or remove it": "Ketuk negara di peta untuk menambah atau menghapusnya"
 }

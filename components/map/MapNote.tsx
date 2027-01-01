@@ -73,17 +73,17 @@ export function MapNote({ timeline, isWriting, onWriting, isCovered, locale }: M
   return (
     <>
     {/* A tap beside the field closes it, and chooses no country */}
-    {isWriting && <div className="absolute z-10 inset-x-0 bottom-0 top-[calc(var(--map-top)+116px)] low:top-[calc(var(--map-top)+92px)]" onClick={() => onWriting(false)} />}
+    {isWriting && <div className="absolute z-10 inset-x-0 bottom-0 top-[calc(var(--map-top)+var(--curve,0px)+116px)] low:top-[calc(var(--map-top)+var(--curve,0px)+92px)]" onClick={() => onWriting(false)} />}
     <div
       data-turns
       className={cn('absolute inset-x-0 px-3 pointer-events-none', isCovered ? 'z-[51]' : 'z-10',
-        isCovered && !isWriting ? 'bottom-[calc(18px+max(0px,var(--bottom-clear)))]' : 'top-[calc(var(--map-top)+116px)] low:top-[calc(var(--map-top)+92px)]')}
+        isCovered && !isWriting ? 'bottom-[calc(18px+max(0px,var(--bottom-clear)))]' : 'top-[calc(var(--map-top)+var(--curve,0px)+116px)] low:top-[calc(var(--map-top)+var(--curve,0px)+92px)]')}
     >
       {isWriting ? <NoteField key={year} year={year} text={notes.find((note) => note.year === year)?.text ?? ''} onDone={() => onWriting(false)} locale={locale} /> : (
         <figure key={`${shown!.year} ${shown!.text}`} role="status" title={isOpen ? ui('editNote', locale) : undefined} onClick={isOpen ? () => onWriting(true) : undefined}
           className={cn(CARD, 'map-note px-3.5 py-2 text-center', isOpen && 'pointer-events-auto cursor-pointer', isCovered && '!bg-[#0B1219] border border-border-default')}>
           <blockquote dir="auto" className="text-[15px] leading-snug font-semibold text-text-primary [overflow-wrap:anywhere] text-balance">{shown!.text}</blockquote>
-          <figcaption className="mt-0.5 text-2xs text-text-secondary"><span className="tabular-nums">{shown!.year}</span> · {ui('noteAuthor', locale)}</figcaption>
+          <figcaption className="mt-0.5 text-2xs text-text-secondary"><span className="sr-only">{shown!.year} · </span>{ui('noteAuthor', locale)}</figcaption>
         </figure>
       )}
     </div>

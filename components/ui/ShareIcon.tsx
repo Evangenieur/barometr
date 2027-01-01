@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Share2 } from 'lucide-react';
-import { recordingIn } from '@/lib/linkFavorites';
+import { recordingIn } from '@/lib/address';
 import { recorder } from '@/lib/replay/recorder';
 import { flyToShare } from '@/lib/shareFlight';
 import { cn } from '@/lib/utils/cn';

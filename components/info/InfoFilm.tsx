@@ -1,4 +1,5 @@
 import { Hand, MoveHorizontal, Pause, Play, Share2, Trash2 } from 'lucide-react';
+import { COMPARE_COLORS } from '@/lib/compare';
 import { MAX_REST_S } from '@/lib/clock';
 import { infoText } from '@/lib/info/infoText';
 import { MAX_NOTE } from '@/lib/notes';
@@ -47,6 +48,12 @@ export function InfoFilm({ locale }: { locale: Locale }) {
           picture={<span className="flex flex-col gap-[3px]"><i className="w-[16px] h-[3px] rounded-full bg-white/30" /><i className="w-[16px] h-[4px] rounded-full bg-accent-blue" /><i className="w-[16px] h-[3px] rounded-full bg-white/30" /></span>}
           title={tx('filmFollow')}
           text={tx('filmFollowText')}
+        />
+        <Act
+          // Two curves of the dial
+          picture={<svg width="18" height="16" viewBox="0 0 18 16" fill="none" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><path d="M1 13l5-3 5 1 6-8" stroke={COMPARE_COLORS[0]} /><path d="M1 5l5 1 5 4 6 2" stroke={COMPARE_COLORS[1]} /></svg>}
+          title={tx('filmCompare')}
+          text={tx('filmCompareText')}
         />
         <Act picture={<span className="relative"><Share2 size={17} /><span className={cn(DOT, 'absolute -top-[4px] -end-[5px]')} /></span>} title={ui('share', locale)} text={tx('filmShareText')} />
       </Acts>

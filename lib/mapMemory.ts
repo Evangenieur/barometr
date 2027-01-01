@@ -2,6 +2,7 @@
  * Where the visitor was on the map when they left for the About page, to find it again on the way back.
  * Kept for this tab only: whoever opens the site afresh starts from the address.
  */
+import { isSameCompared, readCompared, writeCompared } from '@/lib/compare';
 import { readMarks, MARK_SEPARATOR } from '@/lib/marks';
 import type { NavState, SheetSize } from '@/lib/domains/types';
 import { ANGLE_PARAM, VIEW_PARAM, currentAngle, currentView } from '@/lib/mapView';
@@ -63,7 +64,7 @@ export function forgetMap(): void {
 }
 
 export const isSameNav = (a: NavState, b: NavState): boolean =>
-  a.domainId === b.domainId && a.indicatorId === b.indicatorId && a.countryCode === b.countryCode && a.year === b.year;
+  a.domainId === b.domainId && a.indicatorId === b.indicatorId && a.countryCode === b.countryCode && a.year === b.year && isSameCompared(a, b);
 
 export function readNav(search: string): NavState {
   const params = new URLSearchParams(search);
@@ -72,6 +73,7 @@ export function readNav(search: string): NavState {
     domainId:    params.get('domain'),
     indicatorId: params.get('indicator'),
     countryCode: params.get('country'),
+    compared: readCompared(params.get('with'), params.get('country')),
     year: /^\d{4}$/.test(year) ? Number(year) : null,
     marks: readMarks(params.get('mark')),
     showsValues: params.get('show') === 'value',
@@ -87,6 +89,7 @@ export function navSearch(nav: NavState | null, locale: string): string {
   if (nav?.domainId)          params.set('domain',    nav.domainId);
   if (nav?.indicatorId)       params.set('indicator', nav.indicatorId);
   if (nav?.countryCode)       params.set('country',   nav.countryCode);
+  if (nav && writeCompared(nav)) params.set('with',  writeCompared(nav));
   if (nav && nav.year !== null) params.set('year',    String(nav.year));
   if (nav?.countryCode && nav.marks.length > 0) {
     params.set('mark', nav.marks.join(MARK_SEPARATOR));

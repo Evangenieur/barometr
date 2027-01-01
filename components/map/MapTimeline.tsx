@@ -8,6 +8,8 @@ import { recorder } from '@/lib/replay/recorder';
 import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
 import type { Resting } from '@/components/map/PlayButton';
+import type { Room } from '@/components/map/YearDial';
+import type { Curve } from '@/lib/curve';
 import type { Timeline, TimelineState } from '@/lib/useTimeline';
 import type { Locale } from '@/lib/domains/types';
 
@@ -20,6 +22,11 @@ const HINT_MS = 3500;
 
 interface MapTimelineProps {
   timeline: Timeline;
+  /** Figures of the selected country */
+  curve: Curve | null;
+  room: Room;
+  /** The years of another map are on their way: this one stays, out of reach, until then */
+  isHeld: boolean;
   /** Erases the keyframe of the year or all of them, or puts them back */
   onAmend: (what: 'erase' | 'eraseAll' | 'undo') => void;
   /** Moves a keyframe from a year to another; false: it cannot go there */
@@ -64,13 +71,13 @@ export function MapYear({ status, years, onRetry, locale }: MapYearProps) {
         <span className="text-[44px] md:text-[56px] low:text-[34px] leading-[1.15] font-extrabold tabular-nums text-text-primary select-none">{years.to}</span>
         <span aria-hidden="true" />
       </div>
-      <p className="h-[38px] flex items-center justify-center text-2xs text-text-secondary text-center tabular-nums">{note}</p>
+      <p data-dial={38} className="h-[calc(38px+var(--curve,0px))] flex items-center justify-center text-2xs text-text-secondary text-center tabular-nums">{note}</p>
     </section>
   );
 }
 
 /** The year in large type and the dial that turns it, laid over the top of the map without a frame */
-export function MapTimeline({ timeline, onAmend, onShift, onScrub, onHalt, isWriting, onWriting, reducedMotion, note, locale }: MapTimelineProps) {
+export function MapTimeline({ timeline, curve, room, isHeld, onAmend, onShift, onScrub, onHalt, isWriting, onWriting, reducedMotion, note, locale }: MapTimelineProps) {
   const { frames, index, isLatest, isPlaying, fadeMs, clock, seek } = timeline;
   const isRecording = useSyncExternalStore(recorder.subscribe, recorder.isRecording);
   const keyframes = useSyncExternalStore(recorder.subscribe, recorder.keyframes);
@@ -82,6 +89,8 @@ export function MapTimeline({ timeline, onAmend, onShift, onScrub, onHalt, isWri
   const [hint, setHint] = useState<{ text: string; isErase: boolean } | null>(null);
   const hintErase = useCallback((text: string | null) => setHint(text === null ? null : { text, isErase: true }), []);
   const [isThreatened, setThreatened] = useState(false);
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => { section.current?.toggleAttribute('inert', isHeld); }, [isHeld]);
   const [resting, setResting] = useState<Resting | null>(null);
   // One then the other, when they can be of use, once each
   const hinted = useRef(0);
@@ -107,8 +116,8 @@ export function MapTimeline({ timeline, onAmend, onShift, onScrub, onHalt, isWri
     if (isNew && recorder.notes().every((one) => one.year !== year) && noteHints.take()) say(ui('tapToNote', locale));
   }, [keyframes, year, isPlaying, say, locale]);
   return (
-    <section className="max-w-[520px] low:max-w-[250px] mx-auto" aria-label={ui('timeline', locale)}>
-      <YearDial frames={frames} index={index} onSeek={seek} onScrub={onScrub} onShift={onShift} onKeyframe={hintKeyframe} onYearTap={canWrite ? () => onWriting(!isWriting) : null} isThreatened={isThreatened} resting={resting} turnMs={reducedMotion ? 0 : fadeMs} clock={clock} locale={locale} side={resting ? <RestCount seconds={resting.seconds} locale={locale} /> : !isPlaying && erasing && (
+    <section ref={section} aria-busy={isHeld} className={cn('max-w-[520px] low:max-w-[250px] mx-auto transition-opacity duration-300', isHeld && 'opacity-50 delay-150')} aria-label={ui('timeline', locale)}>
+      <YearDial frames={frames} index={index} curve={curve} room={room} onSeek={seek} onScrub={onScrub} onShift={onShift} onKeyframe={hintKeyframe} onYearTap={canWrite ? () => onWriting(!isWriting) : null} isThreatened={isThreatened} resting={resting} turnMs={reducedMotion ? 0 : fadeMs} clock={clock} locale={locale} side={resting ? <RestCount seconds={resting.seconds} locale={locale} /> : !isPlaying && erasing && (
         <EraseButton year={year} mode={erasing} undoes={undoes} count={keyframes.length} onAmend={onAmend} onHint={hintErase} onThreat={setThreatened} locale={locale} />
       )}>
         <PlayButton timeline={timeline} isRecording={isRecording} rest={rests.find((rest) => rest.year === year)?.seconds ?? 0} onHalt={onHalt} onResting={setResting}

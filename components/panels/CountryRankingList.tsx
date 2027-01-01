@@ -5,6 +5,8 @@ import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { Flag } from '@/components/ui/Flag';
 import { Rolling, wholeNumber } from '@/components/ui/Rolling';
 import { ScoreBar } from '@/components/ui/ScoreBar';
+import { COMPARE_COLORS } from '@/lib/compare';
+import { dip, feel } from '@/lib/haptics';
 import { useRankGlide } from '@/lib/rankGlide';
 import { useRankMoves } from '@/lib/rankMoves';
 import { placeOf } from '@/lib/standing';
@@ -31,8 +33,9 @@ interface CountryRankingListProps {
   /** All the countries, when the list shows only some of them */
   ranking?: RankEntry[];
   activeCountryCode: string | null;
-  /** Follows it from rank to rank, or stops */
+  /** Follows it from rank to rank, puts it beside the one followed, or takes it away */
   onCountrySelect: (geoCode: string) => void;
+  compared: string[];
   /** Opens its panel */
   onCountryOpen: (geoCode: string) => void;
   /** The figures of this indicator never have decimals */
@@ -48,6 +51,8 @@ type RankRowProps = Omit<RankEntry, 'rawValue'> & {
   rawValue: number | undefined;
   place: Place | null;
   isActive: boolean;
+  /** Its colour among the countries side by side */
+  tone: string | undefined;
   index: number | null;
   onCountrySelect: CountryRankingListProps['onCountrySelect'];
   onCountryOpen: CountryRankingListProps['onCountryOpen'];
@@ -57,7 +62,7 @@ type RankRowProps = Omit<RankEntry, 'rawValue'> & {
 };
 
 /** Drawn again only when its own figures change, and laid out only when in view: there are some 170, for each year */
-const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue, place, isActive, index, onCountrySelect, onCountryOpen, isWhole, isNeutral, locale }: RankRowProps) {
+const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue, place, isActive, tone, index, onCountrySelect, onCountryOpen, isWhole, isNeutral, locale }: RankRowProps) {
   const name = countryName(geoCode, geoName, locale);
   const isFollowed = isActive && index !== null;
   const figure = rawValue ?? score;
@@ -69,13 +74,14 @@ const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue,
       className={cn('flex items-stretch bg-surface', isFollowed ? 'sticky top-[39px] bottom-0 z-[5] shadow-md [--hat-height:80%]' : place !== 'last' ? '[content-visibility:auto] [contain-intrinsic-height:32px]' : 'relative [--hat-height:80%]')}
     >
       <button
-        onClick={() => onCountrySelect(geoCode)}
+        onClick={(e) => { feel('done'); dip(e.currentTarget); onCountrySelect(geoCode); }}
         className={cn(
-          'flex-1 min-w-0 h-[32px] flex items-center gap-2 ps-3 pe-1 text-start text-sm transition-colors duration-100',
-          isActive ? 'bg-accent-blue-dim/40 text-text-primary font-medium' : 'text-text-secondary hover:bg-elevated hover:text-text-primary',
+          'relative flex-1 min-w-0 h-[32px] flex items-center gap-2 ps-3 pe-1 text-start text-sm transition-colors duration-100',
+          isActive ? 'bg-accent-blue-dim/40 text-text-primary font-medium' : tone ? 'text-text-primary bg-elevated' : 'text-text-secondary hover:bg-elevated hover:text-text-primary',
         )}
-        aria-pressed={isActive}
+        aria-pressed={isActive || tone !== undefined}
       >
+        {tone && <span className="absolute start-0 inset-y-[5px] w-[4px] rounded-e-full" style={{ backgroundColor: tone }} aria-hidden="true" />}
         {/* A cup and one digit, or three digits: the figures line up from one row to the next */}
         <span data-rank="" className="rank-figure relative w-[30px] flex items-center justify-end gap-1 text-xs text-text-muted tabular-nums flex-shrink-0">
           {isCup(place) && <PlaceIcon place={place} size={17} locale={locale} />}
@@ -114,7 +120,7 @@ const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue,
   );
 });
 
-export function CountryRankingList({ entries, isMain = false, ranking = entries, activeCountryCode, onCountrySelect, onCountryOpen, isWhole = false, isNeutral = false, view, locale }: CountryRankingListProps) {
+export function CountryRankingList({ entries, isMain = false, ranking = entries, activeCountryCode, onCountrySelect, compared, onCountryOpen, isWhole = false, isNeutral = false, view, locale }: CountryRankingListProps) {
   const ref = useRef<HTMLOListElement>(null);
   useRankGlide(ref);
   useRankMoves(ref, entries, ranking, view, !isNeutral);
@@ -133,6 +139,7 @@ export function CountryRankingList({ entries, isMain = false, ranking = entries,
           rawValue={rawValue}
           place={rank === null || isNeutral ? null : placeOf({ rank, total, ties: ties.get(rank)! })}
           isActive={geoCode === activeCountryCode}
+          tone={COMPARE_COLORS[compared.indexOf(geoCode)]}
           index={isMain ? i : null}
           onCountrySelect={onCountrySelect}
           onCountryOpen={onCountryOpen}

@@ -3,6 +3,7 @@
   "Country or indicator…": "بلد أو مؤشر…",
   "Share": "مشاركة",
   "Link copied!": "تم نسخ الرابط!",
+  "The link was not copied. You will find it in the address bar.": "لم يُنسخ الرابط. ستجده في شريط العنوان.",
   "moves recorded for the link": "يتم تسجيل الحركات للرابط",
   "Link copied, with your moves": "تم نسخ الرابط مع حركاتك",
   "About": "حول الموقع",
@@ -473,5 +474,8 @@
   "Edit the comment": "تعديل التعليق",
   "A few words about {years}": "جملة عن {years}",
   "Comment by the author of the link": "تعليق من صاحب الرابط",
-  "Finish the comment": "إنهاء التعليق"
+  "Finish the comment": "إنهاء التعليق",
+  "Gap": "الفارق",
+  "Tap another country to compare": "اضغط على بلد آخر للمقارنة",
+  "Tap a country on the map to add or remove it": "اضغط على بلد على الخريطة لإضافته أو إزالته"
 }

@@ -154,5 +154,7 @@
   "On a keyframe, tap the year in large type and write up to {max} characters. They show at that moment of the animation, signed by the author of the link. Tap them to change them.": "Pada bingkai utama, ketuk tahun yang berukuran besar dan tulis hingga {max} karakter. Kalimat itu muncul pada saat tersebut dalam animasi, atas nama pembuat tautan. Ketuk kalimatnya untuk mengubahnya.",
   "Erase": "Hapus",
   "Tap the bin beside the year. A long press erases all the keyframes. The arrow that takes its place undoes it.": "Ketuk tempat sampah di samping tahun. Tekan lama untuk menghapus semua bingkai utama. Panah yang menggantikannya membatalkan penghapusan.",
-  "The animation is there on maps that have figures for several years.": "Animasi tersedia pada peta yang memiliki angka untuk beberapa tahun."
+  "The animation is there on maps that have figures for several years.": "Animasi tersedia pada peta yang memiliki angka untuk beberapa tahun.",
+  "Compare countries": "Membandingkan negara",
+  "With a country open, tap another one, on the map or in the ranking: their curves are drawn together. Four countries at most; tap one again to remove it.": "Saat sebuah negara terbuka, ketuk negara lain di peta atau di peringkat: kurvanya digambar bersama. Paling banyak empat negara; ketuk lagi salah satunya untuk menghapusnya."
 }

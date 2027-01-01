@@ -1,6 +1,6 @@
 /** The QR code of an image: opens the same view on the site. Made here, the link goes to no other service. */
 import qrcode from 'qrcode-generator';
-import { recordingIn } from '@/lib/linkFavorites';
+import { isOwnWork, recordingIn } from '@/lib/address';
 import { ANGLE_PARAM, VIEW_PARAM } from '@/lib/mapView';
 import { recorder } from '@/lib/replay/recorder';
 import { CARD_PARAM } from '@/lib/share-params';
@@ -8,6 +8,9 @@ import { CARD_PARAM } from '@/lib/share-params';
 export const SITE = 'barometr.vercel.app';
 /** Beyond this many squares a side, a phone no longer reads it on another screen, once a network has shrunk the image */
 const MAX_SQUARES = 57;
+
+/** Same as in a shared link: what was just recorded, else what the address came with */
+export const sharedRecording = (): string => recorder.hash() ?? (isOwnWork() ? '' : recordingIn(window.location.hash));
 
 export interface Code { size: number; isDark: (row: number, column: number) => boolean; address: string }
 
@@ -34,7 +37,7 @@ export function viewCode(year: number | null): Code | null {
   // The recording has its own places
   query.delete(VIEW_PARAM);
   query.delete(ANGLE_PARAM);
-  const recording = recorder.hash() ?? recordingIn(window.location.hash);
+  const recording = sharedRecording();
   const moving = recording ? write(recording) : null;
   if (moving) return moving;
   if (view) query.set(VIEW_PARAM, view);

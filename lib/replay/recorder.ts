@@ -5,7 +5,7 @@
  */
 import { bring, changed, viewOf } from '@/lib/replay/carry';
 import { decodeReplay, encodeReplay } from '@/lib/replay/codec';
-import { recordingIn } from '@/lib/linkFavorites';
+import { recordingIn } from '@/lib/address';
 import { cleanNote } from '@/lib/notes';
 import { isResting, yearAt } from '@/lib/clock';
 import { isStill, joined, marksOf, moved, placesOf, showsSame, toKeyframes, without } from '@/lib/replay/edit';
@@ -61,6 +61,12 @@ interface Tape {
   /** And the moment it goes on from */
   from?: number;
   yearMs: number;
+}
+
+/** Beside the address, as text */
+export interface Aside {
+  carried: (Omit<Carried, 'whole'> & { whole: string }) | null;
+  notes: Array<[view: string, notes: Note[]]>;
 }
 
 /** A recording that is over, or that came with a link */
@@ -119,6 +125,8 @@ export class Recorder {
   }
   /** A shared link would show something again; a finger that only rests on the map does not count */
   isShareable = (): boolean => (this.kept?.marks.length ?? 0) > 0 || (this.state === 'playing' && !!this.tape?.hasGesture);
+  /** Read in the address, and not shown yet: the years of the map are not there */
+  isRaw = (): boolean => this.kept?.isRaw ?? false;
   /** Years the animation stops on for a while */
   rests = (): Rest[] => this.kept?.replay.rests ?? NO_REST;
   /** What is said of some years */
@@ -371,6 +379,23 @@ export class Recorder {
     return !this.tape?.hasGesture && (this.kept?.marks.some((mark) => mark > year) ?? false);
   }
 
+  /** What a shared link leaves out: kept for the other maps, and what was said on them */
+  aside(): Aside | null {
+    const { carried } = this;
+    const notes = [...this.notesOf].filter(([, said]) => said.length > 0);
+    return carried || notes.length > 0 ? { carried: carried && { ...carried, whole: encodeReplay(carried.whole) }, notes } : null;
+  }
+  /** The page was loaded again, with this in its address and beside it */
+  takeBack(recording: string, aside: Aside | null): void {
+    const replay = decodeReplay(recording);
+    const whole = aside?.carried && decodeReplay(aside.carried.whole);
+    this.carried = whole ? { ...aside!.carried!, whole } : null;
+    this.notesOf = new Map(aside?.notes);
+    if (replay) this.adopt(recording, replay);
+    // Nothing of it on this map: the next one takes it up
+    else this.isAway = this.carried !== null || this.notesOf.size > 0;
+  }
+
   /** The map is in someone's hand, or on its way to what they chose */
   isBusy(): boolean {
     const now = performance.now();
@@ -536,14 +561,14 @@ export class Recorder {
     const stacks = kept?.replay.stacks ?? [...tape.stacks.values()];
     const others = stacks.filter(({ year }, i) => i === 0 || year !== this.year);
     if (others.some((stack) => stack.nav.countryCode !== others[0]!.nav.countryCode)) return false;
-    const { countryCode, marks, showsValues, ranking = false, scroll = '', size = 'part' } = nav;
+    const { countryCode, compared = [], marks, showsValues, ranking = false, scroll = '', size = 'part' } = nav;
     const hasStart = countryCode !== null || (kept?.replay ?? tape).hasStart;
     const all = kept && this.keep({
       keys: kept.replay.keys,
       rests: kept.replay.rests,
       notes: kept.replay.notes,
       hasStart,
-      stacks: stacks.map((stack) => ({ ...stack, nav: { ...stack.nav, countryCode, marks, showsValues, ranking, scroll, size } })),
+      stacks: stacks.map((stack) => ({ ...stack, nav: { ...stack.nav, countryCode, compared, marks, showsValues, ranking, scroll, size } })),
     });
     if (all) this.swap(all);
     else {

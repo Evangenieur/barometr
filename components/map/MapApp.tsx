@@ -21,7 +21,7 @@ import { currentScroll, FOLLOW } from '@/lib/panelScroll';
 import { rankScore } from '@/lib/standing';
 import { MapNote } from '@/components/map/MapNote';
 import { MapTimeline, MapYear } from '@/components/map/MapTimeline';
-import { TOP_STRIP } from '@/components/map/YearDial';
+import { CURVE_ROOM, TOP_STRIP } from '@/components/map/YearDial';
 import {
   computeScoreMap,
   computeRawValueMap,
@@ -36,10 +36,15 @@ import { OutlookYearFilter } from '@/components/ui/OutlookYearFilter';
 import { getDomain } from '@/lib/domains/registry';
 import { getOutlookRow, getOutlookYear, outlookDomainId, outlookIndicatorId } from '@/lib/outlook';
 import { getCurrentYears, getSeriesInfo, GLOBAL_PAST, loadArchive, pastShareOfMix } from '@/lib/history';
+import { comparedIn } from '@/lib/compare';
+import { dialCurve } from '@/lib/dialCurve';
 import { MotionContext } from '@/lib/motion';
+import { viewOf } from '@/lib/replay/carry';
 import { recorder } from '@/lib/replay/recorder';
 import { useRecorder } from '@/lib/replay/useRecorder';
 import { useReplay } from '@/lib/replay/useReplay';
+import { useWork } from '@/lib/replay/useWork';
+import { openWork } from '@/lib/address';
 import { useInstalledApp } from '@/lib/useInstalledApp';
 import { onScreen } from '@/lib/video/story';
 import { useShareMenu } from '@/lib/video/menu';
@@ -66,6 +71,8 @@ const InfoPanel = dynamic(() => import('@/components/info/InfoPanel'), { ssr: fa
 const INFO_SHARE = 0.56;
 const MAP_WAIT_MS = 15000;
 /** Among the panels, the others go by their country */
+/** Longer, the years on the dial would pass for those of the new map */
+const HOLD_DIAL_MS = 1200;
 const RANKING = 'ranking';
 const COUNTRY = 'country';
 /** Tailwind's lg */
@@ -74,7 +81,7 @@ const DESKTOP = '(min-width: 1024px) and (min-height: 500px)';
 // ─── Inner app (uses NavigationContext) ───────────────────────────────────────
 
 function MapAppInner() {
-  const { nav, setDomain, setIndicator, setView, setCountry, changeNav, setYear, locale, isReady } = useNavigation();
+  const { nav, setDomain, setIndicator, setView, setCountry, compareCountry, changeNav, setYear, locale, isReady } = useNavigation();
 
   // Back from the About page: everything as it was left, unless the address asks for another view
   const [left] = useState(() => {
@@ -86,7 +93,10 @@ function MapAppInner() {
   const [linkView] = useState(() => (left ? null : openingView()));
   // Or what someone did while the years played, shown again before the map settles on that part
   const showPanel = useRef<(nav: NavState) => void>(() => {});
-  const replay = useReplay(left === null, {
+  // What they recorded themselves, when the page was loaded again
+  const [work] = useState(() => openWork(left !== null));
+  const [opened] = useState(() => readNav(window.location.search));
+  const replay = useReplay(left === null && !work, work, {
     onPanel: (next) => showPanel.current(next),
     changeNav,
     onStart: () => {
@@ -283,11 +293,20 @@ function MapAppInner() {
   const isCovered = shareMenu !== null || isMobileSidebarOpen || !isMapReady || !isDetailReady;
   // Past years: played when a map opens, once it is drawn and the menu no longer covers it
   const { status: historyStatus, timeline, retry } = useTimeline(nav.domainId, nav.indicatorId, isCovered, { year: nav.year, setYear },
-    left && left.year !== null ? { view: `${left.nav.domainId ?? ''}/${left.nav.indicatorId ?? ''}`, year: left.year, isPlaying: left.isPlaying } : null,
+    // On the year it was on, without playing
+    work && !left ? { view: viewOf(opened), year: opened.year ?? Infinity, isPlaying: false }
+      : left && left.year !== null ? { view: `${left.nav.domainId ?? ''}/${left.nav.indicatorId ?? ''}`, year: left.year, isPlaying: left.isPlaying && !work } : null,
     { isDriven: () => replay.isOn || (!reducedMotion && recorder.awaits()), heldYear: () => recorder.opensOn, rests: recorder.rests });
   replay.live.current = { nav: seenNav, timeline, status: historyStatus, isReady: isReady && isMapReady };
+  useWork();
   const [isAwaited, setAwaited] = useRecorder(timeline, seenNav, replay);
-  const { play: playAgain, leave: leaveMap, isOn: isReplaying } = replay;
+  const { play: playAgain, leave: leaveMap, isOn: isReplaying, takeBack } = replay;
+  const isBackAtWork = useRef(work === null);
+  useEffect(() => {
+    if (isBackAtWork.current || !timeline || !isReady || !isMapReady) return;
+    isBackAtWork.current = true;
+    takeBack();
+  }, [timeline, isReady, isMapReady, takeBack]);
   // Recorded on another map, played on this one as the years of a map do when it opens
   useEffect(() => {
     if (!isAwaited || !timeline || isCovered) return;
@@ -310,6 +329,33 @@ function MapAppInner() {
   const [writingFor, setWritingFor] = useState<HistoryFrame | null>(null);
   const dialFrame = timeline?.frames[timeline.index] ?? null;
   if (writingFor && (writingFor !== dialFrame || timeline?.isPlaying)) setWritingFor(null);
+  // A circled rank: the map takes the colour of each country's rank
+  const isRankMap = nav.countryCode !== null && circlesRank(nav.marks, nav.showsValues, markOfView(nav.domainId, nav.indicatorId));
+  const isNeutralMap = activeIndicator?.neutral === true;
+  // The graduations of the dial rise to the figures of the selected country
+  const dialFrames = timeline?.frames;
+  // The same array for the same countries, though the address is read again
+  const comparedKey = comparedIn(nav).join('.');
+  const compared = useMemo(() => (comparedKey ? comparedKey.split('.') : []), [comparedKey]);
+  const curve = useMemo(() => {
+    const { domainId, indicatorId, countryCode: code } = nav;
+    return !dialFrames || code === null ? null : dialCurve(dialFrames, { domainId, indicatorId, code, compared, isRankMap, isNeutral: isNeutralMap });
+  }, [dialFrames, nav.countryCode, nav.domainId, nav.indicatorId, isRankMap, isNeutralMap, compared]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Its place stays while the years of another map download: the year would jump up, then down again
+  const hasCurveRoom = curve !== null || (nav.countryCode !== null && historyStatus === 'loading');
+  const curveRoom = !hasCurveRoom ? 'none' : compared.length > 0 ? 'many' : 'one';
+  // So does the dial itself, for a moment: its graduations and its curves then slide to those of the other map
+  const lastDial = useRef<{ dial: NonNullable<typeof dial>; curve: typeof curve } | null>(null);
+  if (dial) lastDial.current = { dial, curve };
+  const [isHoldOver, setHoldOver] = useState(false);
+  const isLoading = historyStatus === 'loading';
+  useEffect(() => {
+    if (!isLoading) return;
+    const timer = setTimeout(() => setHoldOver(true), HOLD_DIAL_MS);
+    return () => { clearTimeout(timer); setHoldOver(false); };
+  }, [isLoading]);
+  const held = !dial && isLoading && !isHoldOver ? lastDial.current : null;
+  const seenDial = dial ?? (held && { ...held.dial, clock: null });
   const latestFrame = timeline?.frames[timeline.frames.length - 1];
   const pastFrame = timeline && timeline.mapFrame !== latestFrame ? timeline.mapFrame : null;
   // The panels follow the dial without holding back the map: a slow phone skips some of their years.
@@ -320,6 +366,8 @@ function MapAppInner() {
 
   /** Nothing is worked out for a ranking that is not on screen */
   const showsStats = isDesktop ? rightPanel === 'stats' : isMobileStatsOpen;
+  const showsRanking = useRef(showsStats);
+  showsRanking.current = showsStats;
   // For the link: whether the favourites are there to be seen
   useEffect(() => {
     shownRanking.current = showsStats && !isInfoOpen ? { size: isDesktop ? null : size } : null;
@@ -348,8 +396,6 @@ function MapAppInner() {
   /** For the country under the pointer */
   const rankOf = (code: string) => getCountryRank(code, nav.domainId, nav.indicatorId, pastFrame ?? undefined);
 
-  // A circled rank: the map takes the colour of each country's rank
-  const isRankMap = nav.countryCode !== null && circlesRank(nav.marks, nav.showsValues, markOfView(nav.domainId, nav.indicatorId));
   const shownScores = pastFrame?.scores ?? scoreMap;
   const rankMap = useMemo(() => {
     if (!isRankMap) return null;
@@ -451,26 +497,13 @@ function MapAppInner() {
     setMobileSidebarOpen(false);
   }, [setView]);
 
-  /** From its row in the ranking. Once the panel was scrolled elsewhere, a tap comes back to it; the next one lets it go. */
-  const isFollowedRow = scroll === FOLLOW;
-  const followCountry = useCallback((code: string) => {
-    const isOther = code !== nav.countryCode;
-    const isLeft = !isOther && isFollowedRow;
-    keepRanking.current = isOther || isLeft;
-    isFollowing.current = !isLeft && (isOther || isFollowing.current);
-    setRankingUsed(true);
-    // Let go, the panel stays where it is
-    setScrolled(isLeft ? { key: RANKING, to: currentScroll(), isOrder: false } : { key: RANKING, to: FOLLOW, isOrder: true });
-    if (!isOther && !isLeft) return;
-    recorder.chooseForAllYears();
-    setCountry(isLeft ? null : code);
-  }, [nav.countryCode, isFollowedRow, setCountry]);
-
   const closeRanking = () => {
     setMobileStatsOpen(false);
-    if (isDesktop) setRightPanel(null);
+    // Chosen there to be compared: their figures come next
+    if (isDesktop) setRightPanel(compared.length > 0 ? 'country' : null);
     if (!isFollowing.current) return;
     isFollowing.current = false;
+    if (compared.length > 0) return;
     keepRanking.current = true;
     setCountry(null);
   };
@@ -485,6 +518,40 @@ function MapAppInner() {
     handleClose();
     setRightPanel(nav.domainId ? 'stats' : null);
   }, [handleClose, nav.domainId]);
+
+  /** A tap on a country: opens it, puts it beside the ones already there, or takes it away. The last one gone, the panel closes. */
+  const toggleCountry = useCallback((code: string) => {
+    const isOpen = code === nav.countryCode;
+    // The ranking stays on the screen whatever happens to the country followed there
+    const stays = showsRanking.current;
+    if (nav.countryCode === null) { handleCountryClick(code); return; }
+    if (isOpen && compared.length === 0) {
+      isFollowing.current = false;
+      if (!stays) { closeCountryPanel(); return; }
+      keepRanking.current = true;
+      recorder.chooseForAllYears();
+      setScrolled({ key: RANKING, to: currentScroll(), isOrder: false });
+      setCountry(null);
+      return;
+    }
+    // Standing still, they are compared over all the years
+    recorder.chooseForAllYears();
+    keepRanking.current = stays && isOpen;
+    if (keepRanking.current) setScrolled({ key: RANKING, to: currentScroll(), isOrder: false });
+    if (!stays) setInfoOpen(false);
+    compareCountry(code);
+  }, [nav.countryCode, compared, handleCountryClick, closeCountryPanel, compareCountry, setCountry]);
+
+  /** Same from its row in the ranking, which follows the first one from rank to rank */
+  const toggleRow = useCallback((code: string) => {
+    setRankingUsed(true);
+    if (nav.countryCode !== null) { toggleCountry(code); return; }
+    keepRanking.current = true;
+    isFollowing.current = true;
+    setScrolled({ key: RANKING, to: FOLLOW, isOrder: true });
+    recorder.chooseForAllYears();
+    setCountry(code);
+  }, [nav.countryCode, toggleCountry, setCountry]);
 
   /** From a figure of the country panel: its map, for the year of the figure. The panel stays. */
   const panelYear = panelFrame?.year ?? null;
@@ -595,7 +662,8 @@ function MapAppInner() {
           locale={locale}
           rankedCountries={rankedCountries}
           activeCountryCode={nav.countryCode}
-          onCountryFollow={followCountry}
+          onCountryToggle={toggleRow}
+          compared={compared}
           onCountrySelect={handleCountrySelect}
           pastYears={pastYears}
           hasPast={timeline !== null}
@@ -611,9 +679,13 @@ function MapAppInner() {
 
   const countryPanel = nav.countryCode !== null && (
     <CountryPanel
-      key={nav.countryCode}
+      // Another one of the countries side by side: the figures turn, the panel stays
+      key={compared[0] ?? nav.countryCode}
       countryCode={nav.countryCode}
       countryName={countryName(nav.countryCode, nav.countryCode, locale)}
+      compared={compared}
+      viewFrame={panelFrame}
+      onCountryPick={setCountry}
       activeDomainId={nav.domainId}
       activeIndicatorId={nav.indicatorId}
       year={latestFrame ? panelFrame?.year ?? latestFrame.year : null}
@@ -682,7 +754,7 @@ function MapAppInner() {
         </div>
 
         {/* Map container */}
-        <div className={cn('flex-1 min-w-0 relative', quarter === 0 && 'overflow-x-clip')}>
+        <div className={cn('flex-1 min-w-0 relative', CURVE_ROOM[curveRoom], quarter === 0 && 'overflow-x-clip')}>
           <MapLibreMap
             scoreMap={shownScores}
             colorMap={rankMap?.colors ?? shownScores}
@@ -698,8 +770,9 @@ function MapAppInner() {
             startBearing={startBearing}
             yearOf={pastFrame ? (code) => pastFrame.valueYears[code] ?? pastFrame.year : undefined}
             onReady={showMap}
-            onCountryClick={handleCountryClick}
+            onCountryClick={toggleCountry}
             selectedCode={nav.countryCode}
+            compared={compared}
             startsAt={left?.camera ?? null}
             opensOn={replay.isOn ? null : linkView}
             pilot={replay.pilot}
@@ -713,10 +786,10 @@ function MapAppInner() {
           <div ref={mapTopRef} data-turns className={cn('map-overlay map-overlay-top low:transition-[left,right] low:duration-[420ms]', rightPanel === 'stats' && yearFilter && 'lg:hidden')}
             // Between the logo and the panel beside the map
             style={isLow ? { [localeInfo(locale).dir === 'rtl' ? 'left' : 'right']: isBeside ? SIDE_SHEET : '0px' } : undefined}>
-            {dial && <MapTimeline timeline={dial} onAmend={replay.amend} onShift={replay.shift} onHalt={replay.halt} onScrub={replay.scrub} isWriting={writingFor !== null} onWriting={(is) => setWritingFor(is ? dialFrame : null)} reducedMotion={reducedMotion} note={basisNote(!dial.isLatest)} locale={locale} />}
-            {!timeline && <div className={TOP_STRIP} />}
+            {seenDial && <MapTimeline timeline={seenDial} curve={held && nav.countryCode !== null ? held.curve : curve} room={curveRoom} isHeld={held !== null} onAmend={replay.amend} onShift={replay.shift} onHalt={replay.halt} onScrub={replay.scrub} isWriting={writingFor !== null} onWriting={(is) => setWritingFor(is ? dialFrame : null)} reducedMotion={reducedMotion} note={basisNote(!seenDial.isLatest)} locale={locale} />}
+            {!seenDial && <div className={TOP_STRIP} />}
             {/* The year never leaves its place, whether or not there are others to turn to */}
-            {!timeline && outlookYear === null && currentYears && <MapYear status={historyStatus} years={currentYears} onRetry={retry} locale={locale} />}
+            {!seenDial && outlookYear === null && currentYears && <MapYear status={historyStatus} years={currentYears} onRetry={retry} locale={locale} />}
             {/* The stats panel has its own */}
             {yearFilter && <div className={cn('pointer-events-auto w-[264px]', rightPanel === 'stats' && !isInfoOpen && 'lg:hidden')}>{yearFilter}</div>}
           </div>
@@ -796,7 +869,7 @@ function MapAppInner() {
         {isMobileSidebarOpen && (
           <>
           <div className="md:hidden absolute inset-x-0 top-0 bottom-[calc(-1*var(--map-under))] z-30 bg-black/50" onClick={() => setMobileSidebarOpen(false)} aria-hidden="true" />
-          <nav id={MENU_ID} ref={menuRef} tabIndex={-1} aria-label={ui('domains', locale)} className="md:hidden outline-none absolute top-0 bottom-[calc(-1*var(--map-under))] start-0 z-40 w-[300px] max-w-[85vw] pt-12 pb-[calc(var(--map-under)+max(0px,var(--bottom-clear)))] bg-surface border-e border-border-default animate-slide-in-left rtl:animate-slide-in-right flex flex-col">
+          <nav id={MENU_ID} ref={menuRef} tabIndex={-1} aria-label={ui('domains', locale)} className="md:hidden outline-none absolute top-0 bottom-[calc(-1*var(--map-under))] start-0 z-40 w-[300px] max-w-[85vw] ltr:pl-[var(--side-left)] rtl:pr-[var(--side-right)] pt-12 pb-[calc(var(--map-under)+max(0px,var(--bottom-clear)))] bg-surface border-e border-border-default animate-slide-in-left rtl:animate-slide-in-right flex flex-col">
             <DomainSidebar
               activeDomainId={nav.domainId}
               activeIndicatorId={nav.indicatorId}

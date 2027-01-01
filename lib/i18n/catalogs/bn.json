@@ -3,6 +3,7 @@
   "Country or indicator…": "দেশ বা সূচক…",
   "Share": "শেয়ার করুন",
   "Link copied!": "লিংক কপি হয়েছে!",
+  "The link was not copied. You will find it in the address bar.": "লিংক কপি হয়নি। এটি অ্যাড্রেস বারে আছে।",
   "moves recorded for the link": "লিংকের জন্য নড়াচড়া রেকর্ড হচ্ছে",
   "Link copied, with your moves": "লিংক কপি হয়েছে, আপনার নড়াচড়াসহ",
   "About": "পরিচিতি",
@@ -473,5 +474,8 @@
   "Edit the comment": "মন্তব্য সম্পাদনা করুন",
   "A few words about {years}": "{years} সম্পর্কে একটি বাক্য",
   "Comment by the author of the link": "লিংক নির্মাতার মন্তব্য",
-  "Finish the comment": "মন্তব্য শেষ করুন"
+  "Finish the comment": "মন্তব্য শেষ করুন",
+  "Gap": "ব্যবধান",
+  "Tap another country to compare": "তুলনা করতে অন্য একটি দেশে ট্যাপ করুন",
+  "Tap a country on the map to add or remove it": "যোগ করতে বা সরাতে মানচিত্রে কোনো দেশে ট্যাপ করুন"
 }

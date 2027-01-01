@@ -3,6 +3,7 @@
   "Country or indicator…": "国または指標…",
   "Share": "共有",
   "Link copied!": "リンクをコピーしました",
+  "The link was not copied. You will find it in the address bar.": "リンクをコピーできませんでした。アドレスバーにあります。",
   "moves recorded for the link": "リンク用に記録した操作",
   "Link copied, with your moves": "操作を含むリンクをコピーしました",
   "About": "このサイトについて",
@@ -473,5 +474,8 @@
   "Favourites from the link": "リンクのお気に入り",
   "Keep these": "追加する",
   "Back to my favourites": "自分のお気に入りに戻る",
-  "Animation included": "アニメーション付き"
+  "Animation included": "アニメーション付き",
+  "Gap": "差",
+  "Tap another country to compare": "別の国をタップすると比較できます",
+  "Tap a country on the map to add or remove it": "地図上の国をタップして追加・削除"
 }

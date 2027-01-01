@@ -3,6 +3,7 @@
   "Country or indicator…": "देश या संकेतक…",
   "Share": "शेयर करें",
   "Link copied!": "लिंक कॉपी हो गया!",
+  "The link was not copied. You will find it in the address bar.": "लिंक कॉपी नहीं हुआ। यह एड्रेस बार में है।",
   "moves recorded for the link": "लिंक के लिए हरकतें रिकॉर्ड हो रही हैं",
   "Link copied, with your moves": "लिंक कॉपी हो गया, आपकी हरकतों के साथ",
   "About": "परिचय",
@@ -473,5 +474,8 @@
   "Edit the comment": "टिप्पणी बदलें",
   "A few words about {years}": "{years} के बारे में एक वाक्य",
   "Comment by the author of the link": "लिंक बनाने वाले की टिप्पणी",
-  "Finish the comment": "टिप्पणी पूरी करें"
+  "Finish the comment": "टिप्पणी पूरी करें",
+  "Gap": "अंतर",
+  "Tap another country to compare": "तुलना के लिए किसी दूसरे देश पर टैप करें",
+  "Tap a country on the map to add or remove it": "जोड़ने या हटाने के लिए नक्शे पर किसी देश पर टैप करें"
 }

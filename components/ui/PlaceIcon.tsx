@@ -82,28 +82,39 @@ const LAST: Record<Locale, ReactNode> = {
 
 const STROKES = { fill: 'currentColor', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
 
+const lookOf = (place: Place) => (place === 'last' ? { color: LAST_COLOR, key: 'lastPlace' as const } : CUPS[place]);
+
+/** The drawing alone, in its colour: an image or a video draws it too */
+export function PlaceMark({ place, size, locale }: { place: Place; size: number; locale: Locale }) {
+  return <svg viewBox="0 0 24 24" width={size} height={size} style={{ color: lookOf(place).color }} {...STROKES}>{place === 'last' ? LAST[locale] : CUP}</svg>;
+}
+
 interface PlaceIconProps {
   place: Place | null;
   size: number;
+  /** The mark of the last one too, there rather than on its figure */
+  withLast?: boolean;
   className?: string;
   locale: Locale;
 }
 
 /** Cup of the first three. Always there, so that it can fade in and out without moving anything. */
-export function PlaceIcon({ place, size, className, locale }: PlaceIconProps) {
-  const isShown = isCup(place);
+export function PlaceIcon({ place, size, withLast = false, className, locale }: PlaceIconProps) {
+  const isShown = isCup(place) || (withLast && place === 'last');
   // It keeps its metal while it fades
-  const cup = useRef<1 | 2 | 3>(1);
-  if (isShown) cup.current = place;
-  const { color, key } = CUPS[cup.current];
+  const last = useRef<Place>(1);
+  if (isShown) last.current = place!;
+  const drawn = last.current;
+  const { key } = lookOf(drawn);
   return (
     <span className={cn('relative inline-block flex-shrink-0', className)} style={{ width: size, height: size }}>
       <span
+        // Another place: it comes in again
+        key={withLast ? String(drawn) : 'cup'}
         className={cn('absolute inset-0 transition duration-300 motion-reduce:transition-none', isShown ? 'place-in' : 'opacity-0 scale-50')}
-        style={{ color }}
         {...(isShown ? { role: 'img', 'aria-label': ui(key, locale), title: ui(key, locale) } : { 'aria-hidden': true })}
       >
-        <svg viewBox="0 0 24 24" width={size} height={size} {...STROKES}>{CUP}</svg>
+        <PlaceMark place={drawn} size={size} locale={locale} />
       </span>
     </span>
   );

@@ -3,23 +3,27 @@ import { computeRawValueMap, computeScoreMap, getCountryRank, getRankedCountries
 import { getDomain } from '@/lib/domains/registry';
 import { hasHistory, loadFrames } from '@/lib/history';
 import { loadCatalog } from '@/lib/i18n/catalog';
-import { recordingIn } from '@/lib/linkFavorites';
+import { COMPARE_COLORS, comparedIn } from '@/lib/compare';
+import { dialCurve } from '@/lib/dialCurve';
 import { readNav } from '@/lib/mapMemory';
 import { circlesRank, isRowMark, markOfView } from '@/lib/marks';
 import { ensureMix, markMember } from '@/lib/mix';
 import { restingBearing } from '@/lib/orientation';
 import { decodeReplay } from '@/lib/replay/codec';
 import { recorder } from '@/lib/replay/recorder';
-import { rankScore } from '@/lib/standing';
+import { placesAmong, rankScore } from '@/lib/standing';
 import { countryName } from '@/lib/utils/countries';
-import { formatValue, ordinalSuffix } from '@/lib/utils/format';
+import { formatChange, formatHeadline, formatValue, ordinalSuffix } from '@/lib/utils/format';
 import { t, ui } from '@/lib/utils/i18n';
+import { sharedRecording } from '@/lib/video/qr';
 import type { IndicatorDefinition, Locale, NavState } from '@/lib/domains/types';
 import type { HistoryFrame } from '@/lib/history';
 import type { Replay } from '@/lib/replay/codec';
+import type { Curve } from '@/lib/curve';
 import type { Place } from '@/lib/replay/recorder';
+import type { Place as Podium } from '@/lib/standing';
 
-export interface Row { code: string; name: string; rank: number; figure: string; isChosen: boolean }
+export interface Row { code: string; name: string; rank: number; figure: string; isChosen: boolean; tone: string | undefined }
 export interface Figure { label: string; text: string }
 
 /** One map, with all its years */
@@ -56,7 +60,7 @@ export function canFilm(): boolean {
 }
 
 function recorded(): Replay | null {
-  const replay = decodeReplay(recorder.hash() ?? recordingIn(window.location.hash));
+  const replay = decodeReplay(sharedRecording());
   if (!replay) return null;
   const last = replay.keys[replay.keys.length - 1]!;
   // As the site shows it: a map nearly straight ends up straight
@@ -151,6 +155,60 @@ export function scoresOf(view: View, frame: HistoryFrame, byRank: boolean): Reco
 const withUnit = (value: number, indicator: IndicatorDefinition, locale: Locale) => `${formatValue(value, locale)} ${t(indicator.unitLabel, locale)}`;
 const noData = (locale: Locale) => ui('noData', locale);
 
+/** What the graduations of the dial rise to */
+export function curveIn(view: View, nav: NavState): Curve | null {
+  const { countryCode: code } = nav;
+  const { domainId, indicatorId, indicator, frames } = view;
+  return code === null ? null : dialCurve(frames, { domainId, indicatorId, code, compared: comparedIn(nav), isRankMap: isRankMap(nav), isNeutral: indicator?.neutral === true });
+}
+
+/** One of the countries side by side */
+export interface Rival {
+  code: string;
+  name: string;
+  tone: string;
+  isMain: boolean;
+  value: string;
+  /** From the one of the panel */
+  gap: string;
+  rank: string;
+  total: string;
+  /** Among themselves */
+  place: Podium | null;
+}
+
+/** From there on, a decimal says nothing: as in their panel */
+const BIG = 1000;
+
+function rivalsOf(view: View, frame: HistoryFrame, nav: NavState, locale: Locale): Rival[] {
+  const codes = comparedIn(nav);
+  const { indicator, frames, domainId, indicatorId } = view;
+  const rows = codes.map((code) => {
+    const score = frame.scores[code] ?? -1;
+    return {
+      code,
+      figure: (indicator ? frame.rawValues[code] : score === -1 ? undefined : score) ?? null,
+      position: getCountryRank(code, domainId, indicatorId, pastOf(frames, frame)),
+    };
+  });
+  const own = rows.find(({ code }) => code === nav.countryCode)?.figure ?? null;
+  const places = placesAmong(rows.map(({ position }) => position?.rank ?? null));
+  const rankOf = ({ position }: (typeof rows)[number]) => position?.rank ?? Infinity;
+  return rows.map((row, i) => ({ ...row, place: places[i]!, tone: COMPARE_COLORS[i]! }))
+    .sort((a, b) => rankOf(a) - rankOf(b) || 0)
+    .map(({ code, figure, position, place, tone }) => ({
+      code,
+      name: countryName(code, code, locale),
+      tone,
+      isMain: code === nav.countryCode,
+      value: figure === null ? '–' : (Math.abs(figure) < BIG ? formatHeadline : formatValue)(figure, locale),
+      gap: code === nav.countryCode || figure === null || own === null ? '' : formatChange(figure - own, locale) ?? '=',
+      rank: position ? String(position.rank) : '',
+      total: position ? `/${position.total}` : '',
+      place: indicator?.neutral ? null : place,
+    }));
+}
+
 export interface Card {
   code: string;
   name: string;
@@ -159,6 +217,8 @@ export interface Card {
   rank: string;
   circled: { value: boolean; rank: boolean };
   others: Figure[];
+  /** In the order of their ranks; none when it is alone */
+  rivals: Rival[];
 }
 
 const MAX_OTHERS = 3;
@@ -171,6 +231,7 @@ export function cardOf(story: Story, view: View, frame: HistoryFrame, nav: NavSt
   const raw = frame.rawValues[code];
   const score = frame.scores[code] ?? -1;
   const position = getCountryRank(code, domainId, indicatorId, pastOf(frames, frame));
+  const rivals = rivalsOf(view, frame, nav, locale);
   const own = markOfView(domainId, indicatorId);
   const isOwn = own !== null && marks.includes(own);
   const others = marks.flatMap((mark): Figure[] => {
@@ -187,7 +248,7 @@ export function cardOf(story: Story, view: View, frame: HistoryFrame, nav: NavSt
     }
     const [value, points] = [at.rawValues[code], at.scores[code] ?? -1];
     return [{ label, text: other ? (value === undefined ? noData(locale) : withUnit(value, other, locale)) : points === -1 ? noData(locale) : `${points}/100` }];
-  }).slice(-MAX_OTHERS);
+  }).slice(rivals.length > 3 ? 1 - MAX_OTHERS : -MAX_OTHERS);
   return {
     code,
     name: countryName(code, code, locale),
@@ -197,7 +258,9 @@ export function cardOf(story: Story, view: View, frame: HistoryFrame, nav: NavSt
       value: marks.includes('value') || marks.includes('score') || (isOwn && showsValues),
       rank: marks.includes('rank') || (isOwn && !showsValues),
     },
-    others,
+    // Beside others, whose it is must be said
+    others: rivals.length === 0 ? others : others.map(({ label, text }) => ({ label: `${countryName(code, code, locale)} · ${label}`, text })),
+    rivals,
   };
 }
 
@@ -215,5 +278,6 @@ export function rowsOf(story: Story, view: View, frame: HistoryFrame, nav: NavSt
     rank: row.rank,
     figure: view.indicator && row.rawValue !== undefined ? formatValue(row.rawValue, locale) : String(row.score),
     isChosen: row.geoCode === nav.countryCode,
+    tone: COMPARE_COLORS[comparedIn(nav).indexOf(row.geoCode)],
   }));
 }

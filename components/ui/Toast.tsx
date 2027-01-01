@@ -35,7 +35,7 @@ export function Toast({ message, type = 'success', duration = 2000, onDismiss, a
     <div
       className={cn(
         'fixed bottom-[calc(1.5rem+var(--bottom-clear))] left-1/2 -translate-x-1/2 z-[200]',
-        'flex items-center gap-3 px-4 py-3 rounded-lg border',
+        'w-max max-w-[calc(100vw-2rem)] flex items-center gap-3 px-4 py-3 rounded-lg border',
         'shadow-lg animate-toast-in',
         config.bg
       )}
@@ -45,7 +45,7 @@ export function Toast({ message, type = 'success', duration = 2000, onDismiss, a
       <span className="text-sm font-medium" style={{ color: config.color }}>
         {config.icon}
       </span>
-      <span className="text-sm text-text-primary whitespace-nowrap">{message}</span>
+      <span className="text-sm text-text-primary text-pretty">{message}</span>
       {action && (
         <button onClick={() => { action.run(); onDismiss(); }} data-keeps-replay className="ps-3 border-s border-border-default text-sm font-medium text-text-primary underline underline-offset-4 whitespace-nowrap">
           {action.label}

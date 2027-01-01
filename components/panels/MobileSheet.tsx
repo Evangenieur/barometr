@@ -72,18 +72,21 @@ export function MobileSheet({ label, share = SHEET_SHARE, followsDial = true, st
   const isAway = isBeside && isTucked;
   useEffect(() => { if (ref.current) ref.current.inert = isAway; }, [isAway]);
   const outwards = localeInfo(locale).dir === 'rtl' ? -1 : 1;
+  const side = outwards === 1 ? 'right' : 'left';
   const TabIcon = (outwards === 1) === isTucked ? ChevronLeft : ChevronRight;
 
   return (
     // On a low screen, the sheet and its tab slide together past the edge
     <div
       data-turns={isBeside ? (isTucked ? 'away' : '') : undefined}
-      className={isBeside ? 'absolute z-[46] end-2 top-2 bottom-2 transition-[translate] duration-[420ms] ease-[cubic-bezier(0.22,0.8,0.2,1)] motion-reduce:transition-none' : 'contents'}
-      style={isBeside ? { width: `calc(${SIDE_SHEET} - 8px)`, translate: isTucked ? (outwards === 1 ? 'calc(100% + 8px)' : 'calc(-100% - 8px)') : '0px' } : undefined}
+      className={isBeside ? 'absolute z-[46] top-2 bottom-[calc(8px+max(0px,var(--bottom-clear)))] transition-[translate] duration-[420ms] ease-[cubic-bezier(0.22,0.8,0.2,1)] motion-reduce:transition-none' : 'contents'}
+      style={isBeside ? { [side]: `calc(8px + var(--side-${side}))`, width: `calc(${SIDE_SHEET} - 8px)`, translate: isTucked ? `calc(${outwards} * (100% + 8px + var(--side-${side})))` : '0px' } : undefined}
     >
       {isBeside && (
         <button
-          className="absolute end-full top-1/2 -translate-y-1/2 -me-px w-[34px] h-[76px] flex flex-col items-center justify-center gap-2 rounded-s-xl border border-e-0 border-border-default bg-surface shadow-lg text-text-secondary touch-none before:absolute before:-inset-2 before:end-0 before:content-['']"
+          className="absolute end-full top-1/2 -translate-y-1/2 -me-px h-[76px] transition-[width,padding] duration-[420ms] motion-reduce:transition-none flex flex-col items-center justify-center gap-2 rounded-s-xl border border-e-0 border-border-default bg-surface shadow-lg text-text-secondary touch-none before:absolute before:-inset-2 before:end-0 before:content-['']"
+          // Alone, it goes on to the edge of the screen, under the home bar
+          style={isTucked ? { width: `calc(34px + var(--side-${side}))`, paddingInlineEnd: `var(--side-${side})` } : { width: '34px' }}
           aria-label={isTucked ? label : ui('reduce', locale)}
           aria-expanded={!isTucked}
           onPointerDown={(e) => { wasDragged.current = false; dragStart.current = pointIn(quarter, e).x; e.currentTarget.setPointerCapture(e.pointerId); }}
@@ -110,7 +113,7 @@ export function MobileSheet({ label, share = SHEET_SHARE, followsDial = true, st
           'lg:hidden absolute flex flex-col overflow-hidden !outline-none bg-surface animate-slide-in-up transition-[height,bottom,border-radius] duration-default motion-reduce:transition-none',
           isFull
             // Over the header, and on behind Safari's bar, where only its background goes
-            ? 'z-[50] inset-x-0 bottom-[calc(-1*var(--map-under))] pt-[env(safe-area-inset-top,0px)] pb-[calc(var(--map-under)+max(0px,var(--bottom-clear)))]'
+            ? 'z-[50] inset-x-0 pl-[var(--side-left)] pr-[var(--side-right)] bottom-[calc(-1*var(--map-under))] pt-[env(safe-area-inset-top,0px)] pb-[calc(var(--map-under)+max(0px,var(--bottom-clear)))]'
             : isLow
             // Over the buttons of the header: it has its own
             ? cn('inset-0 pt-1 rounded-xl border border-border-default shadow-lg !transition-[visibility] !duration-0 !animate-none', isAway && 'invisible !delay-[780ms]')
@@ -118,7 +121,7 @@ export function MobileSheet({ label, share = SHEET_SHARE, followsDial = true, st
         )}
         style={isBeside ? undefined : {
           height: isFull ? 'calc(100% + var(--map-under))'
-            : size === 'dial' ? `calc(100% - ${DIAL_ROOM}px - var(--map-top) - var(--bottom-clear))`
+            : size === 'dial' ? `calc(100% - ${DIAL_ROOM}px - var(--curve, 0px) - var(--map-top) - var(--bottom-clear))`
             : `${share * 100}%`,
         }}
       >

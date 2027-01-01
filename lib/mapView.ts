@@ -3,6 +3,8 @@
  * Written as its four edges rather than a centre and a zoom: a phone and a computer then show the
  * same countries. Absent until the visitor moves the map: every screen then has its own start.
  */
+import { writeAddress } from '@/lib/address';
+
 export type Bounds = [west: number, south: number, east: number, north: number];
 
 export const VIEW_PARAM = 'view';
@@ -63,7 +65,7 @@ export function keepView(bounds: Bounds, bearing: number): void {
     url.searchParams.set(VIEW_PARAM, current);
     if (angle === 0) url.searchParams.delete(ANGLE_PARAM);
     else url.searchParams.set(ANGLE_PARAM, String(angle));
-    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    writeAddress(url.pathname + url.search);
   }, WRITE_DELAY_MS);
 }
 

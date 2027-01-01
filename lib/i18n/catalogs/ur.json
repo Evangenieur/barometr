@@ -3,6 +3,7 @@
   "Country or indicator…": "ملک یا اشاریہ…",
   "Share": "شیئر کریں",
   "Link copied!": "لنک کاپی ہو گیا!",
+  "The link was not copied. You will find it in the address bar.": "لنک کاپی نہیں ہوا۔ یہ ایڈریس بار میں ہے۔",
   "moves recorded for the link": "لنک کے لیے حرکات ریکارڈ ہو رہی ہیں",
   "Link copied, with your moves": "لنک کاپی ہو گیا، آپ کی حرکات کے ساتھ",
   "About": "تعارف",
@@ -473,5 +474,8 @@
   "Edit the comment": "تبصرہ تبدیل کریں",
   "A few words about {years}": "{years} کے بارے میں ایک جملہ",
   "Comment by the author of the link": "لنک بنانے والے کا تبصرہ",
-  "Finish the comment": "تبصرہ مکمل کریں"
+  "Finish the comment": "تبصرہ مکمل کریں",
+  "Gap": "فرق",
+  "Tap another country to compare": "موازنے کے لیے کسی دوسرے ملک پر ٹیپ کریں",
+  "Tap a country on the map to add or remove it": "شامل کرنے یا ہٹانے کے لیے نقشے پر کسی ملک پر ٹیپ کریں"
 }
