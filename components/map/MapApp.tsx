@@ -519,7 +519,7 @@ function MapAppInner() {
     setRightPanel(nav.domainId ? 'stats' : null);
   }, [handleClose, nav.domainId]);
 
-  /** A tap on a country: opens it, puts it beside the ones already there, or takes it away. The last one gone, the panel closes. */
+  /** A tap on a country: opens it, puts it beside the ones already there, or takes it away. The last one gone, the panel closes. Each time, the keyframe of the year on the dial. */
   const toggleCountry = useCallback((code: string) => {
     const isOpen = code === nav.countryCode;
     // The ranking stays on the screen whatever happens to the country followed there
@@ -529,13 +529,10 @@ function MapAppInner() {
       isFollowing.current = false;
       if (!stays) { closeCountryPanel(); return; }
       keepRanking.current = true;
-      recorder.chooseForAllYears();
       setScrolled({ key: RANKING, to: currentScroll(), isOrder: false });
       setCountry(null);
       return;
     }
-    // Standing still, they are compared over all the years
-    recorder.chooseForAllYears();
     keepRanking.current = stays && isOpen;
     if (keepRanking.current) setScrolled({ key: RANKING, to: currentScroll(), isOrder: false });
     if (!stays) setInfoOpen(false);
@@ -545,13 +542,14 @@ function MapAppInner() {
   /** Same from its row in the ranking, which follows the first one from rank to rank */
   const toggleRow = useCallback((code: string) => {
     setRankingUsed(true);
+    // Followed to see where it comes from: it alone goes for all the years, and so does letting it go
+    if (nav.countryCode === null || (code === nav.countryCode && compared.length === 0)) recorder.chooseForAllYears();
     if (nav.countryCode !== null) { toggleCountry(code); return; }
     keepRanking.current = true;
     isFollowing.current = true;
     setScrolled({ key: RANKING, to: FOLLOW, isOrder: true });
-    recorder.chooseForAllYears();
     setCountry(code);
-  }, [nav.countryCode, toggleCountry, setCountry]);
+  }, [nav.countryCode, compared, toggleCountry, setCountry]);
 
   /** From a figure of the country panel: its map, for the year of the figure. The panel stays. */
   const panelYear = panelFrame?.year ?? null;

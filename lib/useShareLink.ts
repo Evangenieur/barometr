@@ -9,6 +9,7 @@ import { recorder } from '@/lib/replay/recorder';
 import { flyToShare } from '@/lib/shareFlight';
 import { offersMenu, openShareMenu } from '@/lib/video/menu';
 import { CARD_PARAM, writeCard } from '@/lib/share-params';
+import { warmPreview } from '@/lib/warmPreview';
 
 const LABEL_MS = 1600;
 
@@ -40,6 +41,7 @@ export function useShareLink() {
     if (shown) address.searchParams.set(CARD_PARAM, writeCard(shown));
     else address.searchParams.delete(CARD_PARAM);
     const url = address.href;
+    void warmPreview(url);
     let flight = 0;
     if (recording && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       flight = flyToShare(button, 'share');
