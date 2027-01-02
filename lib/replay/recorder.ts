@@ -219,6 +219,8 @@ export class Recorder {
   isAtEnd = (): boolean => this.hasEnded;
   /** The recording already shown leaving for the share button, as written in the address: once is enough, until it changes */
   private told: string | null = null;
+  /** It has nothing new: shown leaving already, come with a link, or brought from another map */
+  isTold = (): boolean => this.kept !== null && this.kept.hash === this.told;
   /** true: this recording has not left yet; now it has */
   tells(): boolean {
     this.settle();
@@ -309,7 +311,7 @@ export class Recorder {
     const next: Carried = { whole, view: viewOf(nav), end, shown: null };
     const replay = { ...bring(next, nav, years), notes: kept.replay.notes.filter(({ year }) => year >= years[0]! && year <= years[years.length - 1]!) };
     const moved = this.keep(toKeyframes(replay, years, placesOf(replay)));
-    if (kept.hash === this.told) this.told = moved?.hash ?? null;
+    this.told = moved?.hash ?? null;
     this.carried = next;
     next.shown = { hash: moved?.hash ?? null, first: years[0]!, last: years[years.length - 1]! };
     if (!this.tape) { this.kept = moved; return false; }
@@ -344,8 +346,6 @@ export class Recorder {
   heldYear: number | null = null;
   /** For the dial of the next map: on its first year when it stood on the first one here */
   get opensOn(): number | null { return this.startsThere && this.heldYear !== null ? -Infinity : this.heldYear; }
-  /** What goes from one map to the other had left for the share button: it is the same, written otherwise */
-  private wasTold = false;
   /** The other map was asked for on the first year: it is the start the visitor wants */
   private startsThere = false;
 
@@ -357,7 +357,6 @@ export class Recorder {
     this.save();
     const { kept, carried } = this;
     this.notesOf.set(viewOf(from), kept?.replay.notes ?? NO_NOTE);
-    this.wasTold = kept !== null && kept.hash === this.told;
     const end = this.years?.[this.years.length - 1] ?? 0;
     if (carried?.shown) {
       if ((kept?.hash ?? null) !== carried.shown.hash) {
@@ -398,7 +397,8 @@ export class Recorder {
       replay.hasStart = true;
     } else if (replay.stacks.length === 0) return false;
     this.kept = this.keep(toKeyframes(replay, years, placesOf(replay)));
-    if (this.wasTold && !startsThere) this.told = this.kept?.hash ?? null;
+    // The same, written otherwise: it does not leave for the share button because the map has changed
+    this.told = this.kept?.hash ?? null;
     if (carried) carried.shown = { hash: this.kept?.hash ?? null, first: years[0]!, last: years[years.length - 1]! };
     if (heldYear === null && nav.year === null) return true;
     if (this.kept) this.resume(year, null, null, true);

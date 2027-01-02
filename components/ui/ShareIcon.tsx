@@ -27,7 +27,7 @@ export function ShareIcon({ size, isMain = false, isSending, locale }: ShareIcon
     if (!hasMoves) { setLanded(false); return; }
     // Came with the link: it is there already
     const isOwn = recordingIn(window.location.hash) === '';
-    if (!isMain || !isOwn) { setLanded(true); return; }
+    if (!isMain || !isOwn || recorder.isLocked() || recorder.isTold()) { setLanded(true); return; }
     // Once the hand has left the map: under a gesture, nobody would see it
     const since = performance.now();
     let timer: ReturnType<typeof setTimeout>;
@@ -48,7 +48,7 @@ export function ShareIcon({ size, isMain = false, isSending, locale }: ShareIcon
     let timer: ReturnType<typeof setTimeout>;
     const leave = () => {
       if (recorder.isBusy() && performance.now() - since < WAIT_MS) { timer = setTimeout(leave, 100); return; }
-      if (!recorder.tells() || !ref.current) return;
+      if (!recorder.tells() || recorder.isLocked() || !ref.current) return;
       timer = setTimeout(() => { setLanded(true); setLandings((n) => n + 1); }, flyToShare(ref.current, 'end'));
     };
     timer = setTimeout(leave, 300);
