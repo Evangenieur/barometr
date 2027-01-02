@@ -18,7 +18,7 @@ export function useWork(): void {
       if (isLinkReplay() || recorder.isRaw()) return;
       const recording = (recorder.isShareable() && recorder.hash()) || '';
       const aside = recorder.aside();
-      const work = recording || aside ? { recording, aside } : null;
+      const work = recording || aside ? { recording, aside, ...(recorder.isLocked() && { isLocked: true }) } : null;
       const text = JSON.stringify(work);
       if (text === written || (!work && !isOwnWork())) return;
       written = text;

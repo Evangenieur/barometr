@@ -39,8 +39,8 @@ export function useRecorder(timeline: Timeline | null, nav: NavState, { isOn, is
     if (isLed && !isChosen) return;
     if (isChosen) leave();
     // The menu opens another map: what was recorded goes with it. A figure of the panel does the same once the
-    // years have played; before, going to its map is part of the story, if it has years to tell it with.
-    if (isOther && (nav.year === null || recorder.isFinished() || !hasHistory(nav.domainId, nav.indicatorId))) {
+    // years have played; before, going to its map is part of the story, if it has years to tell it with and can change.
+    if (isOther && (nav.year === null || recorder.isFinished() || recorder.isLocked() || !hasHistory(nav.domainId, nav.indicatorId))) {
       setAwaited(false);
       recorder.leave(before, stood.current);
     }

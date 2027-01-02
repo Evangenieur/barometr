@@ -156,5 +156,7 @@
   "Tap the bin beside the year. A long press erases all the keyframes. The arrow that takes its place undoes it.": "اضغط على سلة المهملات بجانب السنة. الضغطة المطولة تمسح كل الإطارات الرئيسية. والسهم الذي يحل محلها يتراجع عن المسح.",
   "The animation is there on maps that have figures for several years.": "تتوفر الرسوم المتحركة في الخرائط التي لها أرقام لعدة سنوات.",
   "Compare countries": "مقارنة البلدان",
-  "With a country open, tap another one, on the map or in the ranking: their curves are drawn together. Four countries at most; tap one again to remove it.": "عند فتح بلد، اضغط على بلد آخر على الخريطة أو في الترتيب: تُرسم منحنياتهما معًا. أربعة بلدان كحد أقصى؛ واضغط على البلد مرة أخرى لإزالته."
+  "With a country open, tap another one, on the map or in the ranking: their curves are drawn together. Four countries at most; tap one again to remove it.": "عند فتح بلد، اضغط على بلد آخر على الخريطة أو في الترتيب: تُرسم منحنياتهما معًا. أربعة بلدان كحد أقصى؛ واضغط على البلد مرة أخرى لإزالته.",
+  "Turn editing off": "إيقاف التعديل",
+  "Hold the year in large type: the dots fade and you explore the map without changing the animation. Hold it again to go back to editing. An animation received by link opens this way.": "اضغط مطولاً على السنة المكتوبة بخط كبير: تبهت النقاط وتستكشف الخريطة دون تغيير الرسوم المتحركة. ضغطة مطولة أخرى تعيد التعديل. الرسوم المتحركة التي تصلك عبر رابط تُفتح هكذا."
 }

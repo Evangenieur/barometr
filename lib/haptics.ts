@@ -26,3 +26,8 @@ export function dip(row: Element): void {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   row.animate?.([{ transform: 'none' }, { transform: 'scale(0.96)', filter: 'brightness(1.5)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
 }
+/** The year, for a long press that has taken effect */
+export function beat(target: Element): void {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  target.animate?.([{ transform: 'none' }, { transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 280, easing: 'ease-out' });
+}

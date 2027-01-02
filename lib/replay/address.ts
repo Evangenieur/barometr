@@ -1,6 +1,7 @@
 /** The replay held by the address of the page */
 import { recordingIn, refreshAddress, setWork } from '@/lib/address';
 import { decodeReplay } from '@/lib/replay/codec';
+import { recorder } from '@/lib/replay/recorder';
 import type { Work } from '@/lib/address';
 import type { Replay } from '@/lib/replay/codec';
 
@@ -26,6 +27,6 @@ export function claimReplay(): void {
   isOfLink = false;
   const recording = recordingIn(window.location.hash);
   if (!recording) return;
-  setWork({ recording });
+  setWork({ recording, ...(recorder.isLocked() && { isLocked: true }) });
   refreshAddress();
 }

@@ -7,6 +7,7 @@ import { readNav } from '@/lib/mapMemory';
 import { restingBearing } from '@/lib/orientation';
 import { currentAngle, openingView } from '@/lib/mapView';
 import { addressReplay, beginLinkReplay, claimReplay, holdAddress } from '@/lib/replay/address';
+import { decodeReplay } from '@/lib/replay/codec';
 import { showsSame } from '@/lib/replay/edit';
 import { poseAt } from '@/lib/replay/path';
 import { recorder } from '@/lib/replay/recorder';
@@ -56,6 +57,8 @@ const LAID_BEARING = 60;
 /** Time the map takes to a recorded place it was away from */
 const GLIDE_MS = 600;
 const JOIN_MS = 60;
+/** Longer than a tap takes to choose a country: locked, only then is it known whether the visitor goes their own way */
+const STRAY_MS = 450;
 
 const isSameView = (a: NavState, b: NavState): boolean => a.domainId === b.domainId && a.indicatorId === b.indicatorId;
 
@@ -95,6 +98,8 @@ export function useReplay(isAllowed: boolean, work: Work | null, hands: Hands) {
 
   // Shown again by the button of the dial, whatever the visitor does in between
   useEffect(() => {
+    // That of someone else is not changed by accident, even by a visitor who only gets the view it ends on
+    if (work ? work.isLocked : decodeReplay(window.location.hash)) recorder.lock();
     if (replay) {
       beginLinkReplay();
       recorder.adopt(window.location.hash, replay);
@@ -142,9 +147,12 @@ export function useReplay(isAllowed: boolean, work: Work | null, hands: Hands) {
       recorder.resume(Number.isFinite(at.current) ? at.current : timeline?.frames[timeline.index]?.year ?? 0, timeline?.clock ?? null, nav);
       // The years go on meanwhile. Once the hand is off the map, so does what was recorded for those to come.
       clearInterval(joinTimer.current);
+      // Locked, a hand that did something keeps the map until the animation is asked for again.
+      let busyAt = performance.now();
       joinTimer.current = setInterval(() => {
-        const isPlaying = live.current.timeline?.clock && recorder.saved;
-        if (isPlaying && (pointers.current.size > 0 || recorder.isBusy())) return;
+        const isPlaying = live.current.timeline?.clock && recorder.saved && !recorder.isAstray();
+        if (isPlaying && (pointers.current.size > 0 || recorder.isBusy())) { busyAt = performance.now(); return; }
+        if (isPlaying && recorder.isLocked() && performance.now() - busyAt < STRAY_MS) return;
         clearInterval(joinTimer.current);
         const year = isPlaying ? recorder.join() : null;
         if (year !== null) show(year, true);
@@ -213,7 +221,7 @@ export function useReplay(isAllowed: boolean, work: Work | null, hands: Hands) {
   /** The dial is turned by hand: the map and the panels show what was recorded for each year, and nothing is recorded */
   const scrub = useCallback((year: number, isStill: boolean) => {
     const { timeline } = live.current;
-    if (isOnRef.current || !timeline) return;
+    if (isOnRef.current || !timeline || recorder.isAstray()) return;
     if (!scrubbed.current) {
       recorder.hold(timeline.frames[timeline.index]!.year);
       if (!recorder.saved) return;
@@ -292,9 +300,24 @@ export function useReplay(isAllowed: boolean, work: Work | null, hands: Hands) {
     if (!timeline || !recorder.saved) return;
     const { year } = timeline.frames[timeline.index]!;
     scrubbed.current = null;
-    scrub(year, true);
+    // Locked, the address holds where the visitor went by themselves
+    if (recorder.isLocked()) {
+      recorder.resume(year, null, null, true);
+      recorder.stray();
+    } else scrub(year, true);
     if (timeline.isLatest) recorder.finish(year);
   }, [scrub]);
+
+  /** From now on nothing is recorded, or it is again: from what was recorded for the year on the dial. Returns whether it is locked. */
+  const toggleLock = useCallback((): boolean => {
+    // Under way or over, a replay would take the click that ends the press for a hand on it
+    if (replay) takeOver();
+    if (recorder.isLocked()) {
+      recorder.unlock(live.current.nav);
+      takeBack();
+    } else recorder.lock();
+    return recorder.isLocked();
+  }, [replay, takeBack, takeOver]);
 
   /** The years stop on this one, with what was recorded for it. `isStill`: the dial already stood there. */
   const halt = useCallback((year: number, isStill: boolean) => {
@@ -447,7 +470,7 @@ export function useReplay(isAllowed: boolean, work: Work | null, hands: Hands) {
     };
   }, []);
 
-  return { replay, isOn, pilot, isLed, live, play, amend, shift, scrub, halt, leave, isAsked, takeBack };
+  return { replay, isOn, pilot, isLed, live, play, amend, shift, scrub, halt, leave, isAsked, takeBack, toggleLock };
 }
 
 /** What the address does not say */

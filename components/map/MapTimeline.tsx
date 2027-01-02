@@ -4,6 +4,7 @@ import { Bin, EraseButton } from '@/components/map/EraseButton';
 import { noteHints } from '@/components/map/MapNote';
 import { PlayButton, RestCount } from '@/components/map/PlayButton';
 import { DIAL_ABOVE, YearDial } from '@/components/map/YearDial';
+import { hintsOf } from '@/lib/hints';
 import { recorder } from '@/lib/replay/recorder';
 import { cn } from '@/lib/utils/cn';
 import { ui } from '@/lib/utils/i18n';
@@ -19,6 +20,8 @@ const RECORDING = 'recording bg-[#E5334B] hover:bg-[#F0445A] active:bg-[#F0445A]
 const ICON = 'drop-shadow-[0_0_3px_#0B1219]';
 
 const HINT_MS = 3500;
+/** That a long press on the year locks the animation or opens it to changes: no more once it has been used */
+const lockHints = hintsOf('barometr.lockHints', 2);
 
 interface MapTimelineProps {
   timeline: Timeline;
@@ -31,6 +34,8 @@ interface MapTimelineProps {
   onAmend: (what: 'erase' | 'eraseAll' | 'undo') => void;
   /** Moves a keyframe from a year to another; false: it cannot go there */
   onShift: (from: number, to: number) => boolean;
+  /** Nothing is recorded any more, or it is again. Returns whether it is locked. */
+  onLock: () => boolean;
   onScrub: (year: number, isStill: boolean) => void;
   /** The years stop on this one, for a pause to be put there */
   onHalt: (year: number, isStill: boolean) => void;
@@ -77,17 +82,18 @@ export function MapYear({ status, years, onRetry, locale }: MapYearProps) {
 }
 
 /** The year in large type and the dial that turns it, laid over the top of the map without a frame */
-export function MapTimeline({ timeline, curve, room, isHeld, onAmend, onShift, onScrub, onHalt, isWriting, onWriting, reducedMotion, note, locale }: MapTimelineProps) {
+export function MapTimeline({ timeline, curve, room, isHeld, onAmend, onShift, onLock, onScrub, onHalt, isWriting, onWriting, reducedMotion, note, locale }: MapTimelineProps) {
   const { frames, index, isLatest, isPlaying, fadeMs, clock, seek } = timeline;
   const isRecording = useSyncExternalStore(recorder.subscribe, recorder.isRecording);
   const keyframes = useSyncExternalStore(recorder.subscribe, recorder.keyframes);
   const rests = useSyncExternalStore(recorder.subscribe, recorder.rests);
+  const isLocked = useSyncExternalStore(recorder.subscribe, recorder.isLocked);
   const undoes = useSyncExternalStore(recorder.subscribe, recorder.undoes);
   const { year } = frames[index]!;
   // Just moved, a keyframe is under the needle: to put it back comes first
   const erasing = undoes === 'move' ? 'undo' : keyframes.includes(year) ? 'erase' : undoes ? 'undo' : keyframes.length > 0 ? 'all' : null;
   const [hint, setHint] = useState<{ text: string; isErase: boolean } | null>(null);
-  const hintErase = useCallback((text: string | null) => setHint(text === null ? null : { text, isErase: true }), []);
+  const hintErase = useCallback((text: string | null) => setHint((now) => (text !== null ? { text, isErase: true } : now?.isErase ? null : now)), []);
   const [isThreatened, setThreatened] = useState(false);
   const section = useRef<HTMLElement>(null);
   useEffect(() => { section.current?.toggleAttribute('inert', isHeld); }, [isHeld]);
@@ -101,6 +107,8 @@ export function MapTimeline({ timeline, curve, room, isHeld, onAmend, onShift, o
     hintTimer.current = setTimeout(() => setHint((now) => (now?.isErase ? now : null)), HINT_MS);
   }, []);
   const hintKeyframe = useCallback(() => {
+    // Locked, the map was the visitor's: a dot brings it back to the animation
+    if (recorder.isLocked()) { recorder.rejoin(); return; }
     const key = (['holdToMove', 'holdToRest'] as const)[hinted.current++];
     if (key) say(ui(key, locale));
   }, [say, locale]);
@@ -113,14 +121,31 @@ export function MapTimeline({ timeline, curve, room, isHeld, onAmend, onShift, o
   useEffect(() => {
     const isNew = !isPlaying && keyframes.includes(year) && !seenKeyframes.current.has(year);
     keyframes.forEach((mark) => seenKeyframes.current.add(mark));
-    if (isNew && recorder.notes().every((one) => one.year !== year) && noteHints.take()) say(ui('tapToNote', locale));
+    if (!isNew) return;
+    if (recorder.notes().every((one) => one.year !== year) && noteHints.take()) say(ui('tapToNote', locale));
+    else if (lockHints.take()) say(ui('holdToLock', locale));
   }, [keyframes, year, isPlaying, say, locale]);
+  // Someone else's animation has been seen: how to change it
+  const hasPlayed = useRef(false);
+  useEffect(() => {
+    if (isPlaying) { hasPlayed.current = true; return; }
+    if (!hasPlayed.current) return;
+    hasPlayed.current = false;
+    if (isLocked && recorder.marks.length > 0 && lockHints.take()) say(ui('holdToEdit', locale));
+  }, [isPlaying, isLocked, say, locale]);
+  const toggleLock = () => {
+    onWriting(false);
+    lockHints.end();
+    // They are not new, only within reach again
+    recorder.marks.forEach((mark) => seenKeyframes.current.add(mark));
+    say(ui(onLock() ? 'editOff' : 'editOn', locale));
+  };
   return (
     <section ref={section} aria-busy={isHeld} className={cn('max-w-[520px] low:max-w-[250px] mx-auto transition-opacity duration-300', isHeld && 'opacity-50 delay-150')} aria-label={ui('timeline', locale)}>
-      <YearDial frames={frames} index={index} curve={curve} room={room} onSeek={seek} onScrub={onScrub} onShift={onShift} onKeyframe={hintKeyframe} onYearTap={canWrite ? () => onWriting(!isWriting) : null} isThreatened={isThreatened} resting={resting} turnMs={reducedMotion ? 0 : fadeMs} clock={clock} locale={locale} side={resting ? <RestCount seconds={resting.seconds} locale={locale} /> : !isPlaying && erasing && (
+      <YearDial frames={frames} index={index} curve={curve} room={room} onSeek={seek} onScrub={onScrub} onShift={onShift} onKeyframe={hintKeyframe} onYearHold={toggleLock} isLocked={isLocked} onYearTap={isLocked ? () => say(ui('editOff', locale)) : canWrite ? () => onWriting(!isWriting) : null} isThreatened={isThreatened} resting={resting} turnMs={reducedMotion ? 0 : fadeMs} clock={clock} locale={locale} side={resting ? <RestCount seconds={resting.seconds} locale={locale} /> : !isPlaying && erasing && (
         <EraseButton year={year} mode={erasing} undoes={undoes} count={keyframes.length} onAmend={onAmend} onHint={hintErase} onThreat={setThreatened} locale={locale} />
       )}>
-        <PlayButton timeline={timeline} isRecording={isRecording} rest={rests.find((rest) => rest.year === year)?.seconds ?? 0} onHalt={onHalt} onResting={setResting}
+        <PlayButton timeline={timeline} isRecording={isRecording} isLocked={isLocked} rest={rests.find((rest) => rest.year === year)?.seconds ?? 0} onHalt={onHalt} onResting={setResting}
           onHint={say} className={cn(BUTTON, isRecording && RECORDING)} iconClass={ICON} locale={locale} />
       </YearDial>
       {(hint ?? note) && (

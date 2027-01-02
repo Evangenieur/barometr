@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { OrientationContext, pointIn } from '@/lib/orientation';
 import { EraseAll } from '@/components/map/EraseButton';
-import { feel } from '@/lib/haptics';
+import { beat, feel } from '@/lib/haptics';
 import { recorder } from '@/lib/replay/recorder';
 import { dialDots } from '@/lib/shareFlight';
 import { cn } from '@/lib/utils/cn';
@@ -29,6 +29,10 @@ interface YearDialProps {
   onKeyframe: () => void;
   /** A tap on the year in large type, null when it does nothing */
   onYearTap: (() => void) | null;
+  /** A long press on it */
+  onYearHold: () => void;
+  /** The keyframes cannot be changed: they fade */
+  isLocked: boolean;
   /** All the keyframes are about to be erased: they tremble */
   isThreatened: boolean;
   /** A pause is being chosen for that year: its dot is there already */
@@ -78,6 +82,10 @@ const TAP_PX = 6;
 /** A press that long on a keyframe takes hold of it */
 const GRAB_MS = 350;
 const GRAB_REACH = 16;
+/** And on the year, longer: it is a large place, where a finger may rest */
+const YEAR_HOLD_MS = 500;
+const FADED = 0.35;
+const FADE_MS = 250;
 /** Held this close to the end of the dial, it turns the dial */
 const EDGE_PX = 40;
 const EDGE_PX_PER_S = 170;
@@ -110,7 +118,7 @@ function wheelPosition(value: number, place: number): number {
  * A graduated wheel seen from the front, turning under a fixed needle, with the year in rolling digits.
  * One graduation per calendar year; the faint ones have no published figures.
  */
-export function YearDial({ frames, index, curve, room, onSeek, onScrub, onShift, onKeyframe, onYearTap, isThreatened, resting, turnMs, clock, locale, children, side }: YearDialProps) {
+export function YearDial({ frames, index, curve, room, onSeek, onScrub, onShift, onKeyframe, onYearTap, onYearHold, isLocked, isThreatened, resting, turnMs, clock, locale, children, side }: YearDialProps) {
   const first = frames[0]!.year;
   const last = frames[frames.length - 1]!.year;
   const year = frames[index]!.year;
@@ -127,6 +135,7 @@ export function YearDial({ frames, index, curve, room, onSeek, onScrub, onShift,
   const restingRef = useRef(resting);
   restingRef.current = resting;
   const shaking = useRef<number | null>(null);
+  const markAlpha = useRef(isLocked ? FADED : 1);
   const { isLow } = useContext(OrientationContext);
   const roomPx = ROOM_PX[room][isLow ? 1 : 0];
   const target = useMemo(() => shapeOf(frames, curve, roomPx), [frames, curve, roomPx]);
@@ -282,6 +291,7 @@ export function YearDial({ frames, index, curve, room, onSeek, onScrub, onShift,
     const rested = new Set(recorder.rests().map((rest) => (rest.year === held?.from ? held.to : rest.year)));
     if (chosen) rested[chosen.seconds > 0 ? 'add' : 'delete'](chosen.year);
     const fear = shaking.current === null ? 0 : Math.min(1, (performance.now() - shaking.current) / SHAKE_GROWS_MS) * SHAKE_PX;
+    ctx.globalAlpha = markAlpha.current;
     for (const mark of dotted) {
       const place = placeOf(mark, width);
       if (place === null) continue;
@@ -311,6 +321,7 @@ export function YearDial({ frames, index, curve, room, onSeek, onScrub, onShift,
       ctx.arc(x, y, RING_PX, 0, 2 * Math.PI);
       ctx.stroke();
     }
+    ctx.globalAlpha = 1;
   }, [placeOf, drawShape, markYOf, shapeNow]);
 
   // Turn to the current year, unless a finger holds the dial
@@ -423,6 +434,21 @@ export function YearDial({ frames, index, curve, room, onSeek, onScrub, onShift,
   }, [isThreatened, draw]);
 
   useEffect(() => {
+    const [from, to] = [markAlpha.current, isLocked ? FADED : 1];
+    if (from === to) return;
+    const since = performance.now();
+    let frame = 0;
+    const run = () => {
+      const t = Math.min(1, (performance.now() - since) / FADE_MS);
+      markAlpha.current = mix(from, to, t);
+      draw();
+      if (t < 1) frame = requestAnimationFrame(run);
+    };
+    run();
+    return () => cancelAnimationFrame(frame);
+  }, [isLocked, draw]);
+
+  useEffect(() => {
     dialDots.current = () => {
       const canvas = canvasRef.current;
       if (!canvas) return [];
@@ -522,6 +548,17 @@ export function YearDial({ frames, index, curve, room, onSeek, onScrub, onShift,
     if (e.currentTarget.getAttribute('role') === 'slider') {
       const x = acrossOf(e);
       grabTimer.current = setTimeout(() => { if (drag.current?.isTap) grab(x); }, GRAB_MS);
+    } else if (e.currentTarget.hasAttribute('data-year')) {
+      const digits = e.currentTarget;
+      grabTimer.current = setTimeout(() => {
+        // It has done its work: the finger no longer turns the dial, nor taps when it leaves
+        drag.current = null;
+        isYearTap.current = false;
+        turnTo(frames[nearest(position.current)]!.year);
+        feel('done');
+        beat(digits);
+        latestHold.current();
+      }, YEAR_HOLD_MS);
     }
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -529,7 +566,10 @@ export function YearDial({ frames, index, curve, room, onSeek, onScrub, onShift,
     if (!held) return;
     if (grabbed.current) { grabbed.current.x = acrossOf(e); return; }
     const shift = pointIn(quarter, e).x - held.x;
-    if (Math.abs(shift) > TAP_PX) held.isTap = false;
+    if (Math.abs(shift) > TAP_PX) {
+      held.isTap = false;
+      clearTimeout(grabTimer.current);
+    }
     // A finger that trembles still taps
     if (held.isTap) return;
     const moved = shift / spacing(canvasRef.current?.clientWidth ?? 0);
@@ -573,6 +613,8 @@ export function YearDial({ frames, index, curve, room, onSeek, onScrub, onShift,
     turnTo(frames[nearest(position.current)]!.year);
   };
 
+  const latestHold = useRef(onYearHold);
+  latestHold.current = onYearHold;
   /** The press just released on the year was a tap, not a turn of the dial */
   const isYearTap = useRef(false);
   /** The year in large type turns the dial as the graduations do */
@@ -580,6 +622,7 @@ export function YearDial({ frames, index, curve, room, onSeek, onScrub, onShift,
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const end = frames.length - 1;
+    if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); if (!e.repeat) onYearHold(); return; }
     if (e.key === 'Enter' && onYearTap) { e.preventDefault(); onYearTap(); return; }
     if (e.shiftKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
       e.preventDefault();
@@ -631,7 +674,9 @@ export function YearDial({ frames, index, curve, room, onSeek, onScrub, onShift,
             onMouseDown={(e) => e.preventDefault()}
             // On the click, not on release: an iPhone only opens its keyboard then
             onClick={() => { if (isYearTap.current) onYearTap?.(); isYearTap.current = false; }}
-            className={cn('pointer-events-auto touch-none cursor-grab active:cursor-grabbing flex overflow-hidden text-[44px] md:text-[56px] low:text-[34px] font-extrabold tabular-nums text-text-primary select-none [text-shadow:none] [mask-image:linear-gradient(transparent,#000_16%,#000_84%,transparent)] transition-opacity duration-150', isThreatened && 'opacity-0')}
+            // Android opens its menu on a long press
+            onContextMenu={(e) => e.preventDefault()}
+            className={cn('pointer-events-auto touch-none [-webkit-touch-callout:none] cursor-grab active:cursor-grabbing flex overflow-hidden text-[44px] md:text-[56px] low:text-[34px] font-extrabold tabular-nums text-text-primary select-none [text-shadow:none] [mask-image:linear-gradient(transparent,#000_16%,#000_84%,transparent)] transition-opacity duration-150', isThreatened && 'opacity-0')}
             style={{ height: `${DIGIT_EM}em`, lineHeight: DIGIT_EM }}
             aria-hidden="true"
           >

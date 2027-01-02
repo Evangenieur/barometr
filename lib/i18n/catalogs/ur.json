@@ -492,5 +492,9 @@
   "Made in {seconds} s · {size} MB": "{seconds} سیکنڈ میں بنی · {size} MB",
   "Send the video": "ویڈیو بھیجیں",
   "Comment by the author": "بنانے والے کا تبصرہ",
-  "The video could not be made": "ویڈیو نہیں بن سکی"
+  "The video could not be made": "ویڈیو نہیں بن سکی",
+  "Hold the year to turn editing off": "سال کو دیر تک دبائیں: ترمیم بند کریں",
+  "Hold the year to edit the animation": "سال کو دیر تک دبائیں: اینیمیشن بدلیں",
+  "Editing off · Hold the year to turn it back on": "ترمیم بند · دوبارہ چالو کرنے کے لیے سال کو دیر تک دبائیں",
+  "Editing on: your moves are recorded": "ترمیم چالو: آپ کی حرکات ریکارڈ ہو رہی ہیں"
 }

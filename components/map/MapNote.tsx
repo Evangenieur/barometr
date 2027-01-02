@@ -65,11 +65,12 @@ interface MapNoteProps {
 /** What the author of the link says of a year, always signed as such. Plain text: anyone can make a link. */
 export function MapNote({ timeline, isWriting, onWriting, isCovered, locale }: MapNoteProps) {
   const notes = useSyncExternalStore(recorder.subscribe, recorder.notes);
+  const isLocked = useSyncExternalStore(recorder.subscribe, recorder.isLocked);
   const shown = useShownNote(timeline, notes);
   const { year } = timeline.frames[timeline.index]!;
   if (!isWriting && !shown) return null;
   // Touched, the one of the year on the dial can be changed; while the years play, the map keeps the finger
-  const isOpen = !timeline.clock && shown?.year === year;
+  const isOpen = !isLocked && !timeline.clock && shown?.year === year;
   return (
     <>
     {/* A tap beside the field closes it, and chooses no country */}

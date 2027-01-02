@@ -156,5 +156,7 @@
   "Tap the bin beside the year. A long press erases all the keyframes. The arrow that takes its place undoes it.": "Toque na lixeira ao lado do ano. Um toque longo apaga todos os quadros-chave. A seta que toma o lugar dela desfaz.",
   "The animation is there on maps that have figures for several years.": "A animação existe nos mapas que têm números de vários anos.",
   "Compare countries": "Comparar países",
-  "With a country open, tap another one, on the map or in the ranking: their curves are drawn together. Four countries at most; tap one again to remove it.": "Com um país aberto, toque em outro, no mapa ou na classificação: as curvas são desenhadas juntas. Quatro países no máximo; toque de novo em um deles para retirá-lo."
+  "With a country open, tap another one, on the map or in the ranking: their curves are drawn together. Four countries at most; tap one again to remove it.": "Com um país aberto, toque em outro, no mapa ou na classificação: as curvas são desenhadas juntas. Quatro países no máximo; toque de novo em um deles para retirá-lo.",
+  "Turn editing off": "Desativar a edição",
+  "Hold the year in large type: the dots fade and you explore the map without changing the animation. Hold it again to go back to editing. An animation received by link opens this way.": "Mantenha pressionado o ano em destaque: os pontos ficam mais claros e você explora o mapa sem alterar a animação. Outro toque longo reativa a edição. Uma animação recebida por link abre assim."
 }

@@ -36,6 +36,8 @@ export function RestCount({ seconds, locale }: { seconds: number; locale: Locale
 interface PlayButtonProps {
   timeline: Timeline;
   isRecording: boolean;
+  /** No pause can be added */
+  isLocked: boolean;
   /** The one of the year on the dial, in seconds; 0 without */
   rest: number;
   /** The years stop on this one; `isStill`: the dial already stood there */
@@ -48,7 +50,7 @@ interface PlayButtonProps {
 }
 
 /** A tap plays or pauses. Held, it puts a pause on the year: the longer the press, the longer the pause. */
-export function PlayButton({ timeline, isRecording, rest, onHalt, onResting, onHint, className, iconClass, locale }: PlayButtonProps) {
+export function PlayButton({ timeline, isRecording, isLocked, rest, onHalt, onResting, onHint, className, iconClass, locale }: PlayButtonProps) {
   const { frames, index, isLatest, isPlaying, clock, toggle } = timeline;
   const latest = useRef({ toggle, onResting });
   latest.current = { toggle, onResting };
@@ -70,6 +72,7 @@ export function PlayButton({ timeline, isRecording, rest, onHalt, onResting, onH
     const { year } = frames.reduce((best, f) => (Math.abs(f.year - now) < Math.abs(best.year - now) ? f : best));
     timer.current = setTimeout(() => {
       isDone.current = true;
+      if (isLocked) { onHint(ui('editOff', locale)); return; }
       // The animation already stops there
       if (year === frames[frames.length - 1]!.year) { onHint(ui('noRestAtEnd', locale)); return; }
       const before = recorder.rests().some((other) => other.year === year);
@@ -101,7 +104,7 @@ export function PlayButton({ timeline, isRecording, rest, onHalt, onResting, onH
   };
 
   const control = ui(isPlaying ? 'pause' : isLatest ? 'replay' : 'play', locale);
-  const label = [control, isRecording && ui('recording', locale), rest > 0 && ui('rest', locale, { n: rest }), !isLatest && ui('holdToRest', locale)].filter(Boolean).join(' · ');
+  const label = [control, isRecording && ui('recording', locale), rest > 0 && ui('rest', locale, { n: rest }), !isLatest && !isLocked && ui('holdToRest', locale)].filter(Boolean).join(' · ');
   const Icon = isPlaying || isHeld ? Pause : isLatest ? RotateCcw : Play;
   const isKey = (e: React.KeyboardEvent) => e.key === 'Enter' || e.key === ' ';
   return (

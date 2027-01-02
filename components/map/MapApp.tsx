@@ -786,7 +786,7 @@ function MapAppInner() {
           <div ref={mapTopRef} data-turns className={cn('map-overlay map-overlay-top low:transition-[left,right] low:duration-[420ms]', rightPanel === 'stats' && yearFilter && 'lg:hidden')}
             // Between the logo and the panel beside the map
             style={isLow ? { [localeInfo(locale).dir === 'rtl' ? 'left' : 'right']: isBeside ? SIDE_SHEET : '0px' } : undefined}>
-            {seenDial && <MapTimeline timeline={seenDial} curve={held && nav.countryCode !== null ? held.curve : curve} room={curveRoom} isHeld={held !== null} onAmend={replay.amend} onShift={replay.shift} onHalt={replay.halt} onScrub={replay.scrub} isWriting={writingFor !== null} onWriting={(is) => setWritingFor(is ? dialFrame : null)} reducedMotion={reducedMotion} note={basisNote(!seenDial.isLatest)} locale={locale} />}
+            {seenDial && <MapTimeline timeline={seenDial} curve={held && nav.countryCode !== null ? held.curve : curve} room={curveRoom} isHeld={held !== null} onAmend={replay.amend} onShift={replay.shift} onLock={replay.toggleLock} onHalt={replay.halt} onScrub={replay.scrub} isWriting={writingFor !== null} onWriting={(is) => setWritingFor(is ? dialFrame : null)} reducedMotion={reducedMotion} note={basisNote(!seenDial.isLatest)} locale={locale} />}
             {!seenDial && <div className={TOP_STRIP} />}
             {/* The year never leaves its place, whether or not there are others to turn to */}
             {!seenDial && outlookYear === null && currentYears && <MapYear status={historyStatus} years={currentYears} onRetry={retry} locale={locale} />}

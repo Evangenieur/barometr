@@ -156,5 +156,7 @@
   "Tap the bin beside the year. A long press erases all the keyframes. The arrow that takes its place undoes it.": "年の横のごみ箱をタップします。長押しするとすべてのキーフレームが消えます。代わりに現れる矢印で元に戻せます。",
   "The animation is there on maps that have figures for several years.": "アニメーションは、複数の年の数値がある地図で使えます。",
   "Compare countries": "国を比べる",
-  "With a country open, tap another one, on the map or in the ranking: their curves are drawn together. Four countries at most; tap one again to remove it.": "国を開いた状態で、地図またはランキングの別の国をタップすると、曲線が一緒に描かれます。最大4か国まで。もう一度タップすると外れます。"
+  "With a country open, tap another one, on the map or in the ranking: their curves are drawn together. Four countries at most; tap one again to remove it.": "国を開いた状態で、地図またはランキングの別の国をタップすると、曲線が一緒に描かれます。最大4か国まで。もう一度タップすると外れます。",
+  "Turn editing off": "編集をオフにする",
+  "Hold the year in large type: the dots fade and you explore the map without changing the animation. Hold it again to go back to editing. An animation received by link opens this way.": "大きな年の表示を長押しすると、点が薄くなり、アニメーションを変えずに地図を見て回れます。もう一度長押しすると編集に戻ります。リンクで受け取ったアニメーションはこの状態で開きます。"
 }

@@ -111,10 +111,40 @@ export class Recorder {
   };
   private tell(): void { this.listeners.forEach((listener) => listener()); }
 
+  // ─── Left as it is ─────────────────────────────────────────────────────────
+
+  private locked = false;
+  /** The visitor went their own way since: turning the dial leaves the map to them */
+  private strayed = false;
+  /** Nothing done from now on is recorded, nor changes what was */
+  isLocked = (): boolean => this.locked;
+  isAstray = (): boolean => this.strayed;
+  lock(): void {
+    // What was just done still counts
+    this.settle();
+    this.locked = true;
+    this.strayed = false;
+    this.tell();
+  }
+  /** What is done next is recorded again, from the view as it is when there was nothing yet */
+  unlock(nav: NavState): void {
+    const { tape } = this;
+    this.locked = this.strayed = false;
+    if (!this.kept && tape) {
+      this.tape = this.blank(tape.first, null, nav, performance.now());
+      this.state = this.tape ? 'paused' : 'idle';
+    }
+    this.tell();
+  }
+  /** The map is where they left it, not where the animation has it */
+  stray(): void { this.strayed = true; }
+  /** Back to what was recorded */
+  rejoin(): void { this.strayed = false; }
+
   /** The recording is on: a change of view with the same year belongs to it */
   get isOn(): boolean { return this.state === 'playing' || this.state === 'paused'; }
   /** Something was recorded, and what comes next will be too */
-  isRecording = (): boolean => this.isOn && !this.isOver && !!(this.tape?.hasGesture || this.tape?.isCarried);
+  isRecording = (): boolean => !this.locked && this.isOn && !this.isOver && !!(this.tape?.hasGesture || this.tape?.isCarried);
   /** Of what a shared link would show again */
   get marks(): number[] {
     const { tape } = this;
@@ -131,8 +161,8 @@ export class Recorder {
   rests = (): Rest[] => this.kept?.replay.rests ?? NO_REST;
   /** What is said of some years */
   notes = (): Note[] => this.kept?.replay.notes ?? NO_NOTE;
-  /** Those that can be taken out: nothing is being recorded */
-  keyframes = (): number[] => (this.tape?.hasGesture || this.state === 'playing' ? NONE : this.kept?.marks ?? NONE);
+  /** Those that can be taken out: nothing is being recorded, and they are not locked */
+  keyframes = (): number[] => (this.locked || this.tape?.hasGesture || this.state === 'playing' ? NONE : this.kept?.marks ?? NONE);
 
   /** `isFromStart`: from the first year of the dial. What was recorded until then still counts. */
   play(clock: Clock, isFromStart: boolean, nav: NavState): void {
@@ -181,7 +211,7 @@ export class Recorder {
     this.tell();
   }
   /** It is about to be shown */
-  start(): void { this.isOver = this.hasEnded = false; }
+  start(): void { this.isOver = this.hasEnded = this.strayed = false; }
 
   /** The years have just played to their end, not turned there by hand */
   private hasEnded = false;
@@ -254,7 +284,7 @@ export class Recorder {
   private undoingNotes: Map<string, Note[]> | null = null;
   /** A keyframe was moved, not taken out */
   private isUndoingMove = false;
-  undoes = (): 'erase' | 'move' | null => (!this.undoing ? null : this.isUndoingMove ? 'move' : 'erase');
+  undoes = (): 'erase' | 'move' | null => (!this.undoing || this.locked ? null : this.isUndoingMove ? 'move' : 'erase');
 
   /** The years the dial stops on */
   private years: number[] | null = null;
@@ -346,7 +376,8 @@ export class Recorder {
   /** Its past years are there. true: the years are to be played, with what is left of the recording. */
   enter(years: number[], year: number, nav: NavState): boolean {
     if (!this.isAway) return false;
-    const { carried, heldYear, startsThere, pose, frame } = this;
+    const { carried, heldYear, pose, frame } = this;
+    const startsThere = this.startsThere && !this.locked;
     this.isAway = false;
     this.heldYear = null;
     this.years = years;
@@ -452,7 +483,7 @@ export class Recorder {
   }
   private mark(year: number, change: (replay: Replay) => Replay): boolean {
     this.settle();
-    if (this.state === 'playing' || !this.tape || !this.pose) return false;
+    if (this.locked || this.state === 'playing' || !this.tape || !this.pose) return false;
     const { pose, tape } = this;
     // Nothing recorded yet: this is all there is, on the view as it is
     const next = change(this.kept?.replay ?? { stacks: [{ ...this.lastStack(tape), year: tape.first }], keys: [{ ...pose, year: tape.first }], rests: NO_REST, notes: NO_NOTE });
@@ -588,12 +619,13 @@ export class Recorder {
   follow(now: number, nav: NavState): void {
     const isForAll = this.isForAllYears;
     this.isForAllYears = false;
-    if (isForAll && this.isOn && this.putInAllYears(nav)) return;
+    if (isForAll && !this.locked && this.isOn && this.putInAllYears(nav)) return;
     const { tape } = this;
     if (!tape || !this.isOn || !this.frame) return;
     const before = this.lastStack(tape).nav;
     const isOther = nav.domainId !== before.domainId || nav.indicatorId !== before.indicatorId;
     if (showsSame(nav, before)) return;
+    if (this.locked) { this.strayed = true; return; }
     if (isOther && nav.year !== null) {
       // The other map opens on that year, and waits
       this.clock = null;
@@ -630,7 +662,7 @@ export class Recorder {
     };
     this.frame = frame;
     const { tape } = this;
-    if (!tape || this.state === 'idle') return;
+    if (!tape || this.state === 'idle' || this.locked) return;
     const at = this.yearAt(now);
     const from = tape.poses[tape.poses.length - 1]!;
     if (this.isByHand && this.clock && now - from.now < SAME_GESTURE_MS) {
@@ -665,6 +697,7 @@ export class Recorder {
   /** The visitor's own hand on the map */
   touch(): void {
     this.isHeld = true;
+    if (this.locked) { this.strayed = true; return; }
     if (!this.tape || this.state === 'idle' || this.isByHand) return;
     this.isByHand = true;
     this.tape.hasGesture = true;
@@ -679,7 +712,7 @@ export class Recorder {
   forget(): void {
     this.tape = this.kept = this.undoing = this.carried = this.undoingCarried = this.undoingNotes = null;
     this.notesOf.clear();
-    this.isAway = false;
+    this.isAway = this.locked = this.strayed = false;
     this.heldYear = null;
     this.isOver = false;
     this.state = 'idle';

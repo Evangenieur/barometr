@@ -15,9 +15,13 @@ export interface Work {
   recording: string;
   /** What the recorder keeps for the other maps */
   aside?: unknown;
+  /** Left as it is until the visitor asks to change it */
+  isLocked?: boolean;
 }
 
 let own: Work | null = null;
+/** The page has just loaded: the address can be written before the map, which comes a little later, has read what it holds */
+let isUnread = true;
 /** Left for the About page */
 let parked: Work | null = null;
 
@@ -29,6 +33,7 @@ export const isUnmarked = (): boolean => own !== null && markOf() === undefined;
 /** What the page loaded again finds of the visitor's own. `isBack`: from the About page, by a link that does not hold it. */
 export function openWork(isBack: boolean): Work | null {
   reopenApp();
+  isUnread = false;
   const mark = markOf();
   own = mark && mark.recording === recordingIn(window.location.hash) ? mark : isBack ? parked : null;
   parked = null;
@@ -57,9 +62,10 @@ export function noteArrival(): void {
 export function writeAddress(url: string, { isNew = false, dropsFavorites = false } = {}): void {
   const parts = partsOf(window.location.hash);
   const favorites = dropsFavorites ? [] : parts.filter((part) => part.startsWith(FAVORITES_PARAM));
-  const others = own ? [own.recording] : markOf() ? [] : parts.filter((part) => !part.startsWith(FAVORITES_PARAM));
+  const work = own ?? (isUnread ? markOf() : null) ?? null;
+  const others = work ? [work.recording] : markOf() ? [] : parts.filter((part) => !part.startsWith(FAVORITES_PARAM));
   const hash = [...others, ...favorites].filter(Boolean).join('&');
-  window.history[isNew ? 'pushState' : 'replaceState'](own && { barometr: own }, '', url + (hash && `#${hash}`));
+  window.history[isNew ? 'pushState' : 'replaceState'](work && { barometr: work }, '', url + (hash && `#${hash}`));
   keepForApp();
 }
 /** Writes again what follows the # sign */

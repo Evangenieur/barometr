@@ -492,5 +492,9 @@
   "Made in {seconds} s · {size} MB": "{seconds} সেকেন্ডে তৈরি · {size} MB",
   "Send the video": "ভিডিও পাঠান",
   "Comment by the author": "নির্মাতার মন্তব্য",
-  "The video could not be made": "ভিডিও তৈরি করা যায়নি"
+  "The video could not be made": "ভিডিও তৈরি করা যায়নি",
+  "Hold the year to turn editing off": "বছরটি চেপে ধরে রাখুন: সম্পাদনা বন্ধ করুন",
+  "Hold the year to edit the animation": "বছরটি চেপে ধরে রাখুন: অ্যানিমেশন বদলান",
+  "Editing off · Hold the year to turn it back on": "সম্পাদনা বন্ধ · আবার চালু করতে বছরটি চেপে ধরে রাখুন",
+  "Editing on: your moves are recorded": "সম্পাদনা চালু: আপনার কাজ রেকর্ড হচ্ছে"
 }
