@@ -1,3 +1,5 @@
+import { recorder } from '@/lib/replay/recorder';
+
 /**
  * Red dots that leave the year dial for the share button: what was recorded goes with the link.
  * Drawn over the whole page and gone once they land; nothing waits for them but the phone's share sheet.
@@ -18,8 +20,9 @@ const middleOf = (target: Element): Point => {
   return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
 };
 
-/** Returns when the last one lands, in ms; 0 when nothing flies */
+/** Returns when the last one lands, in ms; 0 when nothing flies, as for a visitor who is not editing the animation */
 export function flyToShare(target: Element, when: keyof typeof FLIGHTS): number {
+  if (recorder.isLocked()) return 0;
   const all = dialDots.current?.() ?? [];
   if (all.length === 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0;
   const dots = when === 'first' ? all.slice(0, 1) : all.slice(0, MAX_DOTS);
