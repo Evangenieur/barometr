@@ -156,7 +156,7 @@
   "Tap the bin beside the year. A long press erases all the keyframes. The arrow that takes its place undoes it.": "点按年份旁的垃圾桶。长按会删除所有关键帧。随后出现在原处的箭头可以撤销。",
   "The animation is there on maps that have figures for several years.": "有多个年份数据的地图才有动画。",
   "Compare countries": "比较国家",
-  "With a country open, tap another one, on the map or in the ranking: their curves are drawn together. Four countries at most; tap one again to remove it.": "打开一个国家后，在地图或排名中点按另一个国家：它们的曲线会画在一起。最多四个国家；再次点按即可移除。",
+  "With a country open, long press another one, on the map or in the ranking: their curves are drawn together. Four countries at most; another long press removes one.": "打开一个国家后，在地图或排名中长按另一个国家：它们的曲线会画在一起。最多四个国家；再次长按可移除。",
   "Turn editing on": "开启编辑",
   "Hold the year in large type: from then on your moves are recorded. Hold it again to turn editing off: the dots fade and you explore the map without changing the animation. Barometr opens with editing off.": "长按大号年份：此后您的操作会被记录。再次长按即可关闭编辑：圆点变淡，您可以浏览地图而不改动动画。Barometr 打开时编辑处于关闭状态。"
 }

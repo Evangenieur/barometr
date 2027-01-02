@@ -7,6 +7,7 @@ import { AGGREGATE_DATA, getCountryRank, isWholeSeries } from '@/lib/aggregate';
 import { COMPARE_COLORS } from '@/lib/compare';
 import { getDomain } from '@/lib/domains/registry';
 import { MotionContext } from '@/lib/motion';
+import { useHoldCountry } from '@/lib/hold';
 import { useRankGlide } from '@/lib/rankGlide';
 import { placesAmong } from '@/lib/standing';
 import { cn } from '@/lib/utils/cn';
@@ -25,6 +26,7 @@ interface ComparedCountriesProps {
   /** Past year on the map; null: the latest figures */
   frame: HistoryFrame | null;
   onPick: (geoCode: string) => void;
+  onHold: (geoCode: string) => void;
   locale: Locale;
 }
 
@@ -53,7 +55,7 @@ function figuresOf(code: string, { domainId, indicatorId, frame }: Pick<Compared
 }
 
 /** The countries side by side on what the map shows, in place of the figures of one alone */
-export const ComparedCountries = memo(function ComparedCountries({ codes, main, domainId, indicatorId, frame, onPick, locale }: ComparedCountriesProps) {
+export const ComparedCountries = memo(function ComparedCountries({ codes, main, domainId, indicatorId, frame, onPick, onHold, locale }: ComparedCountriesProps) {
   const { playing } = useContext(MotionContext);
   const definition = domainId ? getDomain(domainId)?.definition : undefined;
   const indicator = definition?.indicators.find(({ id }) => id === indicatorId);
@@ -66,6 +68,7 @@ export const ComparedCountries = memo(function ComparedCountries({ codes, main, 
   const ranked = rows.map((row, i) => ({ ...row, place: places[i]! })).sort((a, b) => (a.position?.rank ?? Infinity) - (b.position?.rank ?? Infinity) || 0);
   const list = useRef<HTMLDivElement>(null);
   useRankGlide(list, COMPARED_PX);
+  useHoldCountry(list, onHold);
   const own = rows.find(({ code }) => code === main)!;
 
   return (
@@ -116,8 +119,8 @@ export const ComparedCountries = memo(function ComparedCountries({ codes, main, 
             </>
           );
           return isMain
-            ? <div key={code} className={cn(ROW, 'relative z-[1] bg-elevated')}>{cells}</div>
-            : <button key={code} onClick={() => onPick(code)} className={cn(ROW, 'relative bg-surface hover:bg-elevated transition-colors')}>{cells}</button>;
+            ? <div key={code} data-country={code} className={cn(ROW, 'relative z-[1] bg-elevated')}>{cells}</div>
+            : <button key={code} data-country={code} onClick={() => onPick(code)} className={cn(ROW, 'relative bg-surface hover:bg-elevated transition-colors')}>{cells}</button>;
         })}
       </div>
       <p className={cn('px-4 pt-1.5 text-2xs text-text-muted', playing && 'invisible')}>{ui('compareHelp', locale)}</p>

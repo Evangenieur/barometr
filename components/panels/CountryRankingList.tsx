@@ -7,6 +7,7 @@ import { Rolling, wholeNumber } from '@/components/ui/Rolling';
 import { ScoreBar } from '@/components/ui/ScoreBar';
 import { COMPARE_COLORS } from '@/lib/compare';
 import { dip, feel } from '@/lib/haptics';
+import { isAdding, useHoldCountry } from '@/lib/hold';
 import { useRankGlide } from '@/lib/rankGlide';
 import { useRankMoves } from '@/lib/rankMoves';
 import { placeOf } from '@/lib/standing';
@@ -33,8 +34,10 @@ interface CountryRankingListProps {
   /** All the countries, when the list shows only some of them */
   ranking?: RankEntry[];
   activeCountryCode: string | null;
-  /** Follows it from rank to rank, puts it beside the one followed, or takes it away */
+  /** Follows it from rank to rank, or stops */
   onCountrySelect: (geoCode: string) => void;
+  /** A long press puts it beside the one followed, or takes it away */
+  onCountryHold: (geoCode: string) => void;
   compared: string[];
   /** Opens its panel */
   onCountryOpen: (geoCode: string) => void;
@@ -56,13 +59,14 @@ type RankRowProps = Omit<RankEntry, 'rawValue'> & {
   index: number | null;
   onCountrySelect: CountryRankingListProps['onCountrySelect'];
   onCountryOpen: CountryRankingListProps['onCountryOpen'];
+  onCountryHold: CountryRankingListProps['onCountryHold'];
   isWhole: boolean;
   isNeutral: boolean;
   locale: Locale;
 };
 
 /** Drawn again only when its own figures change, and laid out only when in view: there are some 170, for each year */
-const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue, place, isActive, tone, index, onCountrySelect, onCountryOpen, isWhole, isNeutral, locale }: RankRowProps) {
+const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue, place, isActive, tone, index, onCountrySelect, onCountryOpen, onCountryHold, isWhole, isNeutral, locale }: RankRowProps) {
   const name = countryName(geoCode, geoName, locale);
   const isFollowed = isActive && index !== null;
   const figure = rawValue ?? score;
@@ -74,7 +78,8 @@ const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue,
       className={cn('flex items-stretch bg-surface', isFollowed ? 'sticky top-[39px] bottom-0 z-[5] shadow-md [--hat-height:80%]' : place !== 'last' ? '[content-visibility:auto] [contain-intrinsic-height:32px]' : 'relative [--hat-height:80%]')}
     >
       <button
-        onClick={(e) => { feel('done'); dip(e.currentTarget); onCountrySelect(geoCode); }}
+        data-country={geoCode}
+        onClick={(e) => { feel('done'); dip(e.currentTarget); (isAdding(e) ? onCountryHold : onCountrySelect)(geoCode); }}
         className={cn(
           'relative flex-1 min-w-0 h-[32px] flex items-center gap-2 ps-3 pe-1 text-start text-sm transition-colors duration-100',
           isActive ? 'bg-accent-blue-dim/40 text-text-primary font-medium' : tone ? 'text-text-primary bg-elevated' : 'text-text-secondary hover:bg-elevated hover:text-text-primary',
@@ -120,8 +125,9 @@ const RankRow = memo(function RankRow({ geoCode, geoName, score, rank, rawValue,
   );
 });
 
-export function CountryRankingList({ entries, isMain = false, ranking = entries, activeCountryCode, onCountrySelect, compared, onCountryOpen, isWhole = false, isNeutral = false, view, locale }: CountryRankingListProps) {
+export function CountryRankingList({ entries, isMain = false, ranking = entries, activeCountryCode, onCountrySelect, onCountryHold, compared, onCountryOpen, isWhole = false, isNeutral = false, view, locale }: CountryRankingListProps) {
   const ref = useRef<HTMLOListElement>(null);
+  useHoldCountry(ref, onCountryHold);
   useRankGlide(ref);
   useRankMoves(ref, entries, ranking, view, !isNeutral);
   const ties = new Map<number, number>();
@@ -143,6 +149,7 @@ export function CountryRankingList({ entries, isMain = false, ranking = entries,
           index={isMain ? i : null}
           onCountrySelect={onCountrySelect}
           onCountryOpen={onCountryOpen}
+          onCountryHold={onCountryHold}
           isWhole={isWhole}
           isNeutral={isNeutral}
           locale={locale}

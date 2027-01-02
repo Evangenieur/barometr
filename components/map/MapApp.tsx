@@ -474,7 +474,7 @@ function MapAppInner() {
 
   const handleCountryClick = useCallback((code: string) => {
     setTucked(false);
-    setCountry(code);
+    setCountry(code, true);
     // Followed in the ranking until now, it is no other country
     setRightPanel('country');
     isFollowing.current = false;
@@ -520,7 +520,7 @@ function MapAppInner() {
     setRightPanel(nav.domainId ? 'stats' : null);
   }, [handleClose, nav.domainId]);
 
-  /** A tap on a country: opens it, puts it beside the ones already there, or takes it away. The last one gone, the panel closes. Each time, the keyframe of the year on the dial. */
+  /** A long press on a country: opens it, puts it beside the ones already there, or takes it away. The last one gone, the panel closes. Each time, the keyframe of the year on the dial. */
   const toggleCountry = useCallback((code: string) => {
     const isOpen = code === nav.countryCode;
     // The ranking stays on the screen whatever happens to the country followed there
@@ -540,17 +540,30 @@ function MapAppInner() {
     compareCountry(code);
   }, [nav.countryCode, compared, handleCountryClick, closeCountryPanel, compareCountry, setCountry]);
 
-  /** Same from its row in the ranking, which follows the first one from rank to rank */
-  const toggleRow = useCallback((code: string) => {
+  /** A tap on a country: that one alone, in place of those already there. Open alone, it closes. */
+  const pickCountry = useCallback((code: string) => {
+    if (code === nav.countryCode && compared.length === 0) toggleCountry(code);
+    else handleCountryClick(code);
+  }, [nav.countryCode, compared, toggleCountry, handleCountryClick]);
+
+  /** Same from its row in the ranking, which follows it from rank to rank */
+  const followRow = useCallback((code: string) => {
     setRankingUsed(true);
-    // Followed to see where it comes from: it alone goes for all the years, and so does letting it go
-    if (nav.countryCode === null || (code === nav.countryCode && compared.length === 0)) recorder.chooseForAllYears();
-    if (nav.countryCode !== null) { toggleCountry(code); return; }
+    // Followed to see where it comes from: it alone goes for all the years, and so does letting it go.
+    // Countries side by side have years of their own, which stay.
+    if (compared.length === 0) recorder.chooseForAllYears();
+    if (code === nav.countryCode && compared.length === 0) { toggleCountry(code); return; }
     keepRanking.current = true;
     isFollowing.current = true;
     setScrolled({ key: RANKING, to: FOLLOW, isOrder: true });
-    setCountry(code);
+    setCountry(code, true);
   }, [nav.countryCode, compared, toggleCountry, setCountry]);
+
+  const holdRow = useCallback((code: string) => {
+    if (nav.countryCode === null || (code === nav.countryCode && compared.length === 0)) { followRow(code); return; }
+    setRankingUsed(true);
+    toggleCountry(code);
+  }, [nav.countryCode, compared, followRow, toggleCountry]);
 
   /** From a figure of the country panel: its map, for the year of the figure. The panel stays. */
   const panelYear = panelFrame?.year ?? null;
@@ -662,7 +675,8 @@ function MapAppInner() {
           locale={locale}
           rankedCountries={rankedCountries}
           activeCountryCode={nav.countryCode}
-          onCountryToggle={toggleRow}
+          onCountryFollow={followRow}
+          onCountryHold={holdRow}
           compared={compared}
           onCountrySelect={handleCountrySelect}
           pastYears={pastYears}
@@ -686,6 +700,7 @@ function MapAppInner() {
       compared={compared}
       viewFrame={panelFrame}
       onCountryPick={setCountry}
+      onCountryHold={toggleCountry}
       activeDomainId={nav.domainId}
       activeIndicatorId={nav.indicatorId}
       year={latestFrame ? panelFrame?.year ?? latestFrame.year : null}
@@ -770,7 +785,8 @@ function MapAppInner() {
             startBearing={startBearing}
             yearOf={pastFrame ? (code) => pastFrame.valueYears[code] ?? pastFrame.year : undefined}
             onReady={showMap}
-            onCountryClick={toggleCountry}
+            onCountryClick={pickCountry}
+            onCountryHold={toggleCountry}
             selectedCode={nav.countryCode}
             compared={compared}
             startsAt={left?.camera ?? null}

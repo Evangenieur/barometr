@@ -9,6 +9,7 @@ import { MapTooltip } from '@/components/map/MapTooltip';
 import countryCenters from '@/lib/data/country-centers.json';
 import { COMPARE_COLORS, SHADE, SHADE_MS } from '@/lib/compare';
 import { feel } from '@/lib/haptics';
+import { HOLD_MS, isAdding, watchHold } from '@/lib/hold';
 import { TREMBLE_PX, watchTap } from '@/lib/tap';
 import { BAND_COLORS, MAP_COLOR_STOPS, NEUTRAL_COLOR_STOPS } from '@/lib/scoring';
 import { countryName } from '@/lib/utils/countries';
@@ -158,6 +159,8 @@ export interface MapLibreMapProps {
   /** The countries are drawn, in their colours */
   onReady?: () => void;
   onCountryClick?: (geoCode: string) => void;
+  /** A long press puts it beside the selected one, or takes it away */
+  onCountryHold?: (geoCode: string) => void;
   selectedCode: string | null;
   /** Several countries side by side, the selected one included */
   compared: string[];
@@ -196,6 +199,7 @@ export function MapLibreMap({
   rankOf,
   onReady,
   onCountryClick,
+  onCountryHold,
   selectedCode,
   compared,
   topRef,
@@ -252,6 +256,8 @@ export function MapLibreMap({
   // Ref to keep the tap handler up-to-date without re-registering it
   const onCountryClickRef = useRef<((geoCode: string) => void) | undefined>(onCountryClick);
   useEffect(() => { onCountryClickRef.current = onCountryClick; }, [onCountryClick]);
+  const onCountryHoldRef = useRef(onCountryHold);
+  useEffect(() => { onCountryHoldRef.current = onCountryHold; }, [onCountryHold]);
 
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
@@ -682,7 +688,7 @@ export function MapLibreMap({
       map.getCanvas().style.cursor = '';
     });
 
-    // A tap adds a country or takes it away
+    // A tap chooses a country, a long press adds it to the others or takes it away
     const canvas = map.getCanvas();
     const countryAt = (e: PointerEvent): string | null => {
       const box = canvas.getBoundingClientRect();
@@ -695,19 +701,29 @@ export function MapLibreMap({
       }
       return null;
     };
-    const stopWatching = watchTap(canvas, (e) => {
+    const stopWatching = watchTap(canvas, HOLD_MS, (e) => {
       const id = geojsonLoaded.current ? countryAt(e) : null;
       if (id === null) return null;
       feel('done');
       beat(map, id);
       setTooltip(null);
-      return () => onCountryClickRef.current?.(id);
+      const ref = isAdding(e) ? onCountryHoldRef : onCountryClickRef;
+      return () => ref.current?.(id);
+    });
+    const stopWatchingHold = watchHold(canvas, (e) => {
+      const id = geojsonLoaded.current ? countryAt(e) : null;
+      if (id === null) return false;
+      beat(map, id);
+      setTooltip(null);
+      onCountryHoldRef.current?.(id);
+      return true;
     });
 
     const colours = fade.current;
     return () => {
       isRemoved = true;
       stopWatching();
+      stopWatchingHold();
       stopWritingView();
       cancelAnimationFrame(colours.frame);
       lit.current = { now: new Map(), frame: 0 };
