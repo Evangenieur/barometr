@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Globe, LineChart } from 'lucide-react';
 import { SearchInput, type SearchableView } from '@/components/navigation/SearchInput';
 import { DomainIcon } from '@/components/ui/DomainIcon';
@@ -11,6 +11,14 @@ import { t, ui } from '@/lib/utils/i18n';
 import type { Locale } from '@/lib/domains/types';
 import { countryName } from '@/lib/utils/countries';
 import { cn } from '@/lib/utils/cn';
+
+/** Brings the selected row to the middle of the menu, unless it is already in sight. Offsets, not rectangles: the interface may lie on its side. */
+function revealSelected(box: HTMLElement | null) {
+  const row = box?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? box?.querySelector<HTMLElement>('[data-selected]');
+  if (!box || !row) return;
+  const isInSight = row.offsetTop >= box.scrollTop && row.offsetTop + row.offsetHeight <= box.scrollTop + box.clientHeight;
+  if (!isInSight) box.scrollTop = row.offsetTop - (box.clientHeight - row.offsetHeight) / 2;
+}
 
 interface DomainSidebarProps {
   activeDomainId: string | null;
@@ -67,6 +75,32 @@ export const DomainSidebar = memo(function DomainSidebar({
     onViewSelect(domainId, indicatorId);
   };
 
+  // A view opened from elsewhere (a link, a country's panel) unfolds its group as well
+  const activeGroup = activeDomainId === null ? undefined : getDomain(activeDomainId)?.definition.group;
+  const [seenDomainId, setSeenDomainId] = useState(activeDomainId);
+  if (seenDomainId !== activeDomainId) {
+    setSeenDomainId(activeDomainId);
+    if (activeGroup) setExpandedGroups((prev) => new Set(prev).add(activeGroup));
+  }
+
+  const list = useRef<HTMLDivElement>(null);
+  const isGroupOpen = activeGroup !== undefined && expandedGroups.has(activeGroup);
+  useLayoutEffect(() => revealSelected(list.current), [activeDomainId, activeIndicatorId, isGroupOpen]);
+
+  // Hidden on a phone held upright, this menu shows once the phone is turned
+  useEffect(() => {
+    const box = list.current;
+    if (!box) return;
+    let wasHidden = box.clientHeight === 0;
+    const observer = new ResizeObserver(() => {
+      const isHidden = box.clientHeight === 0;
+      if (wasHidden && !isHidden) revealSelected(box);
+      wasHidden = isHidden;
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
   const toggleGroup = (groupId: string) => {
     setExpandedGroups((prev) => {
       const next = new Set(prev);
@@ -99,7 +133,7 @@ export const DomainSidebar = memo(function DomainSidebar({
         <SearchInput countries={countries} views={views} onSelect={onCountrySelect} onViewSelect={handleViewSelect} />
       </div>
 
-      <div className="flex-1 overflow-y-auto py-2">
+      <div ref={list} className="relative flex-1 overflow-y-auto py-2">
         <button
           onClick={() => { onDomainSelect(null); onIndicatorSelect(null); }}
           className={cn(rowBase, activeDomainId === null ? rowActive : rowIdle)}
@@ -114,6 +148,7 @@ export const DomainSidebar = memo(function DomainSidebar({
           onClick={() => onDomainSelect(outlookYear === null ? outlookDomainId(DEFAULT_OUTLOOK_YEAR) : null)}
           className={cn(rowBase, outlookYear !== null ? rowActive : rowIdle)}
           aria-expanded={outlookYear !== null}
+          data-selected={outlookYear !== null || undefined}
         >
           <LineChart size={16} strokeWidth={1.75} className={outlookYear !== null ? 'text-accent-blue' : 'text-text-muted'} aria-hidden="true" />
           {ui('outlook', locale)}
@@ -165,6 +200,7 @@ export const DomainSidebar = memo(function DomainSidebar({
                       onClick={() => handleDomainClick(definition.id)}
                       className={cn(rowBase, isActive ? rowActive : rowIdle)}
                       aria-expanded={isActive}
+                      data-selected={isActive || undefined}
                     >
                       <DomainIcon definition={definition} className={cn('flex-shrink-0', isActive ? 'text-accent-blue' : 'text-text-muted')} />
                       <span className="flex-1 min-w-0 truncate">{t(definition.label, locale)}</span>
