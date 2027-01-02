@@ -41,6 +41,7 @@ export function InfoFilm({ locale }: { locale: Locale }) {
     <div className="space-y-6">
       <p className="text-base text-text-secondary text-pretty">{tx('filmLead')}</p>
       <Acts title={tx('filmMake')}>
+        <Act picture={<span className="text-[12px] font-extrabold tabular-nums">2020</span>} title={tx('filmLock')} text={tx('filmLockText')} />
         <Act isRed picture={<Play size={17} />} title={tx('filmPlay')} text={tx('filmPlayText')} />
         <Act picture={<Hand size={17} />} title={tx('filmMove')} text={tx('filmMoveText')} />
         <Act
@@ -63,7 +64,6 @@ export function InfoFilm({ locale }: { locale: Locale }) {
         <Act picture={<Pause size={17} />} title={tx('filmRest')} text={tx('filmRestText', { max: MAX_REST_S })} />
         <Act picture={<span className="text-[12px] font-extrabold tabular-nums">2020</span>} title={tx('filmNote')} text={tx('filmNoteText', { max: MAX_NOTE })} />
         <Act picture={<Trash2 size={17} strokeWidth={1.75} />} title={tx('filmErase')} text={tx('filmEraseText')} />
-        <Act picture={<span className="flex flex-col items-center gap-[2px]"><span className={cn(DOT, '!w-[6px] !h-[6px] opacity-40')} /><span className="text-[12px] leading-none font-extrabold tabular-nums">2020</span></span>} title={tx('filmLock')} text={tx('filmLockText')} />
       </Acts>
       <p className="text-xs text-text-muted text-pretty">{tx('filmWhere')}</p>
     </div>

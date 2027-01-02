@@ -493,8 +493,8 @@
   "Send the video": "Enviar o vídeo",
   "Comment by the author": "Comentário do autor",
   "The video could not be made": "Não foi possível criar o vídeo",
-  "Hold the year to turn editing off": "Toque longo no ano: desativar a edição",
   "Hold the year to edit the animation": "Toque longo no ano: alterar a animação",
   "Editing off · Hold the year to turn it back on": "Edição desativada · Toque longo no ano para reativá-la",
-  "Editing on: your moves are recorded": "Edição ativa: seus gestos são gravados"
+  "Editing on: your moves are recorded": "Edição ativa: seus gestos são gravados",
+  "Hold the year to make an animation": "Toque longo no ano: criar uma animação"
 }

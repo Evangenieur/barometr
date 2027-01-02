@@ -44,7 +44,7 @@ export const UI_LABELS: Record<string, Record<SourceLocale, string>> = {
   noRestAtEnd:      { fr: 'L’animation s’arrête déjà sur la dernière année', en: 'The animation already stops on the latest year', es: 'La animación ya se detiene en el último año' },
   holdToMove:       { fr: 'Appui long sur un point : le déplacer', en: 'Hold a dot to move it to another year', es: 'Mantener pulsado un punto: moverlo' },
   tapToNote:        { fr: 'Toucher l’année : ajouter une phrase', en: 'Tap the year to add a few words', es: 'Tocar el año: añadir una frase' },
-  holdToLock:       { fr: 'Appui long sur l’année : couper l’édition', en: 'Hold the year to turn editing off', es: 'Mantener pulsado el año: desactivar la edición' },
+  holdToRecord:     { fr: 'Appui long sur l’année : créer une animation', en: 'Hold the year to make an animation', es: 'Mantener pulsado el año: crear una animación' },
   holdToEdit:       { fr: 'Appui long sur l’année : modifier l’animation', en: 'Hold the year to edit the animation', es: 'Mantener pulsado el año: modificar la animación' },
   editOff:          { fr: 'Édition coupée · Appui long sur l’année : la reprendre', en: 'Editing off · Hold the year to turn it back on', es: 'Edición desactivada · Mantener pulsado el año: reactivarla' },
   editOn:           { fr: 'Édition active : vos gestes s’enregistrent', en: 'Editing on: your moves are recorded', es: 'Edición activa: sus gestos se graban' },

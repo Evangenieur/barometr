@@ -100,6 +100,7 @@ export function useReplay(isAllowed: boolean, work: Work | null, hands: Hands) {
   useEffect(() => {
     // That of someone else is not changed by accident, even by a visitor who only gets the view it ends on
     if (work ? work.isLocked : decodeReplay(window.location.hash)) recorder.lock();
+    else if (work) recorder.unlock(live.current.nav);
     if (replay) {
       beginLinkReplay();
       recorder.adopt(window.location.hash, replay);

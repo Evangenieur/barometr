@@ -157,6 +157,6 @@
   "The animation is there on maps that have figures for several years.": "যেসব মানচিত্রে একাধিক বছরের পরিসংখ্যান আছে, সেগুলোতে অ্যানিমেশন আছে।",
   "Compare countries": "দেশের তুলনা",
   "With a country open, tap another one, on the map or in the ranking: their curves are drawn together. Four countries at most; tap one again to remove it.": "একটি দেশ খোলা থাকলে মানচিত্রে বা র‍্যাঙ্কিংয়ে অন্য একটি দেশে ট্যাপ করুন: তাদের রেখা একসঙ্গে আঁকা হয়। সর্বাধিক চারটি দেশ; সরাতে দেশটিতে আবার ট্যাপ করুন।",
-  "Turn editing off": "সম্পাদনা বন্ধ করুন",
-  "Hold the year in large type: the dots fade and you explore the map without changing the animation. Hold it again to go back to editing. An animation received by link opens this way.": "বড় হরফের বছরটি চেপে ধরে রাখুন: বিন্দুগুলো ফিকে হয়ে যায় এবং অ্যানিমেশন না বদলে মানচিত্র ঘুরে দেখা যায়। আবার চেপে ধরলে সম্পাদনা চালু হয়। লিংকে পাওয়া অ্যানিমেশন এভাবেই খোলে।"
+  "Turn editing on": "সম্পাদনা চালু করুন",
+  "Hold the year in large type: from then on your moves are recorded. Hold it again to turn editing off: the dots fade and you explore the map without changing the animation. Barometr opens with editing off.": "বড় হরফের বছরটি চেপে ধরে রাখুন: তখন থেকে আপনার কাজ রেকর্ড হয়। আবার চেপে ধরলে সম্পাদনা বন্ধ হয়: বিন্দুগুলো ফিকে হয়ে যায় এবং অ্যানিমেশন না বদলে মানচিত্র ঘুরে দেখা যায়। Barometr সম্পাদনা বন্ধ অবস্থায় খোলে।"
 }

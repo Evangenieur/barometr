@@ -493,8 +493,8 @@
   "Send the video": "動画を送信",
   "Comment by the author": "作成者のコメント",
   "The video could not be made": "動画を作成できませんでした",
-  "Hold the year to turn editing off": "年を長押し：編集をオフにする",
   "Hold the year to edit the animation": "年を長押し：アニメーションを編集",
   "Editing off · Hold the year to turn it back on": "編集オフ · 年を長押しするとオンに戻ります",
-  "Editing on: your moves are recorded": "編集オン：操作が記録されます"
+  "Editing on: your moves are recorded": "編集オン：操作が記録されます",
+  "Hold the year to make an animation": "年を長押し：アニメーションを作る"
 }

@@ -123,15 +123,14 @@ export function MapTimeline({ timeline, curve, room, isHeld, onAmend, onShift, o
     keyframes.forEach((mark) => seenKeyframes.current.add(mark));
     if (!isNew) return;
     if (recorder.notes().every((one) => one.year !== year) && noteHints.take()) say(ui('tapToNote', locale));
-    else if (lockHints.take()) say(ui('holdToLock', locale));
   }, [keyframes, year, isPlaying, say, locale]);
-  // Someone else's animation has been seen: how to change it
+  // The years have been seen: how to make something of them, or change what someone else did
   const hasPlayed = useRef(false);
   useEffect(() => {
     if (isPlaying) { hasPlayed.current = true; return; }
     if (!hasPlayed.current) return;
     hasPlayed.current = false;
-    if (isLocked && recorder.marks.length > 0 && lockHints.take()) say(ui('holdToEdit', locale));
+    if (isLocked && lockHints.take()) say(ui(recorder.marks.length > 0 ? 'holdToEdit' : 'holdToRecord', locale));
   }, [isPlaying, isLocked, say, locale]);
   const toggleLock = () => {
     onWriting(false);

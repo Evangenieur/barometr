@@ -113,7 +113,8 @@ export class Recorder {
 
   // ─── Left as it is ─────────────────────────────────────────────────────────
 
-  private locked = false;
+  /** The page opens that way; once changed, it stays so on the way back from the About page */
+  private locked = true;
   /** The visitor went their own way since: turning the dial leaves the map to them */
   private strayed = false;
   /** Nothing done from now on is recorded, nor changes what was */
@@ -712,7 +713,7 @@ export class Recorder {
   forget(): void {
     this.tape = this.kept = this.undoing = this.carried = this.undoingCarried = this.undoingNotes = null;
     this.notesOf.clear();
-    this.isAway = this.locked = this.strayed = false;
+    this.isAway = this.strayed = false;
     this.heldYear = null;
     this.isOver = false;
     this.state = 'idle';
