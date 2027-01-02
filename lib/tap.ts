@@ -2,8 +2,6 @@
 
 /** A finger that trembles still taps: the map's own limit, 3 px, took some of them for a slide */
 export const TREMBLE_PX = 9;
-/** Longer, the finger was resting there */
-const PRESS_MS = 700;
 /** Until then, a second tap may still make it a double tap, which zooms */
 const WAIT_MS = 300;
 /** The map takes two taps that close for a double tap */
@@ -14,9 +12,10 @@ type Spot = { x: number; y: number; at: number };
 const isNear = (a: Spot, b: Spot, px: number) => Math.hypot(a.x - b.x, a.y - b.y) <= px;
 
 /**
+ * @param maxMs longer, the finger was resting there, or it is a long press
  * @param onTap at once, to show that the tap was felt. What it returns is done once it is sure to be a single one.
  */
-export function watchTap(target: HTMLElement, onTap: (e: PointerEvent) => (() => void) | null): () => void {
+export function watchTap(target: HTMLElement, maxMs: number, onTap: (e: PointerEvent) => (() => void) | null): () => void {
   const fingers = new Set<number>();
   let press: Spot | null = null;
   let last: Spot | null = null;
@@ -43,7 +42,7 @@ export function watchTap(target: HTMLElement, onTap: (e: PointerEvent) => (() =>
     fingers.delete(e.pointerId);
     const spot = press;
     press = null;
-    if (!spot || e.timeStamp - spot.at > PRESS_MS) return;
+    if (!spot || e.timeStamp - spot.at > maxMs) return;
     last = { ...spot, at: e.timeStamp };
     const act = onTap(e);
     if (act) waiting = { act, timer: setTimeout(actNow, WAIT_MS) };

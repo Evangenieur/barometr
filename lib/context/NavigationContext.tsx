@@ -19,7 +19,8 @@ export interface NavigationContextValue {
   setIndicator: (indicatorId: string | null) => void;
   /** Domain, indicator and year at once */
   setView: (domainId: string | null, indicatorId: string | null, year: number | null) => void;
-  setCountry: (geoCode: string | null) => void;
+  /** One of the countries side by side takes over the panel, unless it is wanted alone */
+  setCountry: (geoCode: string | null, isAlone?: boolean) => void;
   /** Puts a country beside the one that is open, or takes it away */
   compareCountry: (geoCode: string) => void;
   /** For a replay: no new entry in the history */
@@ -144,11 +145,11 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     setNav((prev) => (prev.year === year ? prev : { ...prev, year }));
   }, []);
 
-  const setCountry = useCallback((geoCode: string | null) => {
+  const setCountry = useCallback((geoCode: string | null, isAlone = false) => {
     shouldPushRef.current = true;
     setNav((prev) => {
       const compared = comparedIn(prev);
-      const isAmong = geoCode !== null && compared.includes(geoCode);
+      const isAmong = !isAlone && geoCode !== null && compared.includes(geoCode);
       return { ...prev, countryCode: geoCode, compared: isAmong ? compared : [], marks: prev.countryCode === geoCode ? prev.marks : [] };
     });
   }, []);

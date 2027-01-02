@@ -57,7 +57,9 @@ interface GlobalStatsPanelProps {
   rankedCountries: RankedCountry[];
   activeCountryCode: string | null;
   /** From the ranking: follows it there, or stops */
-  onCountryToggle: (geoCode: string) => void;
+  onCountryFollow: (geoCode: string) => void;
+  /** Puts it beside the one followed, or takes it away */
+  onCountryHold: (geoCode: string) => void;
   compared: string[];
   /** Opens its panel */
   onCountrySelect: (geoCode: string) => void;
@@ -81,7 +83,8 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
   locale,
   rankedCountries,
   activeCountryCode,
-  onCountryToggle,
+  onCountryFollow,
+  onCountryHold,
   compared,
   onCountrySelect,
   activeDomainId,
@@ -262,7 +265,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
                       entries={favorites}
                       ranking={rankedCountries}
                       activeCountryCode={activeCountryCode}
-                      onCountrySelect={onCountryToggle} compared={compared}
+                      onCountrySelect={onCountryFollow} onCountryHold={onCountryHold} compared={compared}
                       onCountryOpen={onCountrySelect}
                       isWhole={isWhole}
                       isNeutral={neutral !== undefined}
@@ -278,7 +281,7 @@ export const GlobalStatsPanel = memo(function GlobalStatsPanel({
               entries={entries}
               ranking={rankedCountries}
               activeCountryCode={activeCountryCode}
-              onCountrySelect={onCountryToggle} compared={compared}
+              onCountrySelect={onCountryFollow} onCountryHold={onCountryHold} compared={compared}
               onCountryOpen={onCountrySelect}
               isWhole={isWhole}
               isNeutral={neutral !== undefined}

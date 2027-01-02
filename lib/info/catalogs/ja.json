@@ -156,7 +156,7 @@
   "Tap the bin beside the year. A long press erases all the keyframes. The arrow that takes its place undoes it.": "年の横のごみ箱をタップします。長押しするとすべてのキーフレームが消えます。代わりに現れる矢印で元に戻せます。",
   "The animation is there on maps that have figures for several years.": "アニメーションは、複数の年の数値がある地図で使えます。",
   "Compare countries": "国を比べる",
-  "With a country open, tap another one, on the map or in the ranking: their curves are drawn together. Four countries at most; tap one again to remove it.": "国を開いた状態で、地図またはランキングの別の国をタップすると、曲線が一緒に描かれます。最大4か国まで。もう一度タップすると外れます。",
+  "With a country open, long press another one, on the map or in the ranking: their curves are drawn together. Four countries at most; another long press removes one.": "国を開いた状態で、地図またはランキングの別の国を長押しすると、曲線が一緒に描かれます。最大4か国まで。もう一度長押しすると外れます。",
   "Turn editing on": "編集をオンにする",
   "Hold the year in large type: from then on your moves are recorded. Hold it again to turn editing off: the dots fade and you explore the map without changing the animation. Barometr opens with editing off.": "大きな年の表示を長押しすると、それ以降の操作が記録されます。もう一度長押しすると編集がオフになり、点が薄くなって、アニメーションを変えずに地図を見て回れます。Barometrは編集オフの状態で開きます。"
 }

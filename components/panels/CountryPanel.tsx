@@ -38,7 +38,7 @@ import type { Archive, HistoryFrame } from '@/lib/history';
 import type { Place, Position } from '@/lib/standing';
 import type { Locale } from '@/lib/domains/types';
 
-const compareHints = hintsOf('barometr.compareHint', 3);
+const compareHints = hintsOf('barometr.compareHold', 3);
 
 type DisplayMode = 'rank' | 'value';
 const DISPLAY_MODES: DisplayMode[] = ['rank', 'value'];
@@ -110,6 +110,8 @@ interface CountryPanelProps {
   viewFrame: HistoryFrame | null;
   /** Another one of them becomes the country of the panel */
   onCountryPick: (geoCode: string) => void;
+  /** Takes one away */
+  onCountryHold: (geoCode: string) => void;
   activeDomainId: string | null;
   activeIndicatorId: string | null;
   /** Year on the map's dial; null: this view has none */
@@ -140,6 +142,7 @@ export const CountryPanel = memo(function CountryPanel({
   compared,
   viewFrame,
   onCountryPick,
+  onCountryHold,
   activeDomainId,
   activeIndicatorId,
   year,
@@ -438,7 +441,7 @@ export const CountryPanel = memo(function CountryPanel({
         onKeyDownCapture={(e) => { if (e.key === 'Enter' || e.key === ' ') circle(e); }}
       >
         {compared.length > 0 ? (
-          <ComparedCountries codes={compared} main={countryCode} domainId={activeDomainId} indicatorId={activeIndicatorId} frame={viewFrame} onPick={onCountryPick} locale={locale} />
+          <ComparedCountries codes={compared} main={countryCode} domainId={activeDomainId} indicatorId={activeIndicatorId} frame={viewFrame} onPick={onCountryPick} onHold={onCountryHold} locale={locale} />
         ) : (
         <div className="px-4 pt-4 pb-4 border-b border-border-subtle">
           {activeView ? (
@@ -548,7 +551,7 @@ export const CountryPanel = memo(function CountryPanel({
               {globalNote && <p className="text-center text-2xs text-text-muted mt-1">{globalNote}</p>}
             </>
           )}
-          {isHinted && <p className="mt-2.5 text-2xs text-text-muted text-center">{ui('tapToCompare', locale)}</p>}
+          {isHinted && <p className="mt-2.5 text-2xs text-text-muted text-center">{ui('holdToCompare', locale)}</p>}
         </div>
         )}
 
